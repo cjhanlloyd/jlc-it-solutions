@@ -161,18 +161,27 @@ export default function ManagePage({ btn }: { btn: string }) {
   const schemes = data.design.colorSchemes?.length ? data.design.colorSchemes : [data.colorScheme];
   const chosen = scheme === 'Custom' && style.colors ? { ...data.colorScheme, name: 'Custom' } : schemes.find((s) => s.name === scheme) ?? data.colorScheme;
 
-  // Saves the details, photos, gift QR, design and scheme; also run by the Attire & motif and Gifts tabs for their details fields.
-  async function saveEdits(): Promise<Msg> {
-    if (check.ok === false) return { kind: 'error', text: `Please fix this first in Edit details: ${check.error}.` };
+  // Saves the details, photos, gift QR, design and scheme. The Attire & motif and Gifts tabs pass tabOnly: they save just the
+  // dress code, gift note and QR on top of the last saved invitation, so unsaved Edit details changes stay unsaved.
+  async function saveEdits(tabOnly = false): Promise<Msg> {
+    if (!tabOnly && check.ok === false) return { kind: 'error', text: `Please fix this first in Edit details: ${check.error}.` };
+    const gift = giftQr === null || giftQr?.startsWith('data:') ? { giftQr } : {};
+    // Without style the server keeps the stored one; photos must be the saved keys or they would be removed
+    const payload = tabOnly
+      ? { details: { ...form!.toDraft(data!.details), dressCode: draft.dressCode, giftsNote: draft.giftsNote }, photos: data!.photos, ...gift }
+      : { details: draft, photos, ...gift, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
     try {
-      const res = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ details: draft, photos, ...(giftQr === null || giftQr?.startsWith('data:') ? { giftQr } : {}), style, ...(chosen.name !== data.colorScheme.name ? { colorScheme: chosen.name } : {}) }) });
+      const res = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
-        setDraft(form!.toDraft(body.details));
-        setPhotos(body.photos);
+        const saved = form!.toDraft(body.details);
+        setDraft(tabOnly ? { ...draft, dressCode: saved.dressCode, giftsNote: saved.giftsNote } : saved);
         setGiftQr(body.giftQr ?? null);
-        setStyle(resolveCoverIndex(body.style ?? {}, body.photos));
-        setData({ ...data!, colorScheme: chosen, style: body.style });
+        if (!tabOnly) {
+          setPhotos(body.photos);
+          setStyle(resolveCoverIndex(body.style ?? {}, body.photos));
+        }
+        setData({ ...data!, details: body.details, photos: body.photos, giftQr: body.giftQr, ...(tabOnly ? {} : { colorScheme: chosen, style: body.style }) });
         return { kind: 'success', text: 'Saved. Your guests see the changes right away.' };
       }
       return { kind: 'error', text: res.status === 404 ? (invId ? 'We could not save: please sign in again from My account, then try again.' : 'This manage link no longer works. Request fresh links from this page after reloading.') : body.error || 'Something went wrong. Please try again.' };
@@ -217,7 +226,7 @@ export default function ManagePage({ btn }: { btn: string }) {
         <GuestLinks api={api} slug={data.slug} />
 
         <EventFeatures api={api} initial={data} extras={extras} onExtras={setExtras} attirePhotos={attirePhotos} onAttirePhotos={setAttirePhotos} giftItems={giftItems} onGiftItems={setGiftItems}
-          details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: saveEdits }} />
+          details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: () => saveEdits(true) }} />
 
         <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-4" aria-labelledby="rsvp-h">
           <div className="flex flex-wrap items-center justify-between gap-3">
