@@ -1,18 +1,23 @@
-// Attire motif, colour palette and notes: shared by the studio (before payment) and the manage page's Attire tab.
+// Dress code (saved in details), attire motif, colour palette and notes (saved as extras): shared by the studio (before payment) and the manage page's Attire tab.
 import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { EXTRAS_LIMITS, type Extras } from '../../../shared/extras';
+import { LIMITS } from '../../../shared/invitation-fields';
 import { inputCls, labelCls } from '../kit';
 
 export type Attire = NonNullable<Extras['attire']>;
 const L = EXTRAS_LIMITS;
 
-export default function AttireFields({ value, onChange, idPrefix = 'attire' }: { value: Attire; onChange: (a: Attire) => void; idPrefix?: string }) {
+export default function AttireFields({ value, onChange, dressCode, onDressCode, idPrefix = 'attire' }: { value: Attire; onChange: (a: Attire) => void; dressCode: string; onDressCode: (v: string) => void; idPrefix?: string }) {
   const palette = value.palette ?? [];
   const setPalette = (p: string[]) => onChange({ ...value, palette: p });
   const notes = value.notes ?? '';
   return (
     <div className="space-y-4">
+      <div>
+        <label htmlFor={`${idPrefix}-dress`} className={labelCls}>Dress code</label>
+        <textarea id={`${idPrefix}-dress`} rows={2} maxLength={LIMITS.dressCode} className={inputCls} value={dressCode} onChange={(e) => onDressCode(e.target.value)} placeholder="e.g. Formal, Filipiniana and barong, or come in costume" />
+      </div>
       <div>
         <label htmlFor={`${idPrefix}-motif`} className={labelCls}>Motif or theme</label>
         <input id={`${idPrefix}-motif`} className={inputCls} maxLength={L.motif} value={value.motif ?? ''} onChange={(e) => onChange({ ...value, motif: e.target.value })} placeholder="e.g. Garden formal in dusty rose and sage" />

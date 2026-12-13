@@ -1,14 +1,12 @@
 // Blush: an elegant debut look, soft scheme background, italic serif name under a big "18", named tradition lists.
 import type { LayoutProps } from '.';
 import { TRADITIONS, debut, type DebutDetails } from '../../../shared/occasions/debut';
-import { Cover, Countdown, MapLink, GiftQr, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
+import { Cover, Countdown, MapLink, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
-import { legacyNotes } from '../event-view';
 
 export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<DebutDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
-  const n = legacyNotes(events, d.dressCode, d.giftsNote, giftQr);
   const traditions = TRADITIONS.filter((t) => d[t.key]?.length);
   return (
     <main className="inv bl" style={schemeVars(scheme, style)}>
@@ -54,13 +52,6 @@ export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot
           </section>
         )}
 
-        {(n.dress || n.gifts) && (
-          <section aria-labelledby="bl-notes">
-            <h2 id="bl-notes">Good to know</h2>
-            {n.dress && <><h3 className="bl-kicker">Attire</h3><p>{d.dressCode}</p></>}
-            {n.gifts && <><h3 className="bl-kicker">Gifts</h3>{d.giftsNote && <p>{d.giftsNote}</p>}<GiftQr src={giftQr} /></>}
-          </section>
-        )}
         <AttireSection events={events} dressCode={d.dressCode} id="bl-attire" kicker="bl-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="bl-gifts" kicker="bl-kicker" />
 

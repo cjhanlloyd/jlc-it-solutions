@@ -33,13 +33,19 @@ export async function putPhoto(env: { PHOTOS: R2Bucket }, invitationId: number, 
   return key;
 }
 
+// Approved guest photos (newest first) as guests see them; null while the feature is off or the invitation is Standard.
+const approvedGuestPhotos = async (db: D1Database, inv: any) => !guestPhotosOn(inv) ? null
+  : ((await db.prepare(`SELECT r2_key FROM invitation_media WHERE invitation_id = ? AND kind = 'guest' AND status = 'approved' ORDER BY id DESC LIMIT ${GUEST_PHOTOS_SHOWN}`).bind(inv.id).all<any>()).results || []).map((p) => `/photos/${p.r2_key}`);
+
 // What the manage GET adds: the stored settings, attire photos and the wish list with reservations.
 export async function manageFeatures(db: D1Database, inv: any) {
-  const [photos, items] = await Promise.all([
+  const [photos, items, guest] = await Promise.all([
     db.prepare("SELECT id, r2_key, caption FROM invitation_media WHERE invitation_id = ? AND kind = 'attire' ORDER BY id").bind(inv.id).all<any>(),
     db.prepare('SELECT * FROM gift_items WHERE invitation_id = ? ORDER BY sort_order, id').bind(inv.id).all<any>(),
+    approvedGuestPhotos(db, inv), // for the preview, so it matches the guest page
   ]);
   return {
+    ...(guest ? { guestPhotos: guest } : {}),
     extras: tierOf(inv) === 'premium' ? parse(inv.extras, {}) : Object.fromEntries(Object.entries(parse(inv.extras, {})).filter(([k]) => !(PREMIUM_KEYS as readonly string[]).includes(k))),
     attirePhotos: (photos.results || []).map((p) => ({ id: p.id, key: p.r2_key, caption: p.caption })),
     giftItems: (items.results || []).map((g) => ({ id: g.id, name: g.name, note: g.note, link: g.link, priceCentavos: g.price_centavos, reservedName: g.reserved_name, reservedAt: g.reserved_at, sortOrder: g.sort_order })),
@@ -58,12 +64,11 @@ export async function guestFeatures(db: D1Database, inv: any, guestId: number | 
   const [photos, items, guest] = await Promise.all([
     db.prepare("SELECT r2_key, caption FROM invitation_media WHERE invitation_id = ? AND kind = 'attire' AND status = 'approved' ORDER BY id").bind(inv.id).all<any>(),
     db.prepare('SELECT * FROM gift_items WHERE invitation_id = ? ORDER BY sort_order, id').bind(inv.id).all<any>(),
-    // Approved guest photos only, newest first
-    guestPhotosOn(inv) ? db.prepare(`SELECT r2_key FROM invitation_media WHERE invitation_id = ? AND kind = 'guest' AND status = 'approved' ORDER BY id DESC LIMIT ${GUEST_PHOTOS_SHOWN}`).bind(inv.id).all<any>() : null,
+    approvedGuestPhotos(db, inv),
   ]);
   return {
     extras,
-    ...(guest ? { guestPhotos: (guest.results || []).map((p) => `/photos/${p.r2_key}`) } : {}),
+    ...(guest ? { guestPhotos: guest } : {}),
     attirePhotos: (photos.results || []).map((p) => ({ url: `/photos/${p.r2_key}`, caption: p.caption })),
     giftItems: (items.results || []).map((g) => ({
       id: g.id, name: g.name, note: g.note, link: g.link, priceCentavos: g.price_centavos, reserved: g.reserved_at != null,

@@ -21,7 +21,7 @@ export default function GiftQrField({ value, onChange }: { value: string | null;
     }
   };
   return (
-    <div className="space-y-2 border-t border-slate-200 pt-6">
+    <div className="space-y-2">
       <label htmlFor="gift-qr" className="block text-sm font-extrabold text-slate-900 font-display">Gift QR code (optional)</label>
       <p id="gift-qr-hint" className="text-xs text-slate-600">Upload a payment QR code (GCash, Maya or your bank) for guests who want to send a gift.</p>
       {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}

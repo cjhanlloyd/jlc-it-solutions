@@ -74,6 +74,8 @@ test('an upload is stored pending under a random guest key, and pending photos a
   await moderate({ action: 'reject', id: rows[0].id });
   assert.equal((await photo(rows[0].r2_key)).status, 404);
   assert.deepEqual((await guestApi('s-1')).guestPhotos, [`/photos/${rows[1].r2_key}`]);
+  // the manage preview gets the same approved list
+  assert.deepEqual((await (await call('GET', '/api/invitations/manage', undefined, M(1))).json()).guestPhotos, [`/photos/${rows[1].r2_key}`]);
 });
 
 test('the guest API has no guestPhotos when the feature is off or the invitation is Standard', async () => {

@@ -1,4 +1,4 @@
-// Manage page "Attire & motif": motif, palette and notes (saved as extras), plus up to 6 sample attire photos.
+// Manage page "Attire & motif": the dress code (saved in details), motif, palette and notes (saved as extras), plus up to 6 sample attire photos.
 import React from 'react';
 import { Trash2 } from 'lucide-react';
 import { ATTIRE_PHOTOS_MAX, type Extras } from '../../../shared/extras';
@@ -6,11 +6,11 @@ import { LIMITS } from '../../../shared/invitation-fields';
 import { Alert, inputCls, photoSrc } from '../kit';
 import { resizePhoto } from '../studio/resize';
 import AttireFields, { cleanAttire } from './AttireFields';
-import { btnCls, OFFLINE, postJson, type Api } from './shared';
+import { btnCls, OFFLINE, postJson, type Api, type DetailsFields } from './shared';
 
 export type AttirePhoto = { id: number; key: string; caption: string };
 
-export default function AttireTab({ api, extras, onExtras, photos, onPhotos }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void }) {
+export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields }) {
   const [attire, setAttire] = React.useState(extras.attire ?? {});
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -25,11 +25,17 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos }: {
     } catch { setMsg({ kind: 'error', text: OFFLINE }); }
     setBusy(false);
   }
-  const save = (e: React.FormEvent) => {
+  // The motif, palette and notes first, then the dress code through the details save, which reports the result
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const { attire: _old, ...rest } = extras;
     const clean = cleanAttire(attire);
-    return run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => onExtras(b.extras), 'Saved. Your guests see the changes right away.');
+    let saved = false;
+    await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved = true; });
+    if (!saved) return;
+    setBusy(true);
+    setMsg(await details.save());
+    setBusy(false);
   };
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -45,7 +51,7 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos }: {
   return (
     <div className="space-y-6">
       <form onSubmit={save} className="space-y-4">
-        <AttireFields value={attire} onChange={setAttire} idPrefix="manage-attire" />
+        <AttireFields value={attire} onChange={setAttire} dressCode={details.dressCode} onDressCode={(v) => details.set({ dressCode: v })} idPrefix="manage-attire" />
         <button type="submit" disabled={busy} className={btnCls}>Save attire</button>
       </form>
 

@@ -14,13 +14,14 @@ export type EventData = {
   galleryLayout?: GalleryLayout; guestPhotos?: string[]; guestShare?: ReactNode;
 };
 
-// With neither of these, a layout renders its old "Good to know" block exactly as before.
-export const hasAttire = (e?: EventData) => !!(e?.attire?.motif || e?.attire?.palette?.length || e?.attire?.notes || e?.attirePhotos?.length);
-export const hasGiftExtras = (e?: EventData) => !!(e?.giftItems?.length || e?.giftMethods?.length);
+// Whether a layout shows its Attire & motif and Gifts sections. The dress code, gift note and QR live in details and the invitation.
+export const hasAttire = (e?: EventData, dressCode?: string) => !!(dressCode || e?.attire?.motif || e?.attire?.palette?.length || e?.attire?.notes || e?.attirePhotos?.length);
+export const hasGiftExtras = (e?: EventData, note?: string, qr?: string) => !!(note || qr || e?.giftItems?.length || e?.giftMethods?.length);
 
-// What stays in a layout's old notes block: the dress code moves into Attire & motif, the note and QR into Gifts.
-export const legacyNotes = (e: EventData | undefined, dressCode?: string, giftsNote?: string, giftQr?: string) => ({
-  dress: hasAttire(e) ? '' : dressCode, gifts: hasGiftExtras(e) ? '' : giftsNote || giftQr,
+// The event data from a guest-shaped payload (the guest API, or the admin and manage previews), without the guest page's handlers.
+export const viewEvents = (d: { extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] }): EventData => ({
+  attire: d.extras?.attire, attirePhotos: d.attirePhotos, giftItems: d.giftItems, giftMethods: d.extras?.gifts?.methods,
+  galleryLayout: d.extras?.gallery?.layout, guestPhotos: d.guestPhotos,
 });
 
 export const peso = (centavos: number) =>

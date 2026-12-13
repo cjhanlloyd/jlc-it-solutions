@@ -1,22 +1,24 @@
-// Attire & motif and Gifts inside the 11 layouts: pure helpers, unchanged output without extras, and the new sections.
+// Attire & motif and Gifts inside the 11 layouts: pure helpers, the dress code, note and QR in the sections, and the extras.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { hasAttire, hasGiftExtras, legacyNotes, peso, wishState } from '../src/invitations/event-view.ts';
+import { hasAttire, hasGiftExtras, peso, wishState } from '../src/invitations/event-view.ts';
 
-test('which sections show, and what stays in the old notes block', () => {
+test('which sections show: the dress code counts for Attire, the note and QR for Gifts', () => {
   assert.equal(hasAttire(undefined), false);
   assert.equal(hasAttire({ attire: {}, attirePhotos: [] }), false);
   assert.equal(hasAttire({ attire: { palette: ['#d8a7b1'] } }), true);
   assert.equal(hasAttire({ attirePhotos: [{ url: '/photos/a.jpg' }] }), true);
   assert.equal(hasGiftExtras({ giftItems: [], giftMethods: [] }), false);
   assert.equal(hasGiftExtras({ giftMethods: [{ label: 'GCash', accountNumber: '0917' }] }), true);
-  assert.deepEqual(legacyNotes(undefined, 'Formal', 'Your presence', 'qr.png'), { dress: 'Formal', gifts: 'Your presence' });
-  assert.deepEqual(legacyNotes({}, '', '', 'qr.png'), { dress: '', gifts: 'qr.png' });
-  assert.deepEqual(legacyNotes({ attire: { motif: 'Rose' }, giftItems: [{ id: 1, name: 'Mixer', reserved: false }] }, 'Formal', 'Note', 'qr.png'), { dress: '', gifts: '' });
+  assert.equal(hasAttire(undefined, 'Formal'), true);
+  assert.equal(hasAttire({}, ''), false);
+  assert.equal(hasGiftExtras(undefined, 'Your presence'), true);
+  assert.equal(hasGiftExtras({}, '', 'qr.png'), true);
+  assert.equal(hasGiftExtras({}, '', ''), false);
 });
 
 test('price formatting and the reserve button state', () => {
@@ -60,12 +62,26 @@ const ITEMS = [
 const METHODS = [{ label: 'GCash', accountName: 'Maria Cruz', accountNumber: '0917 123 4567' }];
 
 for (const name of NAMES) {
-  test(`${name}: empty extras render exactly as before, and a note with a QR keeps the old gift block`, () => {
+  test(`${name}: empty extras change nothing, and the dress code, note and QR show in the Attire and Gifts sections`, () => {
     const before = render(name);
     assert.equal(render(name, { events: {} }), before);
     assert.equal(render(name, { events: { attire: {}, attirePhotos: [], giftItems: [], giftMethods: [], onReserve: () => {} } }), before);
-    assert.ok(before.includes('Your presence is enough') && before.includes('/photos/qr.png'));
-    assert.doesNotMatch(before, /inv-ev|Attire &amp; motif|Wish list|Cash gifts/);
+    for (const s of ['Attire &amp; motif', 'Dress code', 'Formal', '>Gifts<', 'Your presence is enough', '/photos/qr.png']) assert.ok(before.includes(s), `${name}: ${s}`);
+    assert.doesNotMatch(before, /Good to know|A few notes|Wish list|Cash gifts/);
+  });
+
+  test(`${name}: an invitation with only a dress code shows it in Attire & motif`, () => {
+    const { giftsNote: _g, ...only } = DETAILS[name] ?? WEDDING;
+    const html = render(name, { giftQr: undefined }, only);
+    assert.ok(html.includes('Attire &amp; motif') && html.includes('Dress code') && html.includes('Formal'), name);
+    assert.doesNotMatch(html, /inv-gifts|Good to know|A few notes/);
+  });
+
+  test(`${name}: an invitation with only a gift note and QR shows them in Gifts`, () => {
+    const { dressCode: _d, ...only } = DETAILS[name] ?? WEDDING;
+    const html = render(name, {}, only);
+    assert.ok(html.includes('inv-gifts') && html.includes('>Gifts<') && html.includes('Your presence is enough') && html.includes('alt="Gift QR code"'), name);
+    assert.doesNotMatch(html, /inv-attire|Cash gifts|Good to know|A few notes/);
   });
 
   test(`${name}: attire and gifts sections with everything set`, () => {
@@ -93,14 +109,16 @@ test('previews (no handlers) show the wish list without reserve buttons', () => 
   assert.ok(html.includes('Cash gifts') && html.includes('/photos/qr.png'));
 });
 
-test('attire alone leaves the gift block as it was and takes the dress code', () => {
+test('attire alone: the dress code joins Attire & motif and the note and QR stay in Gifts', () => {
   const html = render('Editorial', { events: ATTIRE });
-  assert.ok(html.includes('id="ed-attire"') && html.includes('id="ed-notes"'));
+  assert.ok(html.includes('id="ed-attire"') && html.includes('id="ed-gifts"'));
   assert.ok(html.indexOf('Formal') > html.indexOf('id="ed-attire"'));
-  assert.doesNotMatch(html, /id="ed-gifts"/);
-  // Modern keeps its own Gifts row and gets an Attire & motif row in place of the dress-code row
+  assert.doesNotMatch(html, /id="ed-notes"/);
+  // Modern has one Attire & motif row and one Gifts row
   const md = render('Modern', { events: ATTIRE });
-  assert.ok(md.includes('id="md-gifts"') && md.includes('id="md-attire"') && md.includes('class="md-label">Attire &amp; motif'));
+  assert.equal(md.split('id="md-attire"').length, 2);
+  assert.equal(md.split('id="md-gifts"').length, 2);
+  assert.ok(md.includes('class="md-label">Attire &amp; motif'));
 });
 
 test('a reservation message shows on its card, as an alert when it is an error', () => {

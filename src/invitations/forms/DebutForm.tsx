@@ -13,7 +13,8 @@ export function DebutForm({ draft, onChange, lockNames = false }: { draft: Debut
   const line = (k: 'headline' | 'theme' | 'hostedBy', label: string, placeholder: string) => (
     <Field label={label}><input className={inputCls} value={draft[k]} maxLength={LIMITS[k]} onChange={(e) => set({ [k]: e.target.value })} placeholder={placeholder} /></Field>
   );
-  const text = (k: 'dressCode' | 'message' | 'giftsNote') => ({
+  // The dress code and gift note are edited in the Attire & motif and Gifts sections.
+  const text = (k: 'message') => ({
     value: draft[k], maxLength: LIMITS[k], onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ [k]: e.target.value }),
   });
 
@@ -94,8 +95,6 @@ export function DebutForm({ draft, onChange, lockNames = false }: { draft: Debut
 
       <Section title="Notes for guests (optional)">
         <Field label="Message to guests"><textarea className={inputCls} rows={4} {...text('message')} /></Field>
-        <Field label="Attire"><textarea className={inputCls} rows={2} {...text('dressCode')} /></Field>
-        <Field label="Gift note"><textarea className={inputCls} rows={2} {...text('giftsNote')} /></Field>
         <Field label="RSVP deadline" hint="Guests can't RSVP after this date.">
           <input className={inputCls} type="date" value={draft.rsvpDeadline} onChange={(e) => set({ rsvpDeadline: e.target.value })} />
         </Field>

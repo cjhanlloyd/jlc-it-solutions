@@ -11,16 +11,17 @@ import CheckinTab from './CheckinTab';
 import GalleryTab from './GalleryTab';
 import GiftsTab, { type GiftItem } from './GiftsTab';
 import GuestPhotosTab from './GuestPhotosTab';
-import type { Api } from './shared';
+import type { Api, DetailsFields } from './shared';
 
 const ALL_TABS = [{ id: 'attire', label: 'Attire & motif' }, { id: 'gifts', label: 'Gifts' }, { id: 'gallery', label: 'Gallery' }, { id: 'guest-photos', label: 'Guest photos', premium: true }, { id: 'booth', label: 'Photo booth', premium: true }, { id: 'checkin', label: 'Check-in', premium: true }] as const;
 
-export default function EventFeatures({ api, initial }: { api: Api; initial: { tier?: 'standard' | 'premium'; colorScheme?: Scheme; style?: InvitationStyle; details?: any; productType?: string; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[] } }) {
+// The manage page owns the extras, attire photos and wish list (its preview shows them) and the details-backed fields.
+export default function EventFeatures({ api, initial, extras, onExtras: setExtras, attirePhotos: photos, onAttirePhotos: setPhotos, giftItems: items, onGiftItems: setItems, details }: {
+  api: Api; initial: { tier?: 'standard' | 'premium'; colorScheme?: Scheme; style?: InvitationStyle; details?: any; productType?: string };
+  extras: Extras; onExtras: (e: Extras) => void; attirePhotos: AttirePhoto[]; onAttirePhotos: (p: AttirePhoto[]) => void; giftItems: GiftItem[]; onGiftItems: (i: GiftItem[]) => void; details: DetailsFields;
+}) {
   const [tab, setTab] = React.useState<(typeof ALL_TABS)[number]['id']>('attire');
   const TABS = ALL_TABS.filter((t) => !('premium' in t) || initial.tier === 'premium');
-  const [extras, setExtras] = React.useState<Extras>(initial.extras ?? {});
-  const [photos, setPhotos] = React.useState<AttirePhoto[]>(initial.attirePhotos ?? []);
-  const [items, setItems] = React.useState<GiftItem[]>(initial.giftItems ?? []);
   // Booth thumbnails in this invitation's colours, names and date
   const boothOpts = React.useMemo(() => {
     const s = effectiveScheme(initial.colorScheme ?? { primary: '#7a5752', accent: '#b8955a', background: '#faf7f2', text: '#3a3330' }, initial.style ?? {});
@@ -43,8 +44,8 @@ export default function EventFeatures({ api, initial }: { api: Api; initial: { t
             className={`min-h-11 rounded-full px-4 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${tab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}>{t.label}</button>
         ))}
       </div>
-      <div id="ef-panel-attire" role="tabpanel" aria-labelledby="ef-tab-attire" hidden={tab !== 'attire'}><AttireTab api={api} extras={extras} onExtras={setExtras} photos={photos} onPhotos={setPhotos} /></div>
-      <div id="ef-panel-gifts" role="tabpanel" aria-labelledby="ef-tab-gifts" hidden={tab !== 'gifts'}><GiftsTab api={api} extras={extras} onExtras={setExtras} items={items} onItems={setItems} /></div>
+      <div id="ef-panel-attire" role="tabpanel" aria-labelledby="ef-tab-attire" hidden={tab !== 'attire'}><AttireTab api={api} extras={extras} onExtras={setExtras} photos={photos} onPhotos={setPhotos} details={details} /></div>
+      <div id="ef-panel-gifts" role="tabpanel" aria-labelledby="ef-tab-gifts" hidden={tab !== 'gifts'}><GiftsTab api={api} extras={extras} onExtras={setExtras} items={items} onItems={setItems} details={details} /></div>
       <div id="ef-panel-gallery" role="tabpanel" aria-labelledby="ef-tab-gallery" hidden={tab !== 'gallery'}><GalleryTab api={api} extras={extras} onExtras={setExtras} /></div>
       {initial.tier === 'premium' && <div id="ef-panel-guest-photos" role="tabpanel" aria-labelledby="ef-tab-guest-photos" hidden={tab !== 'guest-photos'}><GuestPhotosTab api={api} extras={extras} onExtras={setExtras} /></div>}
       {initial.tier === 'premium' && <div id="ef-panel-booth" role="tabpanel" aria-labelledby="ef-tab-booth" hidden={tab !== 'booth'}><BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} /></div>}

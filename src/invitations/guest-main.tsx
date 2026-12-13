@@ -12,7 +12,7 @@ import { effectiveScheme } from './style-render';
 import { seatOptions } from './customer-ui';
 import { useTurnstile } from './turnstile';
 import type { Extras } from '../../shared/extras';
-import type { AttirePhoto, EventData, WishItem } from './event-view';
+import { viewEvents, type AttirePhoto, type EventData, type WishItem } from './event-view';
 import GuestShare from './GuestShare';
 import QrCode, { downloadQrPng } from './QrCode';
 
@@ -273,9 +273,8 @@ function Guest() {
       const boothOn = premium && !!data.extras?.booth?.enabled;
       const photosOn = premium && !!data.extras?.guestPhotos?.enabled;
       const events: EventData = {
-        attire: data.extras?.attire, attirePhotos: data.attirePhotos, giftItems: data.giftItems, giftMethods: data.extras?.gifts?.methods,
+        ...viewEvents(data),
         onReserve: (it) => { setWishMessage(null); setReserving(it); }, onRelease: release, busyId, wishMessage,
-        galleryLayout: data.extras?.gallery?.layout, guestPhotos: data.guestPhotos,
         // Under the gallery: the photo booth button and the "Share your photos" form, each when it's switched on
         guestShare: boothOn || photosOn ? <>
           {boothOn && (

@@ -42,7 +42,8 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
   const setVenue = (k: 'ceremony' | 'reception', patch: Partial<Venue>) => set({ [k]: { ...draft[k], ...patch } });
   const setItem = (i: number, patch: Partial<Draft['schedule'][number]>) =>
     set({ schedule: draft.schedule.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
-  const text = (k: 'dressCode' | 'message' | 'giftsNote') => ({
+  // The dress code and gift note are edited in the Attire & motif and Gifts sections.
+  const text = (k: 'message') => ({
     value: draft[k], maxLength: LIMITS[k], onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ [k]: e.target.value }),
   });
   const venueFields = (k: 'ceremony' | 'reception', label: string) => (
@@ -113,8 +114,6 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
 
       <Section title="Notes for guests (optional)">
         <Field label="Message to guests"><textarea className={inputCls} rows={4} {...text('message')} /></Field>
-        <Field label="Dress code / colour motif"><textarea className={inputCls} rows={2} {...text('dressCode')} /></Field>
-        <Field label="Gifts note"><textarea className={inputCls} rows={2} {...text('giftsNote')} /></Field>
         <Field label="RSVP deadline" hint="Guests can't RSVP after this date.">
           <input className={inputCls} type="date" value={draft.rsvpDeadline} onChange={(e) => set({ rsvpDeadline: e.target.value })} />
         </Field>

@@ -127,6 +127,18 @@ test('detail: the invitation preview gets the stored style next to its scheme', 
   assert.equal(invitation.colorScheme.name, 'Custom');
 });
 
+test('detail: the preview gets the gift QR and the event sections guests see, without reserver names', async () => {
+  const id = addOrder('for_review');
+  const inv = db.exec.prepare('SELECT product_id AS id FROM orders WHERE id = ?').get(id).id;
+  db.exec.prepare('UPDATE invitations SET gift_qr = ?, extras = ? WHERE id = ?').run('inv/x/gift-1.png', JSON.stringify({ attire: { motif: 'Garden' }, gallery: { layout: 'masonry' }, booth: { enabled: true } }), inv);
+  db.exec.prepare("INSERT INTO gift_items (invitation_id, name, reserved_name, reserved_at, sort_order) VALUES (?, 'Mixer', 'Ana', 't', 0)").run(inv);
+  const { invitation } = await (await api(`/${id}`, { as: 'ed' })).json();
+  assert.equal(invitation.giftQr, 'inv/x/gift-1.png');
+  assert.deepEqual(invitation.extras, { attire: { motif: 'Garden' }, gallery: { layout: 'masonry' } }, 'Premium keys stay off a Standard invitation');
+  assert.equal(invitation.giftItems[0].reserved, true);
+  assert.ok(!JSON.stringify(invitation).includes('Ana'));
+});
+
 test('detail: Editor gets no contact fields or receipt URLs; Administrator does', async () => {
   const work = addOrder('for_review', { email: 'ana@example.com' });
   addPayment(work);

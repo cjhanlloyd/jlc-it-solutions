@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 // Admin orders: list, detail, receipt images and order actions. Every check is a role permission from server/permissions.
 import { verifyAdminToken } from '../../../../server/crypto';
+import { guestFeatures } from '../../../../server/event-features';
 import { notify } from '../../../../server/order-emails';
 import { addEvent, confirmPayment, deliver, editorScope, move, refund, rejectPayment, sqlUtcToIso, transition, type Result } from '../../../../server/orders';
 import { can, type Action } from '../../../../server/permissions';
@@ -115,13 +116,15 @@ async function list(env: Env, me: Admin, params: URLSearchParams): Promise<Respo
 
 async function detail(env: Env, me: Admin, id: number): Promise<Response> {
   const o = await env.DB.prepare(
-    `SELECT o.*, i.slug, i.tier, i.status AS invitation_status, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
+    `SELECT o.*, i.slug, i.tier, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
   ).bind(id).first<any>();
   if (!o) return NOT_FOUND();
-  const [payments, events, proofs] = await Promise.all([
+  const [payments, events, proofs, features] = await Promise.all([
     env.DB.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY id').bind(id).all<any>(),
     env.DB.prepare('SELECT at, actor, kind, from_status, to_status, note, visible FROM order_events WHERE order_id = ? ORDER BY at, id').bind(id).all<any>(),
     proofList(env.DB, id),
+    // What guests see in the event sections, so the preview matches the guest page (read-only, no reserver names)
+    o.slug ? guestFeatures(env.DB, { id: o.product_id, extras: o.inv_extras, tier: o.tier }, null) : null,
   ]);
   const review = can(me.role, 'payments.review');
   const custom = o.package_kind === 'custom';
@@ -135,7 +138,7 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
     customerId: o.customer_id ?? null,
     customer: { name: o.customer_name ?? '', ...(can(me.role, 'orders.contact') ? { email: o.customer_email, phone: o.customer_phone ?? '' } : {}) },
     invitation: o.slug ? {
-      slug: o.slug, status: o.invitation_status, layoutKey: o.layout_key, colorScheme: parse(o.color_scheme, {}), style: parse(o.style, {}), details: parse(o.details, {}), photos: parse(o.photos, []),
+      slug: o.slug, status: o.invitation_status, layoutKey: o.layout_key, colorScheme: parse(o.color_scheme, {}), style: parse(o.style, {}), details: parse(o.details, {}), photos: parse(o.photos, []), giftQr: o.inv_gift_qr ?? null, ...features,
     } : null,
     // Payments (amounts, references, reviewers) are admin-only
     payments: !review ? [] : (payments.results || []).map((p) => ({

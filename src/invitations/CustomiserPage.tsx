@@ -16,7 +16,7 @@ import { reviewRows, switchTo } from './studio/review';
 import StudioTabs, { type StudioTab } from './studio/StudioTabs';
 import DesignTab from './studio/DesignTab';
 import PhotosTab from './studio/PhotosTab';
-import GiftQrField from './studio/GiftQrField';
+import GiftsFields from './studio/GiftsFields';
 import AttireFields, { cleanAttire, type Attire } from './features/AttireFields';
 import GalleryPicker from './features/GalleryPicker';
 import type { GalleryLayout } from '../../shared/extras';
@@ -259,11 +259,15 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
             {!review && error && <Alert>{error}</Alert>}
             <div id="studio-details" tabIndex={-1} role="region" aria-label={TAB_NAMES.details} className="focus:outline-none space-y-6" hidden={tab !== 'details'}>
               <form.Form draft={draft} onChange={setDraft} />
-              <GiftQrField value={giftQr} onChange={setGiftQr} />
               <section aria-labelledby="studio-attire-h" className="space-y-3 border-t border-slate-200 pt-6">
-                <h3 id="studio-attire-h" className="text-sm font-extrabold text-slate-900 font-display">Attire and motif (optional)</h3>
+                <h3 id="studio-attire-h" className="text-sm font-extrabold text-slate-900 font-display">Attire &amp; motif (optional)</h3>
                 <p className="text-xs text-slate-600">Tell guests what to wear. You can add sample photos after your invitation is live.</p>
-                <AttireFields value={attire} onChange={setAttire} idPrefix="studio-attire" />
+                <AttireFields value={attire} onChange={setAttire} dressCode={draft.dressCode ?? ''} onDressCode={(v) => setDraft({ ...draft, dressCode: v })} idPrefix="studio-attire" />
+              </section>
+              <section aria-labelledby="studio-gifts-h" className="space-y-3 border-t border-slate-200 pt-6">
+                <h3 id="studio-gifts-h" className="text-sm font-extrabold text-slate-900 font-display">Gifts (optional)</h3>
+                <p className="text-xs text-slate-600">You can add a wish list and cash gift accounts after your invitation is live.</p>
+                <GiftsFields note={draft.giftsNote ?? ''} onNote={(v) => setDraft({ ...draft, giftsNote: v })} qr={giftQr} onQr={setGiftQr} idPrefix="studio-gifts" />
               </section>
               {pkg.kind === 'custom' && (
                 <div className="space-y-1 border-t border-slate-200 pt-6">

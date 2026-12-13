@@ -9,6 +9,8 @@ import { optimizeImage } from '../components/admin/images';
 import { STATUS_LABEL, type OrderStatus } from '../../shared/order-status';
 import { peso, photoSrc, useInvitationFonts } from '../invitations/kit';
 import { resolveCoverIndex } from '../invitations/style-render';
+import { viewEvents, type AttirePhoto, type WishItem } from '../invitations/event-view';
+import type { Extras } from '../../shared/extras';
 import { Button, Card, Spinner, StatusPill, TextArea, TextField } from '../ui';
 import { fmtDate, type Session } from './api';
 
@@ -19,7 +21,7 @@ type Detail = {
   order: { id: number; reference: string; status: OrderStatus; title: string; designName: string; amountCentavos?: number; promoCode?: string | null; discountCentavos?: number; packageName?: string; packageKind?: string; tier?: string; designerNotes?: string | null; createdAt: string; paymentDeadline: string | null; deliveredAt: string | null; assignedTo: string | null };
   customerId?: number | null;
   customer: { name: string; email?: string; phone?: string };
-  invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[] } | null;
+  invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] } | null;
   payments: Payment[];
   proofs?: Proof[];
   events: { at: string; actor: string; kind: string; from: string | null; to: string | null; note: string | null; visible: boolean }[];
@@ -308,7 +310,8 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
           <h2 className="font-display text-lg font-semibold">Invitation preview</h2>
           <div className="mt-3 max-h-[40rem] overflow-y-auto rounded-control border border-slate-200">
             <Suspense fallback={<p className="flex items-center gap-2 p-4 text-sm text-slate-600"><Spinner /> Loading preview…</p>}>
-              <InvitationView layoutKey={invitation.layoutKey} scheme={invitation.colorScheme} details={invitation.details} photos={invitation.photos.map(photoSrc)} style={resolveCoverIndex(invitation.style ?? {}, invitation.photos)} />
+              <InvitationView layoutKey={invitation.layoutKey} scheme={invitation.colorScheme} details={invitation.details} photos={invitation.photos.map(photoSrc)} style={resolveCoverIndex(invitation.style ?? {}, invitation.photos)}
+                giftQr={invitation.giftQr ? photoSrc(invitation.giftQr) : undefined} events={viewEvents(invitation)} />
             </Suspense>
           </div>
         </Card>

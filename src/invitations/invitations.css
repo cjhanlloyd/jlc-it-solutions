@@ -319,9 +319,9 @@ body { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .plain-loading { animation: none; } .inv .btn { transition: none; } }
 
 /* Keep the couple's line breaks in free-text fields (message, dress code, gifts note). */
-.cl-message, .gd-message, .md-lead, [aria-labelledby="cl-notes"] p, [aria-labelledby="gd-notes"] p, .md-row > p,
-.cf-message, .gl-message, [aria-labelledby="cf-notes"] p, [aria-labelledby="gl-notes"] p,
-.bl-message, [aria-labelledby="bl-notes"] p, .pt-message, [aria-labelledby="pt-notes"] p { white-space: pre-line; }
+.cl-message, .gd-message, .md-lead, .md-row > p,
+.cf-message, .gl-message,
+.bl-message, .pt-message { white-space: pre-line; }
 
 /* ---------- Cover photo behind a layout's hero (kept last so it wins ties with the layout rules above) ----------
    The photo layer sits under the hero's own content (z-index -1 inside an isolated hero); overflow clips the zoom.

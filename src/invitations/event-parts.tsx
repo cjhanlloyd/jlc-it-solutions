@@ -24,9 +24,9 @@ type Frame = { id: string; className?: string; headingClass?: string; kicker?: s
 const cls = (...c: (string | undefined)[]) => c.filter(Boolean).join(' ');
 
 export function AttireSection({ events, dressCode, id, className, headingClass, kicker, before }: Frame & { events?: EventData; dressCode?: string }) {
-  if (!hasAttire(events)) return null;
-  const a = events!.attire ?? {};
-  const photos = events!.attirePhotos ?? [];
+  if (!hasAttire(events, dressCode)) return null;
+  const a = events?.attire ?? {};
+  const photos = events?.attirePhotos ?? [];
   return (
     <section className={cls('inv-ev inv-attire', className)} aria-labelledby={id}>
       {before}
@@ -101,11 +101,11 @@ function CashMethod({ m }: { m: GiftMethod }) {
   );
 }
 
-// Used only when the wish list or cash methods exist; otherwise each layout keeps its old gift block (note and QR).
+// The gift note, wish list and cash gifts (QR and accounts). With only a note and QR it reads like the old gift block.
 export function GiftsSection({ events, note, qr, id, className, headingClass, kicker, before }: Frame & { events?: EventData; note?: string; qr?: string }) {
-  if (!hasGiftExtras(events)) return null;
-  const items = events!.giftItems ?? [];
-  const methods = events!.giftMethods ?? [];
+  if (!hasGiftExtras(events, note, qr)) return null;
+  const items = events?.giftItems ?? [];
+  const methods = events?.giftMethods ?? [];
   return (
     <section className={cls('inv-ev inv-gifts', className)} aria-labelledby={id}>
       {before}
@@ -120,7 +120,7 @@ export function GiftsSection({ events, note, qr, id, className, headingClass, ki
         )}
         {(methods.length > 0 || qr) && (
           <>
-            <h3 className={kicker}>Cash gifts</h3>
+            {(items.length > 0 || methods.length > 0) && <h3 className={kicker}>Cash gifts</h3>}
             {methods.length > 0 && <p>{qr ? 'Scan or send to any of the accounts below.' : 'Send to any of the accounts below.'} Thank you!</p>}
             <GiftQr src={qr} />
             {methods.length > 0 && <ul className="inv-cash">{methods.map((m, i) => <li key={i} className="inv-cash-item"><CashMethod m={m} /></li>)}</ul>}
