@@ -32,7 +32,7 @@ test('price formatting and the reserve button state', () => {
   assert.equal(wishState({ ...open, reserved: true }, false), 'none');
 });
 
-const NAMES = ['Classic', 'Garden', 'Modern', 'Confetti', 'Golden', 'Blush', 'Portrait', 'Editorial', 'Minimal', 'Starlight', 'Pastel'];
+const NAMES = ['Classic', 'Garden', 'Modern', 'Confetti', 'Golden', 'Blush', 'Portrait', 'Editorial', 'Minimal', 'Starlight', 'Pastel', 'ArtDeco', 'Filipiniana', 'Monogram'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/event-sections', import.meta.url));
 await build({
   entryPoints: NAMES.map((n) => fileURLToPath(new URL(`../src/invitations/layouts/${n}.tsx`, import.meta.url))),

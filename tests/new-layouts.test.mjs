@@ -1,4 +1,4 @@
-// Renders the release B layouts (Editorial, Minimal, Starlight, Pastel; Portrait for the RSVP field colours), with and without a cover photo and a font.
+// Renders the release B layouts (Editorial, Minimal, Starlight, Pastel; Portrait for the RSVP field colours) and the Art Deco, Filipiniana and Monogram weddings, with and without a cover photo and a font.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { contrast } from '../shared/invitation-style.ts';
 
-const NAMES = ['Editorial', 'Minimal', 'Starlight', 'Pastel', 'Portrait'];
+const NAMES = ['Editorial', 'Minimal', 'Starlight', 'Pastel', 'Portrait', 'ArtDeco', 'Filipiniana', 'Monogram'];
 // Written inside node_modules so the external react import resolves to the project's copy.
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/new-layouts', import.meta.url));
 await build({
@@ -40,6 +40,9 @@ const CASES = [
   ['Editorial', 'ed', WEDDING, ['Maria', 'Juan', 'San Agustin Church', 'Manila Hotel', 'https://maps.example/a', 'https://maps.example/b', 'Ceremony', 'Reception', 'Dinner', 'See you there', 'Formal', 'Your presence', 'January 10, 2099', 'February 14, 2099', '3:30 PM']],
   ['Minimal', 'mn', WEDDING, ['Maria', 'Juan', 'San Agustin Church', 'Manila Hotel', 'https://maps.example/a', 'https://maps.example/b', 'Ceremony', 'Reception', 'Dinner', 'See you there', 'Formal', 'Your presence', 'January 10, 2099', 'February 14, 2099', '3:30 PM']],
   ['Starlight', 'st', DEBUT, ['Sofia', '18', 'Grand Ballroom', 'https://maps.example/c', 'Cotillion', 'Marco', '18 Roses', 'Leo', 'Ben', '18 Candles', 'Ana', 'Starry night', 'May 1, 2099', '6:00 PM']],
+  ['ArtDeco', 'dc', WEDDING, ['Maria', 'Juan', 'San Agustin Church', 'Manila Hotel', 'https://maps.example/a', 'https://maps.example/b', 'Ceremony', 'Reception', 'Dinner', 'See you there', 'Formal', 'Your presence', 'January 10, 2099', 'February 14, 2099', '3:30 PM']],
+  ['Filipiniana', 'fp', WEDDING, ['Maria', 'Juan', 'San Agustin Church', 'Manila Hotel', 'https://maps.example/a', 'https://maps.example/b', 'Ceremony', 'Reception', 'Dinner', 'See you there', 'Formal', 'Your presence', 'January 10, 2099', 'February 14, 2099', '3:30 PM']],
+  ['Monogram', 'mg', WEDDING, ['Maria', 'Juan', 'San Agustin Church', 'Manila Hotel', 'https://maps.example/a', 'https://maps.example/b', 'Ceremony', 'Reception', 'Dinner', 'See you there', 'Formal', 'Your presence', 'January 10, 2099', 'February 14, 2099', '3:30 PM']],
   ['Pastel', 'ps', BIRTHDAY, ['Mia', '7<sup>th</sup>', 'Party Room', 'https://maps.example/d', 'Games', 'Unicorns', 'The Cruz family', 'March 14, 2099', '10:00 AM']],
 ];
 
@@ -77,7 +80,7 @@ test('Pastel without an age still renders', () => {
 
 test('each new layout has its own CSS block', () => {
   const css = readFileSync(new URL('../src/invitations/invitations.css', import.meta.url), 'utf8');
-  for (const p of ['ed', 'mn', 'st', 'ps']) assert.match(css, new RegExp(`\\.${p}-hero[ .,{:]`), p);
+  for (const p of ['ed', 'mn', 'st', 'ps', 'dc', 'fp', 'mg']) assert.match(css, new RegExp(`\\.${p}-hero[ .,{:]`), p);
 });
 
 test('Starlight: a dark accent is lifted for the night sky; older vars stay as given', () => {
@@ -110,14 +113,39 @@ test('Starlight: a dark scheme keeps its dark sky; a light scheme becomes a dark
 test('RSVP field colours reach 4.5:1 in the new layouts, on dark grounds too', () => {
   const midnightGold = { primary: '#e0be86', accent: '#9fb4d9', background: '#1c2130', text: '#f4f0ea' }; // 0009 Portrait
   const cottonCandy = { primary: '#a8326b', accent: '#3d7fa6', background: '#fff4f8', text: '#3a2430' }; // 0009, light
-  for (const [name, details, sch] of [['Portrait', WEDDING, midnightGold], ['Starlight', DEBUT, cottonCandy], ['Pastel', BIRTHDAY, cottonCandy]]) {
+  for (const [name, details, sch] of [['Portrait', WEDDING, midnightGold], ['Starlight', DEBUT, cottonCandy], ['Pastel', BIRTHDAY, cottonCandy],
+    ['ArtDeco', WEDDING, cottonCandy], ['Filipiniana', WEDDING, midnightGold], ['Monogram', WEDDING, midnightGold]]) {
     const v = vars(renderToStaticMarkup(createElement(L[name], { details, scheme: sch, photos: [], style: {}, rsvpSlot: createElement('form') })));
     assert.ok(contrast(v['--field-fg'], v['--field-bg']) >= 4.5, `${name}: ${v['--field-fg']} on ${v['--field-bg']}`);
   }
   const css = readFileSync(new URL('../src/invitations/invitations.css', import.meta.url), 'utf8');
-  assert.ok(css.includes(":is(.pt, .ed, .mn, .st, .ps) .rsvp :is(input[type='text'], select, textarea, .rsvp-choice) { color: var(--field-fg); background: var(--field-bg); }"));
+  assert.ok(css.includes(":is(.pt, .ed, .mn, .st, .ps, .dc, .fp, .mg) .rsvp :is(input[type='text'], select, textarea, .rsvp-choice) { color: var(--field-fg); background: var(--field-bg); }"));
 });
 
 test('Pastel: the ordinal stays on one line in the age badge', () => {
   assert.ok(render('Pastel', BIRTHDAY).includes('<p class="ps-age"><span>7<sup>th</sup></span></p>'));
+});
+
+test('Art Deco: a light scheme is turned to an ink ground; gold lines reach 3:1 and small gold labels 4.5:1', () => {
+  const v = vars(render('ArtDeco', WEDDING));
+  assert.equal(v['--bg'], scheme.text);
+  assert.equal(v['--fg'], scheme.background);
+  assert.ok(contrast(v['--gold'], v['--bg']) >= 3 && contrast(v['--pd'], v['--bg']) >= 3);
+  assert.ok(contrast(v['--gold-t'], v['--bg']) >= 4.5, v['--gold-t']);
+  const ink = { primary: '#d4af37', accent: '#e8cf8a', background: '#111318', text: '#f3ead7' };
+  const dark = vars(renderToStaticMarkup(createElement(L.ArtDeco, { details: WEDDING, scheme: ink, photos: [], style: {} })));
+  assert.equal(dark['--bg'], '#111318');
+  assert.equal(dark['--gold'], '#e8cf8a');
+});
+
+test('Monogram: the crest shows both initials, hidden from screen readers (the names are the heading)', () => {
+  const html = render('Monogram', { ...WEDDING, partner1: ' élise', partner2: 'Juan' });
+  assert.ok(html.includes('<div class="mg-crest" aria-hidden="true">'));
+  assert.ok(html.includes('<p class="mg-mono"><span>É</span><span class="mg-mono-amp">&amp;</span><span>J</span></p>'));
+});
+
+test('Filipiniana: the capiz sheen is off on a dark ground', () => {
+  const dark = { primary: '#e0be86', accent: '#9fb4d9', background: '#1c2130', text: '#f4f0ea' };
+  assert.match(render('Filipiniana', WEDDING), /--sheen:rgba\(255,255,255,.6\)/);
+  assert.match(renderToStaticMarkup(createElement(L.Filipiniana, { details: WEDDING, scheme: dark, photos: [], style: {} })), /--sheen:transparent/);
 });

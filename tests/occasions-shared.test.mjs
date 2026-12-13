@@ -76,7 +76,7 @@ test('registry', () => {
   assert.equal(occasionOf('constructor'), null);
   assert.equal(occasionOf('__proto__'), null);
   assert.deepEqual([...birthday.layouts], ['confetti', 'golden', 'portrait', 'pastel']);
-  assert.deepEqual([...wedding.layouts], ['classic', 'garden', 'modern', 'portrait', 'editorial', 'minimal']);
+  assert.deepEqual([...wedding.layouts], ['classic', 'garden', 'modern', 'portrait', 'editorial', 'minimal', 'artdeco', 'filipiniana', 'monogram']);
   assert.equal(birthday.askKids, true);
   assert.equal(wedding.askKids, false);
 });

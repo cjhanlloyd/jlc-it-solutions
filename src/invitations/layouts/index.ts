@@ -13,9 +13,14 @@ import Editorial from './Editorial';
 import Minimal from './Minimal';
 import Starlight from './Starlight';
 import Pastel from './Pastel';
+import ArtDeco from './ArtDeco';
+import Filipiniana from './Filipiniana';
+import Monogram from './Monogram';
 
 export type LayoutProps<D = any> = { details: D; scheme: Scheme; photos: string[]; style: InvitationStyle; rsvpSlot?: ReactNode; giftQr?: string; events?: EventData };
-export type LayoutKey = 'classic' | 'garden' | 'modern' | 'confetti' | 'golden' | 'blush' | 'portrait' | 'editorial' | 'minimal' | 'starlight' | 'pastel';
+export type LayoutKey = 'classic' | 'garden' | 'modern' | 'confetti' | 'golden' | 'blush' | 'portrait' | 'editorial' | 'minimal' | 'starlight' | 'pastel'
+  | 'artdeco' | 'filipiniana' | 'monogram';
 
 export const LAYOUTS: Record<LayoutKey, ComponentType<LayoutProps>> = { classic: Classic, garden: Garden, modern: Modern, confetti: Confetti, golden: Golden, blush: Blush, portrait: Portrait,
-  editorial: Editorial, minimal: Minimal, starlight: Starlight, pastel: Pastel };
+  editorial: Editorial, minimal: Minimal, starlight: Starlight, pastel: Pastel,
+  artdeco: ArtDeco, filipiniana: Filipiniana, monogram: Monogram };
