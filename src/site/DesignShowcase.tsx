@@ -7,7 +7,8 @@ import type { Design } from './designs-api';
 import { LivePreview, PremiumBadge, hasFrom } from './DesignCard';
 import { isPremium } from './design-tier';
 import { NavLink } from './NavLink';
-import { peso } from '../invitations/kit';
+import PriceTag from './PriceTag';
+import { fromList } from '../../shared/packages';
 import { occasionLabel } from '../invitations/occasions';
 import { BACK, cardPose } from './deck-pose';
 
@@ -83,7 +84,7 @@ export default function DesignShowcase({ designs }: { designs: Design[] }) {
                   <h2 className="truncate font-serif text-2xl font-semibold leading-tight text-ink">
                     <NavLink href={`/designs/${encodeURIComponent(d.slug)}`} className={`hover:underline ${focusRing}`} draggable={false}>{d.name}</NavLink>
                   </h2>
-                  <p className="text-sm text-ink/80">{hasFrom(d) && 'From '}{peso(d.fromPriceCentavos)}</p>
+                  <p><PriceTag from={hasFrom(d)} price={d.fromPriceCentavos} list={fromList(d.packages)} /></p>
                 </div>
                 <NavLink href={`/designs/${encodeURIComponent(d.slug)}/customise`} draggable={false}
                   className={`shrink-0 rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 ${focusRing}`}>

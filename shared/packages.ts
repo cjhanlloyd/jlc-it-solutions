@@ -7,6 +7,7 @@ export type Package = {
   inclusions: string[];
   kind: 'template' | 'custom';
   tier?: Tier; // absent = standard
+  listPriceCentavos?: number; // original price shown struck through; display only, never charged
 };
 
 const KEY_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -33,7 +34,9 @@ export function validatePackages(input: unknown): { ok: true; packages: Package[
     if (inclusions.length > 10 || inclusions.some((s) => s.length > 80)) {
       return bad('A package can have up to 10 inclusions of 80 characters each.');
     }
-    packages.push({ key, name, priceCentavos: price, inclusions, kind: p.kind, ...(p.tier !== undefined && { tier: p.tier as Tier }) });
+    const list = p.listPriceCentavos;
+    if (list !== undefined && (typeof list !== 'number' || !Number.isInteger(list) || list <= price || list > 10000000)) return bad('Original price must be higher than the price.');
+    packages.push({ key, name, priceCentavos: price, inclusions, kind: p.kind, ...(p.tier !== undefined && { tier: p.tier as Tier }), ...(list !== undefined && { listPriceCentavos: list as number }) });
   }
   if (new Set(packages.map((p) => p.key)).size !== packages.length) return bad('Package keys must be unique.');
   if (!packages.some((p) => p.kind === 'template')) return bad('Each design needs at least one package that can be ordered online.');
@@ -43,6 +46,19 @@ export function validatePackages(input: unknown): { ok: true; packages: Package[
 /** Lowest template price (what "From ₱x" shows). Assumes validated input. */
 export function fromPrice(packages: Package[]): number {
   return Math.min(...packages.filter((p) => p.kind === 'template').map((p) => p.priceCentavos));
+}
+
+/** Original price of the cheapest template package (pairs with fromPrice), or null. */
+export function fromList(packages: Package[]): number | null {
+  const t = packages.filter((p) => p.kind === 'template');
+  return t.length ? (saleOf(t.reduce((a, b) => (b.priceCentavos < a.priceCentavos ? b : a)))?.list ?? null) : null;
+}
+
+/** Sale display data when the package has a valid original price, else null. Display only: the price paid is always priceCentavos. */
+export function saleOf(pkg: { priceCentavos: number; listPriceCentavos?: number }): { price: number; list: number; percent: number } | null {
+  const list = pkg.listPriceCentavos;
+  if (typeof list !== 'number' || !(list > pkg.priceCentavos)) return null;
+  return { price: pkg.priceCentavos, list, percent: Math.round((1 - pkg.priceCentavos / list) * 100) };
 }
 
 /** Exact key (any kind), else the first template package, else null. */

@@ -1,8 +1,10 @@
 // Standard / Premium comparison data. No React imports: the node tests load this file.
 import { tierOf, photoLimit, type Tier } from '../../shared/tiers.ts';
+import { saleOf } from '../../shared/packages.ts';
 import type { Design } from './designs-api.ts';
 
-export type TierPrice = { productType: string; standard: number | null; premium: number | null };
+// standardList / premiumList: the original price of the package that sets the "From" price (null when it has none).
+export type TierPrice = { productType: string; standard: number | null; premium: number | null; standardList: number | null; premiumList: number | null };
 const ORDER = ['wedding', 'debut', 'birthday'];
 const rank = (t: string) => { const i = ORDER.findIndex((o) => t.startsWith(o)); return i < 0 ? ORDER.length : i; };
 
@@ -12,9 +14,9 @@ export function tierPrices(designs: Pick<Design, 'productType' | 'packages'>[]):
   for (const d of designs) {
     for (const p of d.packages) {
       if (p.kind !== 'template') continue;
-      const row = by.get(d.productType) ?? { productType: d.productType, standard: null, premium: null };
+      const row = by.get(d.productType) ?? { productType: d.productType, standard: null, premium: null, standardList: null, premiumList: null };
       const t = tierOf(p);
-      row[t] = row[t] === null ? p.priceCentavos : Math.min(row[t], p.priceCentavos);
+      if (row[t] === null || p.priceCentavos < row[t]) { row[t] = p.priceCentavos; row[t === 'premium' ? 'premiumList' : 'standardList'] = saleOf(p)?.list ?? null; }
       by.set(d.productType, row);
     }
   }

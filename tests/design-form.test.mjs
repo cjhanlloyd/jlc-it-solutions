@@ -45,3 +45,14 @@ test('isPremium: any template package with tier premium', async () => {
   assert.equal(isPremium({ packages: [p('template'), p('custom', 'premium')] }), false);
   assert.equal(isPremium({ packages: [p('template')] }), false);
 });
+
+test('original price round-trips through the editor rows; blank means none', async () => {
+  const { bundle } = await import('./helpers/bundle.mjs');
+  const { toRows, toPackages } = await bundle('src/admin/PackagesEditor.tsx');
+  const base = { key: 'a', name: 'A', priceCentavos: 49900, kind: 'template', inclusions: ['x'] };
+  const rows = toRows([{ ...base, listPriceCentavos: 99900 }]);
+  assert.equal(rows[0].listPrice, '999');
+  assert.equal(toPackages(rows)[0].listPriceCentavos, 99900);
+  assert.equal('listPriceCentavos' in toPackages(toRows([base])), false);
+  assert.equal('listPriceCentavos' in toPackages([{ ...rows[0], listPrice: '' }])[0], false);
+});

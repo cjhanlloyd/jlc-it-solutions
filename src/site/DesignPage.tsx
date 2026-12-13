@@ -3,7 +3,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, Check, Smartphone } from 'lucide-react';
 import InvitationView from '../invitations/InvitationView';
 import { sampleStyle } from '../../shared/invitation-style';
-import { peso, useInvitationFonts } from '../invitations/kit';
+import { useInvitationFonts } from '../invitations/kit';
 import { formOf } from '../invitations/forms';
 import { occasionLabel } from '../invitations/occasions';
 import { pickPackage, type Package } from '../../shared/packages';
@@ -13,6 +13,7 @@ import { PremiumBadge, sampleOf } from './DesignCard';
 import { isPremium } from './design-tier';
 import { NavLink } from './NavLink';
 import PricingCompare from './PricingCompare';
+import PriceTag from './PriceTag';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
 const primaryBtn = `inline-flex items-center justify-center gap-2 rounded-full bg-brand-700 px-8 py-4 text-base font-semibold text-white shadow-card hover:bg-brand-800 ${focusRing}`;
@@ -55,7 +56,7 @@ function PackageBody({ p }: { p: Package }) {
     <>
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-serif text-xl font-semibold">{p.name}</span>
-        <span className="font-semibold">{peso(p.priceCentavos)}</span>
+        <PriceTag price={p.priceCentavos} list={p.listPriceCentavos} />
       </span>
       {p.kind === 'custom' && <span className="mt-1 inline-block rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-ink">Made to order</span>}
       {p.inclusions.length > 0 && (
@@ -157,7 +158,7 @@ export default function DesignPage({ slug }: { slug: string }) {
           {design.description.trim() && <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-ink/80">{design.description}</p>}
 
           <div className="mt-8 flex items-baseline gap-3">
-            <span className="font-serif text-4xl font-semibold">{peso(pkg?.priceCentavos ?? design.priceCentavos)}</span>
+            <PriceTag size="lg" price={pkg?.priceCentavos ?? design.priceCentavos} list={pkg?.listPriceCentavos} />
             <span className="text-sm text-ink/80">{custom ? 'Made to order — our designer creates it after your payment is verified' : "one-time payment · scan to pay with your preferred app"}</span>
           </div>
 

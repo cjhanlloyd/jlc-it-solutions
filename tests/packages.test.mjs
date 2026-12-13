@@ -62,3 +62,17 @@ test('resolveOrderPackage resolves custom keys, falls back to first template', (
   assert.equal(resolveOrderPackage(pk).key, 'standard');
   assert.equal(resolveOrderPackage([P({ kind: 'custom' })], 'x'), null);
 });
+
+test('listPriceCentavos: kept when above the price, rejected when equal, lower or not an integer, absent stays absent', async () => {
+  const { saleOf, fromList } = await import('../shared/packages.ts');
+  assert.equal(validatePackages([P({ listPriceCentavos: 100000 })]).packages[0].listPriceCentavos, 100000);
+  assert.equal('listPriceCentavos' in validatePackages([P()]).packages[0], false);
+  for (const v of [50000, 40000, 100000.5, '100000', 10000001, null]) assert.equal(err([P({ listPriceCentavos: v })]), 'Original price must be higher than the price.');
+  assert.deepEqual(saleOf({ priceCentavos: 49900, listPriceCentavos: 99900 }), { price: 49900, list: 99900, percent: 50 });
+  assert.equal(saleOf({ priceCentavos: 49900 }), null);
+  assert.equal(saleOf({ priceCentavos: 49900, listPriceCentavos: 49900 }), null);
+  const pk = (key, priceCentavos, listPriceCentavos, kind = 'template') => P({ key, priceCentavos, kind, ...(listPriceCentavos ? { listPriceCentavos } : {}) });
+  assert.equal(fromList([pk('a', 99900, 199900), pk('b', 49900, 99900), pk('c', 10000, 20000, 'custom')]), 99900);
+  assert.equal(fromList([pk('a', 49900)]), null);
+  assert.equal(fromList([pk('c', 10000, 20000, 'custom')]), null);
+});

@@ -5,14 +5,15 @@ import { Button, Select, TextArea, TextField } from '../ui';
 import { centavosToPesos, move, pesosToCentavos, slugify } from './design-form';
 
 // fixedKey: loaded from the server, so its key stays (orders and ?package= links use it); new rows take their key from the name.
-export type PackageRow = { key: string; fixedKey: boolean; name: string; price: string; kind: Package['kind']; inclusions: string; tier?: Tier };
+export type PackageRow = { key: string; fixedKey: boolean; name: string; price: string; listPrice: string; kind: Package['kind']; inclusions: string; tier?: Tier };
 
 export const toRows = (packages: Package[]): PackageRow[] => packages.map((p) => ({
-  key: p.key, fixedKey: true, name: p.name, price: centavosToPesos(p.priceCentavos), kind: p.kind, inclusions: p.inclusions.join('\n'), ...(p.tier ? { tier: p.tier } : {}),
+  key: p.key, fixedKey: true, name: p.name, price: centavosToPesos(p.priceCentavos), listPrice: p.listPriceCentavos ? centavosToPesos(p.listPriceCentavos) : '', kind: p.kind, inclusions: p.inclusions.join('\n'), ...(p.tier ? { tier: p.tier } : {}),
 }));
-export const newRow = (name = '', price = ''): PackageRow => ({ key: slugify(name, 30), fixedKey: false, name, price, kind: 'template', inclusions: '' });
+export const newRow = (name = '', price = ''): PackageRow => ({ key: slugify(name, 30), fixedKey: false, name, price, listPrice: '', kind: 'template', inclusions: '' });
 export const toPackages = (rows: PackageRow[]) => rows.map((r) => ({
   key: r.key, name: r.name, priceCentavos: pesosToCentavos(r.price), kind: r.kind, inclusions: r.inclusions.split('\n'), ...(r.kind === 'template' && r.tier ? { tier: r.tier } : {}),
+  ...(r.kind === 'template' && r.listPrice.trim() ? { listPriceCentavos: pesosToCentavos(r.listPrice) } : {}),
 }));
 export const packagesError = (rows: PackageRow[]) => { const v = validatePackages(toPackages(rows)); return v.ok === false ? v.error : ''; };
 
@@ -31,6 +32,7 @@ export default function PackagesEditor({ rows, onChange }: { rows: PackageRow[];
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <TextField label="Name" maxLength={40} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
             <TextField label="Price (₱)" inputMode="decimal" value={r.price} onChange={(e) => set(i, { price: e.target.value })} />
+            {r.kind === 'template' && <TextField label="Original price (₱, optional)" inputMode="decimal" hint="Shown struck through with a % off badge. Customers still pay the price." value={r.listPrice} onChange={(e) => set(i, { listPrice: e.target.value })} />}
             <Select label="Kind" value={r.kind} onChange={(e) => set(i, { kind: e.target.value as Package['kind'] })}>
               <option value="template">Template</option>
               <option value="custom">Made to order</option>

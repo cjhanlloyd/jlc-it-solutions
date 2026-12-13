@@ -1,6 +1,6 @@
 // "Compare packages": Standard vs Premium prices per occasion and a feature checklist. Table from sm up, two cards on phones.
 import { Check, Minus } from 'lucide-react';
-import { peso } from '../invitations/kit';
+import PriceTag from './PriceTag';
 import { occasionLabel } from '../invitations/occasions';
 import type { Design } from './designs-api';
 import { NavLink } from './NavLink';
@@ -11,7 +11,7 @@ const btn = `inline-flex items-center justify-center rounded-full bg-brand-700 p
 const TIERS = [{ key: 'standard', name: 'Standard', label: 'Browse Standard designs' }, { key: 'premium', name: 'Premium', label: 'Browse Premium designs' }] as const;
 const premiumBg = 'bg-gold-light/30';
 
-const price = (c: number | null) => (c === null ? '—' : `From ${peso(c)}`);
+const price = (c: number | null, list: number | null) => (c === null ? '—' : <PriceTag from price={c} list={list} />);
 function Mark({ v }: { v: string | boolean }) {
   if (typeof v === 'string') return <>{v}</>;
   return v
@@ -45,8 +45,8 @@ export default function PricingCompare({ designs }: { designs: Design[] }) {
             {prices.map((r) => (
               <tr key={r.productType} className="border-t border-gold-light">
                 <th scope="row" className="p-4 text-sm font-semibold">{occasionLabel(r.productType)}</th>
-                <td className="p-4 text-center text-sm">{price(r.standard)}</td>
-                <td className={`p-4 text-center text-sm font-semibold ${premiumBg}`}>{price(r.premium)}</td>
+                <td className="p-4 text-center text-sm">{price(r.standard, r.standardList)}</td>
+                <td className={`p-4 text-center text-sm font-semibold ${premiumBg}`}>{price(r.premium, r.premiumList)}</td>
               </tr>
             ))}
             {TIER_FEATURES.map((f) => (
@@ -76,7 +76,7 @@ export default function PricingCompare({ designs }: { designs: Design[] }) {
               {prices.map((r) => (
                 <div key={r.productType} className="flex justify-between gap-3">
                   <dt className="font-semibold">{occasionLabel(r.productType)}</dt>
-                  <dd>{price(r[t.key])}</dd>
+                  <dd>{price(r[t.key], r[`${t.key}List`])}</dd>
                 </div>
               ))}
             </dl>

@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { OCCASIONS, occasionOf } from '../../shared/occasions';
 import { peso } from '../invitations/kit';
 import { Button, EmptyState, Select, Spinner } from '../ui';
+import { fromList, type Package } from '../../shared/packages';
 import type { Session } from './api';
 
 type Row = {
   id: number; slug: string; name: string; productType: string; layoutKey: string; active: boolean; featured: boolean;
-  fromPriceCentavos: number; previewImages: string[]; orderCount: number;
+  fromPriceCentavos: number; packages: Package[]; previewImages: string[]; orderCount: number;
 };
 
 let rememberedFilter = '';
@@ -86,7 +87,7 @@ export default function DesignsPage({ session }: { session: Session }) {
                     <div className="mt-0.5 font-mono text-xs text-slate-600">{d.slug}</div>
                   </td>
                   <td className="px-4 py-3">{occasionOf(d.productType)?.label ?? d.productType}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">From {peso(d.fromPriceCentavos)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">From {peso(d.fromPriceCentavos)}{fromList(d.packages) && <> <s className="text-slate-600"><span className="sr-only">original </span>{peso(fromList(d.packages)!)}</s></>}</td>
                   <td className="px-4 py-3">{d.orderCount}</td>
                   <td className="px-4 py-3"><input type="checkbox" checked={d.featured} onChange={() => toggle(d, 'featured')} aria-label={`Feature ${d.name}`} className="h-4 w-4" /></td>
                   <td className="px-4 py-3"><input type="checkbox" checked={d.active} onChange={() => toggle(d, 'active')} aria-label={`Publish ${d.name}`} className="h-4 w-4" /></td>

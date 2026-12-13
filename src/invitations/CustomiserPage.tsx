@@ -25,6 +25,7 @@ import { forTier, photoLimit, tierOf } from '../../shared/tiers';
 import PreviewFrame from './studio/PreviewFrame';
 
 import { resolveOrderPackage } from '../../shared/packages';
+import PriceTag from '../site/PriceTag';
 import { fetchDesigns, type Design } from '../site/designs-api';
 
 export { fetchDesigns, type Design };
@@ -250,7 +251,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
               <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design
             </Link>
             <h1 className="text-2xl font-extrabold text-slate-900 font-display">{design.name}</h1>
-            <p className="text-sm text-slate-600">Package: {pkg.name} — {peso(pkg.priceCentavos)} · one-time payment · your invitation stays online until {tier === 'premium' ? '6 months' : '60 days'} after the event</p>
+            <p className="text-sm text-slate-600">Package: {pkg.name} — <PriceTag price={pkg.priceCentavos} list={pkg.listPriceCentavos} /> · one-time payment · your invitation stays online until {tier === 'premium' ? '6 months' : '60 days'} after the event</p>
           </div>
 
           <div hidden={review} className="space-y-6">

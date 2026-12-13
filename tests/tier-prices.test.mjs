@@ -9,11 +9,11 @@ const d = (productType, ...packages) => ({ productType, packages });
 
 test('lowest template price per tier and occasion', () => {
   const r = tierPrices([d('wedding_invitation', pk(149900, 'standard'), pk(299900, 'premium')), d('wedding_invitation', pk(129900, 'standard'), pk(399900, 'premium'))]);
-  assert.deepEqual(r, [{ productType: 'wedding_invitation', standard: 129900, premium: 299900 }]);
+  assert.deepEqual(r, [{ productType: 'wedding_invitation', standard: 129900, premium: 299900, standardList: null, premiumList: null }]);
 });
 test('custom packages are ignored and a missing tier is null', () => {
   const r = tierPrices([d('debut_invitation', pk(10000, 'standard'), pk(5000, 'premium', 'custom'))]);
-  assert.deepEqual(r, [{ productType: 'debut_invitation', standard: 10000, premium: null }]);
+  assert.deepEqual(r, [{ productType: 'debut_invitation', standard: 10000, premium: null, standardList: null, premiumList: null }]);
 });
 test('packages without a tier count as standard', () => {
   assert.equal(tierPrices([d('birthday_invitation', pk(99900))])[0].standard, 99900);
@@ -31,4 +31,8 @@ test('feature photo and retention values follow the tier rules', () => {
   assert.equal(f('Online after the event').standard, '60 days');
   assert.equal(f('Online after the event').premium, '6 months');
   assert.ok(retentionDays('premium') > 180 && retentionDays('premium') < 186);
+});
+test('the list price is the original of the cheapest package in each tier', () => {
+  const r = tierPrices([d('wedding_invitation', { ...pk(49900, 'standard'), listPriceCentavos: 99900 }, { ...pk(99900, 'premium'), listPriceCentavos: 199900 }, { ...pk(79900, 'standard'), listPriceCentavos: 200000 })]);
+  assert.deepEqual(r, [{ productType: 'wedding_invitation', standard: 49900, premium: 99900, standardList: 99900, premiumList: 199900 }]);
 });

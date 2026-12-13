@@ -322,3 +322,10 @@ test('designs list returns public packages and fromPriceCentavos', async () => {
   assert.deepEqual(d.packages.map((p) => Object.keys(p).sort().join()), Array(3).fill('inclusions,key,kind,name,priceCentavos'));
   assert.deepEqual(d.packages.map((p) => p.key), ['standard', 'premium', 'bespoke']);
 });
+
+test('checkout charges priceCentavos, never the original price', async () => {
+  gcashReady();
+  db.exec.prepare('UPDATE products_designs SET packages = ? WHERE id = 1').run(JSON.stringify([{ ...pkg('standard', 'Standard', 49900), listPriceCentavos: 99900 }]));
+  await placed({ packageKey: 'standard' });
+  assert.equal(orderRow().amount_centavos, 49900);
+});
