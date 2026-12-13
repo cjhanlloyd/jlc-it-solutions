@@ -20,6 +20,16 @@ test('socialProof: reviews first, then testimonials, capped at 6; empty when bot
   assert.equal(socialProof([], [t(1)])[0].kind, 'testimonial');
 });
 
+test('socialProof: testimonials keep their place once there are many reviews', () => {
+  const r = (n) => ({ displayName: `R${n}`, rating: 5, body: 'b', date: '2026-01-01' });
+  const t = (n) => ({ quote: 'q', name: `T${n}`, occasion: 'o', photoUrl: null });
+  const many = Array.from({ length: 10 }, (_, i) => r(i));
+  const kinds = (out) => out.map((x) => x.kind).join(',');
+  assert.equal(kinds(socialProof(many, [t(1), t(2), t(3), t(4)])), 'review,review,review,testimonial,testimonial,testimonial');
+  assert.equal(kinds(socialProof(many, [t(1)])), 'review,review,review,review,review,testimonial');
+  assert.equal(kinds(socialProof(many, [])), 'review,review,review,review,review,review');
+});
+
 test('fmtDate and fmtManila show a UTC instant in Manila time (UTC+8), and a dash when empty', () => {
   const iso = '2026-03-01T20:30:00Z'; // 1 Mar 20:30 UTC is 2 Mar 04:30 in Manila
   for (const f of [fmtDate, fmtManila]) {
