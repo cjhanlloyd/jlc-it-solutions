@@ -12,7 +12,7 @@ import { resolveCoverIndex } from '../invitations/style-render';
 import { viewEvents, type AttirePhoto, type WishItem } from '../invitations/event-view';
 import type { Extras } from '../../shared/extras';
 import { Button, Card, Spinner, StatusPill, TextArea, TextField } from '../ui';
-import { fmtDate, type Session } from './api';
+import { fmtDate, fmtManila, type Session } from './api';
 
 const InvitationView = lazy(() => import('../invitations/InvitationView'));
 
@@ -29,7 +29,6 @@ type Detail = {
 };
 // Moves made with the `status` action; delivered/refunded/payment moves have their own controls
 type Proof = { id: number; round: number; kind: 'file' | 'link'; url?: string; message: string | null; createdBy: string; createdAt: string };
-const manila = (s: string) => new Date(s).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 const MAX_PROOF = 10_000_000;
 const STATUS_MOVES: OrderStatus[] = ['in_production', 'for_review', 'revision_requested', 'completed', 'cancelled'];
 const label = (s: string | null) => (s ? STATUS_LABEL[s as OrderStatus] ?? s : '');
@@ -197,6 +196,7 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
           <div><dt className="inline text-slate-500">Payment deadline: </dt><dd className="inline">{fmtDate(order.paymentDeadline)}</dd></div>
           {order.deliveredAt && <div><dt className="inline text-slate-500">Delivered: </dt><dd className="inline">{fmtDate(order.deliveredAt)}</dd></div>}
           {order.status === 'delivered' && guestLink && <div className="sm:col-span-2"><dt className="inline text-slate-500">Guest link: </dt><dd className="inline"><a href={guestLink} target="_blank" rel="noreferrer" className="break-all text-brand-800 underline">{guestLink}</a></dd></div>}
+          {invitation && <div className="sm:col-span-2"><dt className="inline text-slate-500">Invitation: </dt><dd className="inline"><a href="#/invitations" className="text-brand-800 underline">Invitations &amp; RSVPs</a> (/i/{invitation.slug})</dd></div>}
         </dl>
       </Card>
 
@@ -268,7 +268,7 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
           <h2 className="font-display text-lg font-semibold">Design proofs</h2>
           {changeRequest && (
             <div className="mt-3 rounded-control bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <p className="font-semibold">Customer asked for changes ({manila(changeRequest.at)})</p>
+              <p className="font-semibold">Customer asked for changes ({fmtManila(changeRequest.at)})</p>
               <p className="mt-1 whitespace-pre-wrap break-words">{changeRequest.note}</p>
             </div>
           )}
@@ -277,7 +277,7 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
             <ul className="mt-4 space-y-4">
               {[...data.proofs!].reverse().map((p) => (
                 <li key={p.id} className="space-y-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                  <p className="text-sm"><span className="font-semibold">Round {p.round}</span> · {p.createdBy} · {manila(p.createdAt)}</p>
+                  <p className="text-sm"><span className="font-semibold">Round {p.round}</span> · {p.createdBy} · {fmtManila(p.createdAt)}</p>
                   {p.message && <p className="whitespace-pre-wrap break-words text-sm">{p.message}</p>}
                   {p.kind === 'link' && p.url
                     ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-brand-800 underline">Open link</a>

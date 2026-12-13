@@ -17,7 +17,7 @@ type Content = {
 };
 type Props = { session: Session; data: Content; reload: () => Promise<void> };
 
-const TABS = ['Homepage', 'FAQ', 'Testimonials', 'Banner', 'Contact & social', 'Branding'] as const;
+const TABS = ['Storefront homepage', 'FAQ', 'Testimonials', 'Banner', 'Contact & social', 'Branding'] as const;
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z]+/g, '-');
 const count = (v: string, max: number) => `${v.length}/${max}`;
 
@@ -304,7 +304,7 @@ function BrandingTab({ session, data, reload }: Props) {
 }
 
 export default function ContentPage({ session }: { session: Session }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Homepage');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Storefront homepage');
   const [data, setData] = useState<Content | null>(null);
   const [error, setError] = useState('');
   const mounted = useRef(true);
@@ -325,7 +325,7 @@ export default function ContentPage({ session }: { session: Session }) {
           : !data ? <p className="flex items-center gap-2 text-sm text-slate-600"><Spinner /> Loading…</p>
           : <>
             {([
-              ['Homepage', HomeTab], ['FAQ', FaqTab], ['Testimonials', TestimonialsTab],
+              ['Storefront homepage', HomeTab], ['FAQ', FaqTab], ['Testimonials', TestimonialsTab],
               ['Banner', BannerTab], ['Contact & social', ContactTab], ['Branding', BrandingTab],
             ] as const).map(([name, Tab]) => <div key={name} hidden={tab !== name}><Tab session={session} data={data} reload={reload} /></div>)}
           </>}

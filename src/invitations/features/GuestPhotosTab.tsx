@@ -3,36 +3,17 @@
 import React from 'react';
 import type { Extras } from '../../../shared/extras';
 import { Alert } from '../kit';
+import LazyThumb from './LazyThumb';
 import { btnCls, ghostBtn, OFFLINE, postJson, type Api } from './shared';
 
 type Status = 'pending' | 'approved' | 'rejected';
 type Photo = { id: number; guestName: string; status: Status; createdAt: string };
 const FILTERS: { id: Status; label: string }[] = [{ id: 'pending', label: 'Pending' }, { id: 'approved', label: 'Approved' }, { id: 'rejected', label: 'Rejected' }];
 
-// The header-authenticated preview as a data: URL (the site CSP allows data: images, not blob:)
-// Fetched only once it scrolls into view; data: URLs need no revoking.
+// The header-authenticated preview as a data: URL
 const PAGE = 24;
-function Thumb({ api, id, alt }: { api: Api; id: number; alt: string }) {
-  const [src, setSrc] = React.useState('');
-  const [seen, setSeen] = React.useState(false);
-  const box = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    const el = box.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return setSeen(true);
-    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  React.useEffect(() => {
-    if (!seen) return;
-    let live = true;
-    api(`/media/${id}`).then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((b) => new Promise<string>((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(b); }))
-      .then((u) => { if (live) setSrc(u); }, () => {});
-    return () => { live = false; };
-  }, [api, id, seen]);
-  return src ? <img src={src} alt={alt} className="h-40 w-full rounded-xl object-cover" /> : <div ref={box} className="h-40 w-full rounded-xl bg-slate-100" role="img" aria-label={`${alt} (loading)`} />;
-}
+const photoUrl = (api: Api, id: number) => api(`/media/${id}`).then((r) => (r.ok ? r.blob() : Promise.reject()))
+  .then((b) => new Promise<string>((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(b); }));
 
 export default function GuestPhotosTab({ api, extras, onExtras }: { api: Api; extras: Extras; onExtras: (e: Extras) => void }) {
   const [photos, setPhotos] = React.useState<Photo[] | null>(null);
@@ -84,7 +65,7 @@ export default function GuestPhotosTab({ api, extras, onExtras }: { api: Api; ex
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.slice(0, limit).map((p) => (
             <li key={p.id} className="space-y-2 rounded-2xl border border-slate-200 p-3">
-              <Thumb api={api} id={p.id} alt={`Photo from ${p.guestName}`} />
+              <LazyThumb load={() => photoUrl(api, p.id)} k={p.id} alt={`Photo from ${p.guestName}`} className="h-40 w-full rounded-xl bg-slate-100" />
               <p className="text-sm font-semibold text-slate-900 break-words">{p.guestName}</p>
               <div className="flex flex-wrap gap-2">
                 {p.status !== 'approved' && <button type="button" disabled={busy} onClick={() => act(p, 'approve')} className={ghostBtn}>Approve<span className="sr-only"> photo from {p.guestName}</span></button>}

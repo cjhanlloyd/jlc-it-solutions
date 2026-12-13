@@ -98,7 +98,7 @@ export default function ContentTab({ db, setDb, adminToken, adminUser, isSaving,
             activeContentSection === 'home' ? 'border-brand-700 text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          Home Page
+          IT homepage
         </button>
         <button
           type="button"

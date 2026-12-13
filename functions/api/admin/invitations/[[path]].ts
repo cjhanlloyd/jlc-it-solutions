@@ -61,7 +61,7 @@ async function overview(env: Env, money: boolean): Promise<Response> {
   // Orders live in the admin portal (/api/admin/orders); only the paid totals stay here
   const [invitations, totals] = await Promise.all([
     env.DB.prepare(
-      'SELECT i.id, i.slug, i.status, i.event_date, i.created_at, i.details, d.product_type, d.name AS design_name, (SELECT COUNT(*) FROM rsvps r WHERE r.invitation_id = i.id) AS rsvpCount FROM invitations i JOIN products_designs d ON d.id = i.design_id ORDER BY i.id DESC',
+      'SELECT i.id, i.slug, i.status, i.event_date, i.created_at, i.details, d.product_type, d.name AS design_name, (SELECT COUNT(*) FROM rsvps r WHERE r.invitation_id = i.id) AS rsvpCount, (SELECT MAX(o.id) FROM orders o WHERE o.product_id = i.id) AS orderId FROM invitations i JOIN products_designs d ON d.id = i.design_id ORDER BY i.id DESC',
     ).all<any>(),
     env.DB.prepare(`SELECT COUNT(*) AS paidCount, COALESCE(SUM(amount_centavos), 0) AS paidCentavos FROM orders WHERE status IN (${PAID_STATUSES.map(() => '?').join(', ')})`)
       .bind(...PAID_STATUSES).first<any>(),

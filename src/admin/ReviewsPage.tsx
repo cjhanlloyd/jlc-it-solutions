@@ -1,7 +1,7 @@
 // Reviews (#/reviews): moderate customer reviews. Tabs Pending / Approved / Rejected / All; approve, reject with a reason, delete.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Card, EmptyState, Spinner, TextArea } from '../ui';
-import type { Session } from './api';
+import { fmtManila, type Session } from './api';
 import { Stars } from '../site/Stars';
 
 type Review = {
@@ -10,7 +10,6 @@ type Review = {
 };
 const TABS = [['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']] as const;
 const PILL = { pending: 'bg-amber-100 text-amber-900', approved: 'bg-emerald-100 text-emerald-900', rejected: 'bg-red-100 text-red-900' };
-const when = (iso: string) => new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
 
 export default function ReviewsPage({ session }: { session: Session }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('pending');
@@ -63,9 +62,9 @@ export default function ReviewsPage({ session }: { session: Session }) {
               <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                 <div><dt className="inline text-slate-600">Name shown: </dt><dd className="inline break-words font-semibold">{r.displayName}</dd></div>
                 <div><dt className="inline text-slate-600">Customer: </dt><dd className="inline break-all">{r.customerEmail}</dd></div>
-                <div><dt className="inline text-slate-600">Written: </dt><dd className="inline">{when(r.createdAt)}</dd></div>
-                <div><dt className="inline text-slate-600">Last changed: </dt><dd className="inline">{when(r.updatedAt)}</dd></div>
-                {r.moderatedAt && <div><dt className="inline text-slate-600">Checked: </dt><dd className="inline break-all">{when(r.moderatedAt)}{r.moderatedBy ? ` by ${r.moderatedBy}` : ''}</dd></div>}
+                <div><dt className="inline text-slate-600">Written: </dt><dd className="inline">{fmtManila(r.createdAt)}</dd></div>
+                <div><dt className="inline text-slate-600">Last changed: </dt><dd className="inline">{fmtManila(r.updatedAt)}</dd></div>
+                {r.moderatedAt && <div><dt className="inline text-slate-600">Checked: </dt><dd className="inline break-all">{fmtManila(r.moderatedAt)}{r.moderatedBy ? ` by ${r.moderatedBy}` : ''}</dd></div>}
                 {r.rejectReason && <div><dt className="inline text-slate-600">Reason: </dt><dd className="inline break-words">{r.rejectReason}</dd></div>}
               </dl>
               {rejecting === r.id ? (

@@ -9,6 +9,7 @@ import { fetchSite, type SiteContent } from './site-api';
 import { splitAnswer } from './faq-text';
 import { FAQS, HERO, HOW_STEPS, INCLUDES, featuredDesigns } from './home-content';
 import { occasionLabel } from '../invitations/occasions';
+import { socialProof } from './social-proof';
 import { ReviewCard, Stars, summary, useReviews } from './Stars';
 
 const INCLUDE_ICONS = [Users, MapPin, Timer, Images, KeyRound, CalendarCheck]; // same order as INCLUDES
@@ -46,6 +47,8 @@ export default function HomePage() {
   const faqs: { q: string; a: string; link?: { href: string; label: string } }[] = site?.faqs.length ? site.faqs : FAQS;
   const testimonials = site?.testimonials ?? [];
   const reviews = useReviews(6);
+  const reviewData = reviews && reviews !== 'offline' && reviews.count > 0 && reviews.average !== null ? reviews : null;
+  const proof = socialProof(reviewData?.reviews ?? [], testimonials);
 
   const list = Array.isArray(designs) ? designs : [];
   const occasions = [...new Set(list.map((d) => d.productType))].map((t) => ({ type: t, count: list.filter((d) => d.productType === t).length }));
@@ -173,35 +176,27 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      {testimonials.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 sm:pb-24 lg:px-8" aria-labelledby="kind-words-title">
-          <h2 id="kind-words-title" className={`mb-10 text-center ${h2}`}>Kind words</h2>
-          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map((t, i) => (
-              <li key={i} className="flex flex-col rounded-card border border-gold-light bg-white p-7 shadow-card">
-                <blockquote className="flex-1 font-serif text-xl italic leading-relaxed text-ink">“{t.quote}”</blockquote>
-                <div className="mt-6 flex items-center gap-3">
-                  {t.photoUrl && <img src={t.photoUrl} alt={t.name} loading="lazy" className="h-12 w-12 rounded-full object-cover" />}
-                  <p className="text-sm"><span className="block font-semibold text-ink">{t.name}</span><span className="text-ink/80">{t.occasion}</span></p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Reviews: approved customer reviews, hidden when there are none */}
-      {reviews && reviews !== 'offline' && reviews.count > 0 && reviews.average !== null && (
+      {/* Social proof: approved reviews first, then the admin testimonials, under one heading */}
+      {proof.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 sm:pb-24 lg:px-8" aria-labelledby="reviews-title">
           <div className="mx-auto mb-10 max-w-2xl text-center">
             <p className={eyebrow}>Reviews</p>
             <h2 id="reviews-title" className={`mt-3 ${h2}`}>Loved by our clients</h2>
             <div className="mx-auto mt-5 h-px w-16 bg-gold" aria-hidden="true" />
-            <p className="mt-5 flex flex-wrap items-center justify-center gap-3 text-sm text-ink/80"><Stars rating={reviews.average} /> <span>{summary(reviews.average, reviews.count)}</span></p>
+            {reviewData && <p className="mt-5 flex flex-wrap items-center justify-center gap-3 text-sm text-ink/80"><Stars rating={reviewData.average!} /> <span>{summary(reviewData.average!, reviewData.count)}</span></p>}
           </div>
-          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">{reviews.reviews.map((r, i) => <React.Fragment key={i}><ReviewCard r={r} /></React.Fragment>)}</ul>
-          <p className="mt-8 text-center"><NavLink href="/reviews" className={linkCls}>Read all reviews</NavLink></p>
+          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {proof.map((it, i) => it.kind === 'review' ? <React.Fragment key={i}><ReviewCard r={it.r} /></React.Fragment> : (
+              <li key={i} className="flex flex-col rounded-card border border-gold-light bg-white p-6 shadow-card">
+                <blockquote className="flex-1 text-base leading-relaxed text-ink">“{it.t.quote}”</blockquote>
+                <div className="mt-5 flex items-center gap-3">
+                  {it.t.photoUrl && <img src={it.t.photoUrl} alt={it.t.name} loading="lazy" className="h-12 w-12 rounded-full object-cover" />}
+                  <p className="text-sm"><span className="block font-semibold text-ink">{it.t.name}</span><span className="text-ink/80">{it.t.occasion}</span></p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {reviewData && <p className="mt-8 text-center"><NavLink href="/reviews" className={linkCls}>Read all reviews</NavLink></p>}
         </section>
       )}
 

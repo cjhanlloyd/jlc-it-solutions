@@ -2,14 +2,13 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EXTRAS_LIMITS, GIFT_ITEMS_MAX, type Extras, type GiftMethod } from '../../../shared/extras';
-import { Alert, inputCls, labelCls } from '../kit';
+import { Alert, inputCls, labelCls, peso } from '../kit';
 import { btnCls, ghostBtn, OFFLINE, postJson, type Api, type DetailsFields } from './shared';
 import GiftsFields from '../studio/GiftsFields';
 
 export type GiftItem = { id: number; name: string; note: string; link: string | null; priceCentavos: number | null; reservedName: string | null; reservedAt: string | null; sortOrder: number };
 type Draft = { id?: number; name: string; note: string; link: string; price: string };
 const EMPTY: Draft = { name: '', note: '', link: '', price: '' };
-const peso = (c: number) => `₱${(c / 100).toLocaleString('en-PH', { minimumFractionDigits: c % 100 ? 2 : 0 })}`;
 
 export default function GiftsTab({ api, extras, onExtras, items, onItems, details }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields }) {
   const [draft, setDraft] = React.useState<Draft>(EMPTY);

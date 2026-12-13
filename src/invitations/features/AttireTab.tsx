@@ -34,7 +34,9 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos, det
     await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved = true; });
     if (!saved) return;
     setBusy(true);
-    setMsg(await details.save());
+    const r = await details.save();
+    // The attire is already saved here; say what is left when the shared details save is refused
+    setMsg(r.kind === 'error' ? { kind: 'error', text: `Attire saved. Your dress code couldn't be saved yet. ${r.text}` } : r);
     setBusy(false);
   };
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {

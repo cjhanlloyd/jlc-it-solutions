@@ -15,4 +15,4 @@ export type Session = {
 export const fmtManila = (s: string | null | undefined) => (s ? new Date(s).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }) : '—');
 // The stored role 'Editor' is shown as "Designer" everywhere in the portal
 export const roleLabel = (role: string) => (role === 'Editor' ? 'Designer' : role);
-export const fmtDate =(s: string | null | undefined) => (s ? new Date(s).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+export const fmtDate = fmtManila;

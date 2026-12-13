@@ -58,7 +58,8 @@ export function fromList(packages: Package[]): number | null {
 export function saleOf(pkg: { priceCentavos: number; listPriceCentavos?: number }): { price: number; list: number; percent: number } | null {
   const list = pkg.listPriceCentavos;
   if (typeof list !== 'number' || !(list > pkg.priceCentavos)) return null;
-  return { price: pkg.priceCentavos, list, percent: Math.round((1 - pkg.priceCentavos / list) * 100) };
+  const percent = Math.round((1 - pkg.priceCentavos / list) * 100);
+  return percent >= 1 ? { price: pkg.priceCentavos, list, percent } : null; // under 1% off is not shown as a sale
 }
 
 /** Exact key (any kind), else the first template package, else null. */

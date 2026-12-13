@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { STATUSES, type OrderStatus } from '../../shared/order-status';
 import { peso } from '../invitations/kit';
 import { Button, Card, Spinner, StatusPill } from '../ui';
-import type { Session } from './api';
+import { fmtManila, type Session } from './api';
 import { groupStatusMix } from './chart-helpers';
 import { BarChart, Doughnut, HBarChart, LineChart } from './charts';
 
@@ -38,7 +38,6 @@ function savedRange(): Range {
   return '30d';
 }
 
-const manila = (s: string) => new Date(s).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 
 function Tile({ label, value, href, sub }: { label: string; value: number; href?: string; sub?: string }) {
   const body = (
@@ -146,7 +145,7 @@ export default function DashboardPage({ session }: { session: Session }) {
               {data.recent.map((r, i) => (
                 <li key={i} className="py-2">
                   <a href={`#/orders/${r.orderId}`} className="font-mono font-semibold text-brand-800 hover:underline">{r.reference}</a> · {r.label}
-                  <div className="text-xs text-slate-600">{manila(r.at)} · {r.actor}</div>
+                  <div className="text-xs text-slate-600">{fmtManila(r.at)} · {r.actor}</div>
                 </li>
               ))}
             </ul>

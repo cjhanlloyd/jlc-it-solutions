@@ -5,7 +5,7 @@ import { can } from '../../server/permissions';
 import type { Session } from './api';
 import InvitationFeatures from './InvitationFeatures';
 
-type Invitation = { id: number; slug: string; status: string; title: string; design_name: string; event_date: string | null; rsvpCount: number };
+type Invitation = { id: number; slug: string; status: string; title: string; design_name: string; event_date: string | null; rsvpCount: number; orderId: number | null };
 type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount?: number; message: string; submitted: string };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -55,6 +55,7 @@ export default function InvitationsPage({ session }: { session: Session }) {
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-700">{i.status}</span>
                   <span className="text-sm font-semibold">{i.title}</span>
                   <span className="text-xs text-slate-600">{i.design_name} · {i.event_date || 'no date'}</span>
+                  {i.orderId && <a href={`#/orders/${i.orderId}`} className="text-sm font-semibold text-brand-800 hover:underline">Order #{i.orderId}</a>}
                 </div>
                 <Button variant="secondary" size="sm" aria-expanded={open === i.id} onClick={() => toggle(i.id)}>
                   {open === i.id ? 'Hide RSVPs' : `View RSVPs (${i.rsvpCount})`}

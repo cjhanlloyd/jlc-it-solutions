@@ -6,23 +6,8 @@
 import React from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Briefcase, Camera, Check, CheckCircle, CheckCircle2, Code, Cpu, FileText, Loader, Mail, Network, Phone, Plus, RotateCcw, Send, ShieldCheck, Upload, User, Workflow, Wrench, X } from 'lucide-react';
 import { fetchDesigns } from '../site/designs-api';
+import { useTurnstile } from '../invitations/turnstile';
 import { Service, BrandingSettings, ContactMethod, ContentSettings } from '../types.js';
-
-// Cloudflare Turnstile. On localhost, use Cloudflare's always-pass test key so dev works without the real widget.
-const TURNSTILE_SITE_KEY = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-  ? '1x00000000000000000000AA'
-  : '0x4AAAAAAF6Se95DZhEd5led';
-
-let turnstileScript: Promise<void> | null = null;
-function loadTurnstile(): Promise<void> {
-  return (turnstileScript ??= new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.onload = () => resolve();
-    script.onerror = () => { turnstileScript = null; reject(new Error('Turnstile failed to load')); };
-    document.head.appendChild(script);
-  }));
-}
 
 interface InquiryFormProps {
   services: Service[];
@@ -89,36 +74,8 @@ export default function InquiryForm({ services, branding, content, preselectedSe
   const [projectDescription, setProjectDescription] = React.useState('');
   const [preferredContactMethod, setPreferredContactMethod] = React.useState<ContactMethod>('Email');
 
-  // Anti-spam: the Turnstile widget renders when its container mounts (step 3) and is removed when it unmounts
-  const [turnstileToken, setTurnstileToken] = React.useState('');
-  const [turnstileError, setTurnstileError] = React.useState('');
-  const turnstileWidgetId = React.useRef<string | null>(null);
-
-  const turnstileContainer = React.useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    let unmounted = false;
-    loadTurnstile().then(() => {
-      if (unmounted) return;
-      turnstileWidgetId.current = (window as any).turnstile.render(el, {
-        sitekey: TURNSTILE_SITE_KEY,
-        callback: (token: string) => { setTurnstileToken(token); setTurnstileError(''); },
-        'expired-callback': () => setTurnstileToken(''),
-        'error-callback': () => setTurnstileToken(''),
-      });
-    }).catch(() => setTurnstileError('The anti-spam check could not load. Please disable content blockers for this site and reload.'));
-    return () => {
-      unmounted = true;
-      if (turnstileWidgetId.current) (window as any).turnstile?.remove(turnstileWidgetId.current);
-      turnstileWidgetId.current = null;
-      setTurnstileToken('');
-    };
-  }, []);
-
-  // Tokens are single-use: get a fresh one after any failed submit
-  const resetTurnstile = () => {
-    setTurnstileToken('');
-    if (turnstileWidgetId.current) (window as any).turnstile?.reset(turnstileWidgetId.current);
-  };
+  // Anti-spam: the shared Turnstile widget renders when its container mounts (step 3)
+  const { ref: turnstileContainer, token: turnstileToken, error: turnstileError, reset: resetTurnstile } = useTurnstile();
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState('');

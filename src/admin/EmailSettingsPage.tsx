@@ -93,7 +93,8 @@ export default function EmailSettingsPage({ session }: { session: Session }) {
       </Card>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">Auto-reply template</h2>
+        <h2 className="font-display text-lg font-semibold">Inquiry auto-reply</h2>
+        <p className="mt-1 text-sm text-slate-700">Order emails are sent automatically and are not edited here.</p>
         <form onSubmit={(e) => { e.preventDefault(); post('tpl', { section: 'template', ...tpl }, setTplMsg, () => 'Template saved.'); }} className="mt-4 space-y-4">
           <TextField label="Subject" required maxLength={150} hint={`${tpl.subject.length}/150`} value={tpl.subject} onChange={(e) => setTpl({ ...tpl, subject: e.target.value })} />
           <TextArea label="Body" required rows={10} maxLength={5000} hint={`${tpl.body.length}/5000`} value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} />

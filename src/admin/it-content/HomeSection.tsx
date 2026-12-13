@@ -648,7 +648,7 @@ export default function HomeSection({ db, setDb, adminToken, adminUser, isSaving
         <div className="bg-white border border-slate-200 p-5 rounded-card shadow-card space-y-6 mt-8">
           <div className="border-b border-slate-100 pb-4">
             <h3 className="font-display text-lg font-semibold text-slate-900">Frequently Asked Questions (FAQ)</h3>
-            <p className="text-xs text-slate-600 mt-1">Add, review, and delete custom FAQ cards shown on the website homepage.</p>
+            <p className="text-xs text-slate-600 mt-1">Add, review, and delete custom FAQ cards shown on the IT services page (/services).</p>
           </div>
 
           {/* Add/Edit FAQ form */}
