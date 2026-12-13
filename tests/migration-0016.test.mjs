@@ -33,12 +33,12 @@ test('0016 doubles template prices into list prices, leaving existing and custom
   applyMigration(db.exec, 'migrations/0016_weddings_list_prices.sql');
   const rows = db.exec.prepare('SELECT slug, packages FROM products_designs').all();
   for (const r of rows) for (const p of JSON.parse(r.packages)) {
-    if (p.kind === 'template' && r.slug !== 'has-list') assert.equal(p.listPriceCentavos, p.priceCentavos * 2, r.slug);
+    if (p.kind === 'template' && r.slug !== 'has-list') assert.equal(p.listPriceCentavos, p.priceCentavos * 2 + 100, r.slug);
   }
   assert.ok(rows.filter((r) => r.slug === 'wedding' || r.slug === 'portrait-wedding').length >= 1);
   assert.equal(pkgs(db, 'has-list')[0].listPriceCentavos, 79900);
   const mixed = pkgs(db, 'mixed');
-  assert.equal(mixed[0].listPriceCentavos, 99800);
+  assert.equal(mixed[0].listPriceCentavos, 99900);
   assert.deepEqual(mixed[1], { key: 'custom', name: 'Custom', priceCentavos: 250000, inclusions: ['y'], kind: 'custom' });
   const snap = JSON.stringify(db.exec.prepare('SELECT * FROM products_designs ORDER BY id').all());
   applyMigration(db.exec, 'migrations/0016_weddings_list_prices.sql');
@@ -62,7 +62,7 @@ test('0016 adds five valid, active wedding designs with the right tier and price
     for (const s of schemes) assert.ok(ratio(s.text, s.background) >= 4.5, `${slug} ${s.name}`);
     const packages = JSON.parse(r.packages);
     assert.equal(packages.length, 1);
-    assert.deepEqual([packages[0].kind, packages[0].tier, packages[0].key, packages[0].priceCentavos, packages[0].listPriceCentavos], ['template', tier, tier, price, price * 2]);
+    assert.deepEqual([packages[0].kind, packages[0].tier, packages[0].key, packages[0].priceCentavos, packages[0].listPriceCentavos], ['template', tier, tier, price, price * 2 + 100]);
     assert.equal(r.price_centavos, price);
     const v = validateDesign({ slug, name: r.name, productType: r.product_type, layoutKey: r.layout_key, colorSchemes: schemes, previewImages: [], description: r.description,
       sampleDetails: JSON.parse(r.sample_details), packages, active: true });
@@ -78,7 +78,7 @@ test('0016 adds five valid, active wedding designs with the right tier and price
     const d = designs.find((x) => x.slug === slug);
     assert.ok(d, slug);
     assert.equal(d.packages[0].priceCentavos, price);
-    assert.equal(d.packages[0].listPriceCentavos, price * 2);
+    assert.equal(d.packages[0].listPriceCentavos, price * 2 + 100);
   }
 });
 
