@@ -23,7 +23,7 @@ test('which sections show: the dress code counts for Attire, the note and QR for
 
 test('price formatting and the reserve button state', () => {
   assert.equal(peso(250000), '₱2,500');
-  assert.equal(peso(129950), '₱1,299.5');
+  assert.equal(peso(129950), '₱1,299.50');
   const open = { id: 1, name: 'Mixer', reserved: false };
   assert.equal(wishState(open, false), 'none');
   assert.equal(wishState(open, true), 'open');

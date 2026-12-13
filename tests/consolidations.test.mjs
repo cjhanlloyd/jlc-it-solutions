@@ -49,3 +49,8 @@ test('admin invitations overview returns each invitation\'s order id (null when 
   assert.equal(invitations.find((i) => i.id === a).orderId, Number(o.lastInsertRowid));
   assert.equal(invitations.find((i) => i.id === b).orderId, null);
 });
+
+test('shared peso: whole pesos have no decimals, any centavos show two', async () => {
+  const { peso } = await import('../src/invitations/event-view.ts');
+  assert.deepEqual([49900, 49950, 1250, 4990].map(peso), ['₱499', '₱499.50', '₱12.50', '₱49.90']);
+});

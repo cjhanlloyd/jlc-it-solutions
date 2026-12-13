@@ -8,7 +8,7 @@ export type PromoRow = {
 export type PromoReason = 'unknown' | 'inactive' | 'not_started' | 'expired' | 'used_up' | 'below_minimum';
 export type PromoResult = { ok: true; discountCentavos: number; totalCentavos: number } | { ok: false; reason: PromoReason; error: string };
 
-const pesos = (centavos: number) => `₱${(centavos / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const pesos = (centavos: number) => `₱${(centavos / 100).toLocaleString('en-US', { minimumFractionDigits: centavos % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 export const normalizeCode = (s: unknown): string => (typeof s === 'string' ? s.trim().toUpperCase() : '');
 

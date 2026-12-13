@@ -25,7 +25,7 @@ export const viewEvents = (d: { extras?: Extras; attirePhotos?: AttirePhoto[]; g
 });
 
 export const peso = (centavos: number) =>
-  `₱${(centavos / 100).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  `₱${(centavos / 100).toLocaleString('en-PH', { minimumFractionDigits: centavos % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 export type WishState = 'none' | 'open' | 'reserved' | 'yours';
 export const wishState = (item: WishItem, interactive: boolean): WishState =>
