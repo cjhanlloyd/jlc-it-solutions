@@ -99,6 +99,7 @@ export default function ManagePage({ btn }: { btn: string }) {
   const [saving, setSaving] = React.useState(false);
   const [positioning, setPositioning] = React.useState(false);
   const [view, setView] = React.useState<'edit' | 'preview'>('edit');
+  const [section, setSection] = React.useState<SectionId>('edit');
 
   const tracks = useTracks(typeof data === 'object' && data?.tier === 'premium');
   const api = React.useCallback((path: string, init?: RequestInit) => fetch(`/api/invitations/manage${path}`, { ...init, headers: { ...init?.headers, ...auth } }), [auth]);
@@ -220,13 +221,13 @@ export default function ManagePage({ btn }: { btn: string }) {
             <h1 className="text-2xl font-extrabold text-slate-900 font-display">{data.title}</h1>
           </div>
           <LinkBox url={guestUrl} title={data.title} />
-          <p className="text-xs text-slate-600">{invId ? 'Share this link with all your guests, or give each guest their own link below.' : "Share the guest link. Keep this manage page's link private: anyone with it can edit your invitation."}</p>
+          <p className="text-xs text-slate-600">{invId ? 'Share this link with all your guests, or give each guest their own link in Guests & RSVPs.' : "Share the guest link. Keep this manage page's link private: anyone with it can edit your invitation."}</p>
         </div>
 
-        <GuestLinks api={api} slug={data.slug} />
+        <SectionTabs section={section} setSection={setSection} />
 
-        <EventFeatures api={api} initial={data} extras={extras} onExtras={setExtras} attirePhotos={attirePhotos} onAttirePhotos={setAttirePhotos} giftItems={giftItems} onGiftItems={setGiftItems}
-          details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: () => saveEdits(true) }} />
+        <div id="mp-panel-guests" role="tabpanel" aria-labelledby="mp-tab-guests" hidden={section !== 'guests'} className="space-y-6">
+        <GuestLinks api={api} slug={data.slug} />
 
         <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 space-y-4" aria-labelledby="rsvp-h">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -259,11 +260,20 @@ export default function ManagePage({ btn }: { btn: string }) {
             </div>
           )}
         </section>
+        </div>
       </div>
 
+      {/* Edit invitation and Event features share the live preview; panels stay mounted so unsaved typing survives a tab switch */}
+      <div hidden={section === 'guests'}>
       <PaneToggle view={view} setView={setView} />
       <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:px-8 lg:pb-8">
-        <form onSubmit={save} noValidate className={`${view === 'edit' ? 'block' : 'hidden'} lg:block bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6`}>
+        <div className={`${view === 'edit' ? 'block' : 'hidden'} lg:block`}>
+        <div id="mp-panel-features" role="tabpanel" aria-labelledby="mp-tab-features" hidden={section !== 'features'}>
+          <EventFeatures api={api} initial={data} extras={extras} onExtras={setExtras} attirePhotos={attirePhotos} onAttirePhotos={setAttirePhotos} giftItems={giftItems} onGiftItems={setGiftItems}
+            details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: () => saveEdits(true) }} />
+        </div>
+        <div id="mp-panel-edit" role="tabpanel" aria-labelledby="mp-tab-edit" hidden={section !== 'edit'}>
+        <form onSubmit={save} noValidate className="bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
           <h2 className="text-lg font-extrabold text-slate-900 font-display">Edit details</h2>
           <form.Form draft={draft} onChange={setDraft} lockNames />
           <section aria-label="Design" className="border-t border-slate-200 pt-6">
@@ -279,6 +289,8 @@ export default function ManagePage({ btn }: { btn: string }) {
             {saving ? 'Saving…' : 'Save changes'}
           </button>
         </form>
+        </div>
+        </div>
         <section aria-label="Live preview" className={`${view === 'preview' ? 'block' : 'hidden'} lg:block`}>
           <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 bg-white">
             {style.cover && (
@@ -297,6 +309,29 @@ export default function ManagePage({ btn }: { btn: string }) {
           </div>
         </section>
       </div>
+      </div>
+    </div>
+  );
+}
+
+const SECTIONS = [{ id: 'edit', label: 'Edit invitation' }, { id: 'features', label: 'Event features' }, { id: 'guests', label: 'Guests & RSVPs' }] as const;
+type SectionId = (typeof SECTIONS)[number]['id'];
+
+// The manage page's three areas as one tablist (arrow keys move between tabs)
+function SectionTabs({ section, setSection }: { section: SectionId; setSection: (s: SectionId) => void }) {
+  const onKey = (e: React.KeyboardEvent) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    const next = SECTIONS[(SECTIONS.findIndex((t) => t.id === section) + d + SECTIONS.length) % SECTIONS.length].id;
+    setSection(next);
+    document.getElementById(`mp-tab-${next}`)?.focus();
+  };
+  return (
+    <div role="tablist" aria-label="Manage your invitation" onKeyDown={onKey} className="flex flex-wrap gap-2">
+      {SECTIONS.map((t) => (
+        <button key={t.id} id={`mp-tab-${t.id}`} role="tab" type="button" aria-selected={section === t.id} aria-controls={`mp-panel-${t.id}`} tabIndex={section === t.id ? 0 : -1} onClick={() => setSection(t.id)}
+          className={`min-h-11 rounded-full px-5 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${section === t.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}`}>{t.label}</button>
+      ))}
     </div>
   );
 }
