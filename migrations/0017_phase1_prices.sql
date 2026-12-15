@@ -8,3 +8,6 @@ UPDATE products_designs SET packages = (SELECT json_group_array(CASE WHEN json_e
 
 -- The design's own price is its cheapest template package.
 UPDATE products_designs SET price_centavos = (SELECT MIN(json_extract(p.value, '$.priceCentavos')) FROM json_each(products_designs.packages) p WHERE json_extract(p.value, '$.kind') = 'template') WHERE json_valid(packages) AND packages LIKE '[%' AND EXISTS (SELECT 1 FROM json_each(products_designs.packages) p WHERE json_extract(p.value, '$.kind') = 'template');
+
+-- The owner's FAQ answer about time online, only while it is still the exact old text.
+UPDATE faqs SET answer = 'Standard invitations stay online until 6 months after your event, and Premium invitations until 12 months after.' WHERE id = 'inv-5' AND answer = 'Until 60 days after your event.';

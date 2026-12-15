@@ -210,8 +210,8 @@ test('cleanup: a live invitation 184 days after the event → expired, RSVPs and
   assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 }, 'idempotent');
 });
 
-test('cleanup: a live invitation 59 days after the event → untouched', async () => {
-  liveInvitation(20, 59);
+test('cleanup: a live invitation 182 days after the event → untouched', async () => {
+  liveInvitation(20, 182);
   assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
   assert.equal(db.invitations.find(x => x.id === 20).status, 'live');
   assert.equal(db.rsvps.filter(r => r.invitation_id === 20).length, 1);
@@ -244,8 +244,8 @@ test('cleanup: a refunded invitation 184 days after the event → photos, RSVPs 
   assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 }, 'idempotent');
 });
 
-test('cleanup: a refunded invitation 59 days after the event → untouched', async () => {
-  liveInvitation(20, 59, 'refunded');
+test('cleanup: a refunded invitation 182 days after the event → untouched', async () => {
+  liveInvitation(20, 182, 'refunded');
   assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
   const i = db.invitations.find(x => x.id === 20);
   assert.deepEqual(JSON.parse(i.details), FULL_DETAILS);

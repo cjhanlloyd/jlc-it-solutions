@@ -62,3 +62,19 @@ test('checkout of a Standard design charges 29900', async () => {
   assert.equal(res.status, 200);
   assert.equal(db.exec.prepare('SELECT amount_centavos FROM orders').get().amount_centavos, 29900);
 });
+
+test('0017 updates the FAQ answer only while it is the exact old text, and is a no-op on re-run', () => {
+  const NEW = 'Standard invitations stay online until 6 months after your event, and Premium invitations until 12 months after.';
+  const ans = (db) => db.exec.prepare("SELECT answer FROM faqs WHERE id = 'inv-5'").get().answer;
+  const seed = (db, a) => db.exec.prepare("INSERT OR REPLACE INTO faqs (id, question, answer, category, sort_order) VALUES ('inv-5', 'How long does my invitation stay online?', ?, 'invitations', 5)").run(a);
+  const db = setup();
+  seed(db, 'Until 60 days after your event.');
+  applyMigration(db.exec, M);
+  assert.equal(ans(db), NEW);
+  applyMigration(db.exec, M);
+  assert.equal(ans(db), NEW);
+  const db2 = setup();
+  seed(db2, 'Until 90 days, said the owner.');
+  applyMigration(db2.exec, M);
+  assert.equal(ans(db2), 'Until 90 days, said the owner.');
+});
