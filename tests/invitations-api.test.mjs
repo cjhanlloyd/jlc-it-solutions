@@ -5,6 +5,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
+import { validateDetails as validateWeddingDetails } from '../shared/occasions/wedding.ts';
+const validateRaw = (d) => validateWeddingDetails(d).ok;
 import { bundle } from './helpers/bundle.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
@@ -629,4 +631,52 @@ test('manage: sending the stored gift QR key keeps it, and a full save with an e
   res = await call('POST', '/api/invitations/manage', { details: JSON.parse(inv().details), photos: ['inv/1/0.png'], style: {} }, TOKEN);
   assert.equal(res.status, 200);
   assert.equal(inv().gift_qr, 'inv/1/gift.png');
+});
+
+// --- What the studio and the manage page post: the form draft after validation, not the raw text draft ---
+import { toDraft as toWeddingDraft, checkDraft as checkWeddingDraft } from '../src/invitations/forms/wedding-draft.ts';
+import { toDebutDraft, checkDebutDraft } from '../src/invitations/forms/debut-draft.ts';
+
+const ENT_TEXT = [{ role: 'Principal sponsors', names: 'Mr. & Mrs. Cruz\n Dr. Reyes \n' }, { role: 'Best man', names: 'Paolo' }];
+const ENT_LIST = [{ role: 'Principal sponsors', names: ['Mr. & Mrs. Cruz', 'Dr. Reyes'] }, { role: 'Best man', names: ['Paolo'] }];
+// Exactly what CustomiserPage and ManagePage do: toDraft, the user edits the names as text, then form.check(draft).details is posted.
+const editedWedding = () => ({ ...toWeddingDraft(weddingDetails), entourage: ENT_TEXT });
+const DEBUT_DETAILS = { debutante: 'Sofia', eventDate: '2027-06-12', venue: { name: 'Ballroom' } };
+const editedDebut = () => ({ ...toDebutDraft(DEBUT_DETAILS), roses: 'Ana\nBea', cotillion: 'Paolo\nMiguel' });
+
+test('checkout and manage save a wedding entourage typed as text, stored as lists', async () => {
+  const posted = checkWeddingDraft(editedWedding());
+  assert.equal(posted.ok, true);
+  const res = await post('/api/invitations/checkout', goodCheckout({ details: posted.details }));
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  assert.deepEqual(JSON.parse(inv().details).entourage, ENT_LIST);
+  sql("UPDATE invitations SET status = 'live' WHERE id = 1");
+  sql("UPDATE invitations SET manage_token_hash = ? WHERE id = 1", hash(TOKEN));
+  const edited = { ...editedWedding(), entourage: [{ role: 'Best man', names: 'Paolo\nLuis' }] };
+  const r2res = await call('POST', '/api/invitations/manage', { details: checkWeddingDraft(edited).details, photos: ['inv/1/0.png'] }, TOKEN);
+  assert.equal(r2res.status, 200, JSON.stringify(await r2res.clone().json()));
+  assert.deepEqual(JSON.parse(inv().details).entourage, [{ role: 'Best man', names: ['Paolo', 'Luis'] }]);
+  // the Attire and Gifts tab-only save posts the saved details (already lists) plus the dress code and gift note
+  const tab = await call('POST', '/api/invitations/manage', { details: { ...JSON.parse(inv().details), dressCode: 'Formal', giftsNote: '' }, photos: ['inv/1/0.png'] }, TOKEN);
+  assert.equal(tab.status, 200);
+  assert.deepEqual(JSON.parse(inv().details).entourage, [{ role: 'Best man', names: ['Paolo', 'Luis'] }]);
+});
+
+test('checkout and manage save debut traditions typed as text, including the cotillion', async () => {
+  sql("INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type) VALUES (5, 'blush-debut', 'Blush', 'blush', 99900, ?, 1, 0, 'debut_invitation')", SCHEMES);
+  const posted = checkDebutDraft(editedDebut());
+  assert.equal(posted.ok, true);
+  const res = await post('/api/invitations/checkout', goodCheckout({ designSlug: 'blush-debut', details: posted.details }));
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  const d = JSON.parse(inv().details);
+  assert.deepEqual([d.roses, d.cotillion], [['Ana', 'Bea'], ['Paolo', 'Miguel']]);
+  sql("UPDATE invitations SET status = 'live', manage_token_hash = ? WHERE id = 1", hash(TOKEN));
+  const edited = { ...editedDebut(), cotillion: 'Luis' };
+  const m = await call('POST', '/api/invitations/manage', { details: checkDebutDraft(edited).details, photos: ['inv/1/0.png'] }, TOKEN);
+  assert.equal(m.status, 200, JSON.stringify(await m.clone().json()));
+  assert.deepEqual(JSON.parse(inv().details).cotillion, ['Luis']);
+});
+
+test('the raw text draft is not accepted by the server (pages must post the checked details)', async () => {
+  assert.equal(validateRaw(editedWedding()), false);
 });
