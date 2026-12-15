@@ -169,8 +169,8 @@ export default function ManagePage({ btn }: { btn: string }) {
     const gift = giftQr === null || giftQr?.startsWith('data:') ? { giftQr } : {};
     // Without style the server keeps the stored one; photos must be the saved keys or they would be removed
     const payload = tabOnly
-      ? { details: { ...form!.toDraft(data!.details), dressCode: draft.dressCode, giftsNote: draft.giftsNote }, photos: data!.photos, ...gift }
-      : { details: draft, photos, ...gift, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
+      ? { details: { ...data!.details, dressCode: draft.dressCode, giftsNote: draft.giftsNote }, photos: data!.photos, ...gift }
+      : { details: check.ok ? check.details : draft, photos, ...gift, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
     try {
       const res = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const body = await res.json().catch(() => ({}));

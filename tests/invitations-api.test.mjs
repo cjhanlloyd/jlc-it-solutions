@@ -630,3 +630,22 @@ test('manage: sending the stored gift QR key keeps it, and a full save with an e
   assert.equal(res.status, 200);
   assert.equal(inv().gift_qr, 'inv/1/gift.png');
 });
+
+// The studio and manage page post the checked details: the raw debut draft keeps name lists as text and is rejected
+import { debut as debutOccasion } from '../shared/occasions/debut.ts';
+import { toDebutDraft, checkDebutDraft } from '../src/invitations/forms/debut-draft.ts';
+
+test('a debut typed in the studio checks out and saves once its draft is checked (name lists as lists)', async () => {
+  const draft = { ...toDebutDraft({ debutante: 'Sofia', eventDate: '2027-06-12', venue: { name: 'Ballroom' } }), roses: 'Ana\nBea' };
+  assert.equal(debutOccasion.validateDetails(draft).ok, false); // why the pages must not post the raw draft
+  const checked = checkDebutDraft(draft);
+  assert.equal(checked.ok, true);
+  sql("INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type) VALUES (5, 'blush-debut', 'Blush', 'blush', 99900, ?, 1, 0, 'debut_invitation')", SCHEMES);
+  const res = await post('/api/invitations/checkout', goodCheckout({ designSlug: 'blush-debut', details: checked.details }));
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  assert.deepEqual(JSON.parse(inv().details).roses, ['Ana', 'Bea']);
+  sql("UPDATE invitations SET status = 'live', manage_token_hash = ? WHERE id = 1", hash(TOKEN));
+  const m = await call('POST', '/api/invitations/manage', { details: checkDebutDraft({ ...draft, roses: 'Carla' }).details, photos: ['inv/1/0.png'] }, TOKEN);
+  assert.equal(m.status, 200, JSON.stringify(await m.clone().json()));
+  assert.deepEqual(JSON.parse(inv().details).roses, ['Carla']);
+});

@@ -214,7 +214,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
       const res = await fetch('/api/invitations/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ designSlug: cur, packageKey: pkg!.key, colorScheme: chosen?.name, style: out, details: draft, photos, ...(giftQr ? { giftQr } : {}), ...(cleanAttire(attire) || gallery !== 'grid' ? { extras: { ...(cleanAttire(attire) ? { attire: cleanAttire(attire) } : {}), ...(gallery !== 'grid' ? { gallery: { layout: gallery } } : {}) } } : {}), email, name, phone, ...(pkg!.kind === 'custom' ? { designerNotes: notes.trim() } : {}), ...(promo ? { promoCode: promo.code } : {}), termsAccepted: true, turnstileToken: turnstile.token }),
+        body: JSON.stringify({ designSlug: cur, packageKey: pkg!.key, colorScheme: chosen?.name, style: out, details: check.ok ? check.details : draft, photos, ...(giftQr ? { giftQr } : {}), ...(cleanAttire(attire) || gallery !== 'grid' ? { extras: { ...(cleanAttire(attire) ? { attire: cleanAttire(attire) } : {}), ...(gallery !== 'grid' ? { gallery: { layout: gallery } } : {}) } } : {}), email, name, phone, ...(pkg!.kind === 'custom' ? { designerNotes: notes.trim() } : {}), ...(promo ? { promoCode: promo.code } : {}), termsAccepted: true, turnstileToken: turnstile.token }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.reference) {
