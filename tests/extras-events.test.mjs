@@ -33,8 +33,8 @@ test('bad events are rejected', () => {
 });
 
 test('livestream links must be https on YouTube, Facebook or Zoom', () => {
-  for (const u of ['https://youtu.be/abc', 'https://www.youtube.com/watch?v=1', 'https://fb.watch/x', 'https://us02web.zoom.us/j/1', 'https://zoom.us/j/1']) assert.equal(livestreamUrlError(u), null, u);
-  for (const u of ['javascript:alert(1)', 'http://youtube.com/x', 'https://evil.com/youtube.com', 'https://youtube.com.evil.com/x', 'https://notzoom.us/j/1', 'https://youtube.com@evil.com/x', 5]) assert.ok(livestreamUrlError(u), String(u));
+  for (const u of ['https://youtu.be/abc', 'https://www.youtube.com/watch?v=1', 'https://fb.watch/x', 'https://us02web.zoom.us/j/1', 'https://zoom.us/j/1', 'https://web.facebook.com/x/videos/1', 'https://business.facebook.com/x/live']) assert.equal(livestreamUrlError(u), null, u);
+  for (const u of ['javascript:alert(1)', 'http://youtube.com/x', 'https://evil.com/youtube.com', 'https://youtube.com.evil.com/x', 'https://notzoom.us/j/1', 'https://notfacebook.com/x', 'https://facebook.com.evil.com/x', 'https://youtube.com@evil.com/x', 5]) assert.ok(livestreamUrlError(u), String(u));
   bad({ livestream: { url: 'https://youtu.be/a', note: 'n'.repeat(121) } });
 });
 

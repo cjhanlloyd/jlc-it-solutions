@@ -29,7 +29,7 @@ export function livestreamUrlError(url: unknown): string | null {
   if (typeof url !== 'string' || !isSafeLink(url) || !url.startsWith('https:')) return bad;
   let host: string;
   try { host = new URL(url).hostname.toLowerCase(); } catch { return bad; }
-  return LIVESTREAM_HOSTS.includes(host) || host.endsWith('.zoom.us') ? null : bad;
+  return LIVESTREAM_HOSTS.includes(host) || host.endsWith('.zoom.us') || host.endsWith('.facebook.com') ? null : bad;
 }
 
 export const ATTIRE_PHOTOS_MAX = 6;
