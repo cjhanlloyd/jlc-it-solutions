@@ -18,7 +18,7 @@ import PreviewFrame from './studio/PreviewFrame';
 import { useTracks } from './studio/PremiumExtras';
 import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
 import { photoLimit, type Tier } from '../../shared/tiers';
-import { rsvpEventsText, type Extras } from '../../shared/extras';
+import { eventHeadcounts, rsvpEventsText, type Extras } from '../../shared/extras';
 import { viewEvents } from './event-view';
 import type { AttirePhoto } from './features/AttireTab';
 import type { GiftItem } from './features/GiftsTab';
@@ -160,8 +160,6 @@ export default function ManagePage({ btn }: { btn: string }) {
   const kids = data.askKids;
   const yes = data.rsvps.filter((r) => r.attending);
   const evOpts = data.eventOptions ?? [];
-  // null means every event (older replies)
-  const evCount = (id: string) => yes.filter((r) => !r.events || r.events.includes(id)).length;
   const schemes = data.design.colorSchemes?.length ? data.design.colorSchemes : [data.colorScheme];
   const chosen = scheme === 'Custom' && style.colors ? { ...data.colorScheme, name: 'Custom' } : schemes.find((s) => s.name === scheme) ?? data.colorScheme;
 
@@ -242,7 +240,7 @@ export default function ManagePage({ btn }: { btn: string }) {
             </button>
           </div>
           {evOpts.length > 0 && yes.length > 0 && (
-            <p className="text-sm text-slate-700">{evOpts.map((o) => `${o.label}: ${evCount(o.id)}`).join(' · ')} <span className="text-slate-600">replies attending</span></p>
+            <p className="text-sm text-slate-700">{eventHeadcounts(yes, evOpts).map((o) => `${o.label}: ${kids ? `${o.adults} adults, ${o.kids} kids` : `${o.adults} guests`}`).join(' · ')}</p>
           )}
           {data.rsvps.length === 0 ? <p className="text-sm text-slate-500">No RSVPs yet. They'll appear here as guests respond.</p> : (
             <div className="overflow-x-auto">

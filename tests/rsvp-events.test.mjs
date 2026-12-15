@@ -100,3 +100,15 @@ test('helpers: null is All, removed ids drop out', () => {
   assert.equal(rsvpEventsText(currentRsvpEvents('["main","gone"]', o), o), 'Wedding');
   assert.deepEqual(currentRsvpEvents('["abc"]', []), null);
 });
+
+test('headcount per event: sums people, NULL counts for every event, kids kept apart', async () => {
+  const { eventHeadcounts } = await import('../shared/extras.ts');
+  const o = eventOptions(EV, 'Wedding');
+  const rs = [
+    { attending: true, partySize: 4, kidsCount: 1, events: ['abc'] },
+    { attending: true, partySize: 2, kidsCount: 0, events: null },
+    { attending: false, partySize: 1, kidsCount: 0, events: null },
+  ];
+  const h = Object.fromEntries(eventHeadcounts(rs, o).map((e) => [e.id, e]));
+  assert.deepEqual([h.abc.adults, h.abc.kids, h.main.adults, h.main.kids, h.def.adults], [6, 1, 2, 0, 2]);
+});

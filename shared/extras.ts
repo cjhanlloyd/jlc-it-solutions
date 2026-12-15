@@ -174,3 +174,10 @@ export function currentRsvpEvents(stored: string | null | undefined, options: Ev
 /** Text for the manage list, CSV and admin view. Old replies (null) read "All". */
 export const rsvpEventsText = (ids: string[] | null, options: EventOption[]): string =>
   ids === null ? 'All' : options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(', ');
+
+/** People attending each event: party sizes (and kids) of Yes replies; a null reply counts for every event. */
+export const eventHeadcounts = (rsvps: { attending: boolean; partySize: number; kidsCount: number; events?: string[] | null }[], options: EventOption[]) =>
+  options.map((o) => {
+    const mine = rsvps.filter((r) => r.attending && (!r.events || r.events.includes(o.id)));
+    return { ...o, adults: mine.reduce((n, r) => n + r.partySize, 0), kids: mine.reduce((n, r) => n + r.kidsCount, 0) };
+  });
