@@ -3,7 +3,7 @@
 UPDATE products_designs SET packages = (SELECT json_group_array(CASE WHEN json_extract(p.value, '$.kind') = 'template' AND json_extract(p.value, '$.tier') IN ('standard', 'premium') THEN json_set(json(p.value),
   '$.priceCentavos', CASE json_extract(p.value, '$.tier') WHEN 'premium' THEN 69900 ELSE 29900 END,
   '$.listPriceCentavos', CASE json_extract(p.value, '$.tier') WHEN 'premium' THEN 99900 ELSE 49900 END,
-  '$.inclusions', (SELECT json_group_array(CASE WHEN json_extract(p.value, '$.tier') = 'standard' AND i.value = 'Online until 60 days after the event' THEN 'Online until 6 months after the event' WHEN json_extract(p.value, '$.tier') = 'premium' AND i.value = 'Online until 6 months after the event' THEN 'Online until 12 months after the event' ELSE i.value END) FROM json_each(json_extract(p.value, '$.inclusions')) i))
+  '$.inclusions', json((SELECT json_group_array(CASE WHEN json_extract(p.value, '$.tier') = 'standard' AND i.value = 'Online until 60 days after the event' THEN 'Online until 6 months after the event' WHEN json_extract(p.value, '$.tier') = 'premium' AND i.value = 'Online until 6 months after the event' THEN 'Online until 12 months after the event' ELSE i.value END) FROM json_each(json_extract(p.value, '$.inclusions')) i)))
   ELSE json(p.value) END) FROM json_each(products_designs.packages) p) WHERE json_valid(packages) AND packages LIKE '[%';
 
 -- The design's own price is its cheapest template package.
