@@ -1,6 +1,8 @@
 // Per-invitation event features (attire, gallery layout, guest photos, cash gifts, photo booth, check-in).
 // Dependency-free: used by the Cloudflare server and the React client.
 import type { Tier } from './tiers.ts';
+import { isSafeLink } from './links.ts';
+import { LIMITS } from './invitation-fields.ts';
 
 export const GALLERY_LAYOUTS = ['grid', 'masonry', 'carousel', 'polaroid'] as const;
 export const BOOTH_FRAMES = ['classic', 'polaroid', 'film', 'floral'] as const;
@@ -14,7 +16,21 @@ export type Extras = {
   gifts?: { methods?: GiftMethod[] };
   booth?: { enabled?: boolean; frame?: BoothFrame };
   checkin?: { enabled?: boolean };
+  events?: ExtraEvent[];
+  livestream?: { url: string; note?: string };
 };
+export type ExtraEvent = { id: string; label: string; date: string; time?: string; venue: string; address?: string; mapUrl?: string };
+
+export const EVENTS_MAX = 4;
+export const LIVESTREAM_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch', 'zoom.us'];
+// null when the link is an https URL on YouTube, Facebook or Zoom
+export function livestreamUrlError(url: unknown): string | null {
+  const bad = 'The livestream link must be an https link from YouTube, Facebook or Zoom.';
+  if (typeof url !== 'string' || !isSafeLink(url) || !url.startsWith('https:')) return bad;
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return bad; }
+  return LIVESTREAM_HOSTS.includes(host) || host.endsWith('.zoom.us') ? null : bad;
+}
 
 export const ATTIRE_PHOTOS_MAX = 6;
 export const GUEST_UPLOAD_PER_BATCH = 5;
@@ -43,7 +59,7 @@ const pick = <T extends string>(x: unknown, name: string, options: readonly T[])
   options.includes(x as T) ? { v: x as T } : { error: `${name} must be one of: ${options.join(', ')}.` };
 
 export function validateExtras(input: unknown, tier: Tier): { extras: Extras } | { error: string } {
-  const top = group(input, 'Settings', ['attire', 'gallery', 'guestPhotos', 'gifts', 'booth', 'checkin']);
+  const top = group(input, 'Settings', ['attire', 'gallery', 'guestPhotos', 'gifts', 'booth', 'checkin', 'events', 'livestream']);
   if ('error' in top) return top;
   const L = EXTRAS_LIMITS;
   const out: Record<string, any> = {};
@@ -98,6 +114,38 @@ export function validateExtras(input: unknown, tier: Tier): { extras: Extras } |
       }
       out.gifts.methods = methods;
     }
+  }
+  if (top.v.events !== undefined) {
+    const list = top.v.events;
+    if (!Array.isArray(list) || list.length > EVENTS_MAX) return { error: `You can add up to ${EVENTS_MAX} other events.` };
+    const events: ExtraEvent[] = [];
+    for (const x of list) {
+      const g = group(x, 'event', ['id', 'label', 'date', 'time', 'venue', 'address', 'mapUrl']);
+      if ('error' in g) return g;
+      if (typeof g.v.id !== 'string' || !/^[a-z0-9]{1,12}$/.test(g.v.id) || g.v.id === 'main' || events.some((e) => e.id === g.v.id)) return { error: 'Each event needs its own short id.' };
+      const label = text(g.v.label, 'Event name', 40, true); if ('error' in label) return label;
+      const venue = text(g.v.venue, 'Venue', LIMITS.venueName, true); if ('error' in venue) return venue;
+      if (typeof g.v.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(g.v.date) || Number.isNaN(Date.parse(g.v.date))) return { error: 'Event date must look like 2027-02-14.' };
+      const e: ExtraEvent = { id: g.v.id, label: label.v, date: g.v.date, venue: venue.v };
+      if (g.v.time !== undefined && g.v.time !== '') {
+        if (typeof g.v.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(g.v.time)) return { error: 'Event time must look like 15:30.' };
+        e.time = g.v.time;
+      }
+      if (g.v.address !== undefined) { const a = text(g.v.address, 'Event address', 200); if ('error' in a) return a; if (a.v) e.address = a.v; }
+      if (g.v.mapUrl !== undefined && g.v.mapUrl !== '') {
+        if (typeof g.v.mapUrl !== 'string' || g.v.mapUrl.length > LIMITS.mapUrl || !isSafeLink(g.v.mapUrl)) return { error: 'The map link must start with https://.' };
+        e.mapUrl = g.v.mapUrl;
+      }
+      events.push(e);
+    }
+    out.events = events;
+  }
+  if (top.v.livestream !== undefined) {
+    const g = group(top.v.livestream, 'livestream', ['url', 'note']);
+    if ('error' in g) return g;
+    const err = livestreamUrlError(g.v.url); if (err) return { error: err };
+    out.livestream = { url: g.v.url };
+    if (g.v.note !== undefined) { const n = text(g.v.note, 'Livestream note', 120); if ('error' in n) return n; if (n.v) out.livestream.note = n.v; }
   }
   return { extras: out as Extras };
 }

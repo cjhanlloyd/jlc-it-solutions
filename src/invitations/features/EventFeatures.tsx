@@ -10,10 +10,11 @@ import BoothTab from './BoothTab';
 import CheckinTab from './CheckinTab';
 import GalleryTab from './GalleryTab';
 import GiftsTab, { type GiftItem } from './GiftsTab';
+import ScheduleTab from './ScheduleTab';
 import GuestPhotosTab from './GuestPhotosTab';
 import type { Api, DetailsFields } from './shared';
 
-const ALL_TABS = [{ id: 'attire', label: 'Attire & motif' }, { id: 'gifts', label: 'Gifts' }, { id: 'gallery', label: 'Gallery' }, { id: 'guest-photos', label: 'Guest photos', premium: true }, { id: 'booth', label: 'Photo booth', premium: true }, { id: 'checkin', label: 'Check-in', premium: true }] as const;
+const ALL_TABS = [{ id: 'attire', label: 'Attire & motif' }, { id: 'gifts', label: 'Gifts' }, { id: 'schedule', label: 'Events & livestream' }, { id: 'gallery', label: 'Gallery' }, { id: 'guest-photos', label: 'Guest photos', premium: true }, { id: 'booth', label: 'Photo booth', premium: true }, { id: 'checkin', label: 'Check-in', premium: true }] as const;
 
 // The manage page owns the extras, attire photos and wish list (its preview shows them) and the details-backed fields.
 export default function EventFeatures({ api, initial, extras, onExtras: setExtras, attirePhotos: photos, onAttirePhotos: setPhotos, giftItems: items, onGiftItems: setItems, details }: {
@@ -46,6 +47,7 @@ export default function EventFeatures({ api, initial, extras, onExtras: setExtra
       </div>
       <div id="ef-panel-attire" role="tabpanel" aria-labelledby="ef-tab-attire" hidden={tab !== 'attire'}><AttireTab api={api} extras={extras} onExtras={setExtras} photos={photos} onPhotos={setPhotos} details={details} /></div>
       <div id="ef-panel-gifts" role="tabpanel" aria-labelledby="ef-tab-gifts" hidden={tab !== 'gifts'}><GiftsTab api={api} extras={extras} onExtras={setExtras} items={items} onItems={setItems} details={details} /></div>
+      <div id="ef-panel-schedule" role="tabpanel" aria-labelledby="ef-tab-schedule" hidden={tab !== 'schedule'}><ScheduleTab api={api} extras={extras} onExtras={setExtras} /></div>
       <div id="ef-panel-gallery" role="tabpanel" aria-labelledby="ef-tab-gallery" hidden={tab !== 'gallery'}><GalleryTab api={api} extras={extras} onExtras={setExtras} /></div>
       {initial.tier === 'premium' && <div id="ef-panel-guest-photos" role="tabpanel" aria-labelledby="ef-tab-guest-photos" hidden={tab !== 'guest-photos'}><GuestPhotosTab api={api} extras={extras} onExtras={setExtras} /></div>}
       {initial.tier === 'premium' && <div id="ef-panel-booth" role="tabpanel" aria-labelledby="ef-tab-booth" hidden={tab !== 'booth'}><BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} /></div>}

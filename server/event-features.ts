@@ -59,6 +59,8 @@ export async function guestFeatures(db: D1Database, inv: any, guestId: number | 
   if (e.attire) extras.attire = e.attire;
   if (e.gallery) extras.gallery = e.gallery;
   if (e.gifts?.methods) extras.gifts = { methods: e.gifts.methods };
+  if (e.events?.length) extras.events = e.events;
+  if (e.livestream) extras.livestream = e.livestream;
   // Premium keys reach guests only for Premium invitations, whatever the stored value says
   if (tierOf(inv) === 'premium') for (const k of PREMIUM_KEYS) if (e[k]) extras[k] = e[k];
   const [photos, items, guest] = await Promise.all([

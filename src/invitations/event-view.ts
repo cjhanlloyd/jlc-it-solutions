@@ -1,6 +1,6 @@
 // What the attire and gifts sections show. Pure, so node tests can check it without rendering.
 import type { ReactNode } from 'react';
-import type { Extras, GalleryLayout, GiftMethod } from '../../shared/extras.ts';
+import type { ExtraEvent, Extras, GalleryLayout, GiftMethod } from '../../shared/extras.ts';
 
 export type Attire = NonNullable<Extras['attire']>;
 export type AttirePhoto = { url: string; caption?: string | null };
@@ -12,6 +12,7 @@ export type EventData = {
   busyId?: number | null; wishMessage?: { id: number; text: string; error?: boolean } | null;
   // Gallery: the layout of every photo block, approved guest photos, and the guest page's "Share your photos" form
   galleryLayout?: GalleryLayout; guestPhotos?: string[]; guestShare?: ReactNode;
+  extraEvents?: ExtraEvent[]; livestream?: Extras['livestream'];
 };
 
 // Whether a layout shows its Attire & motif and Gifts sections. The dress code, gift note and QR live in details and the invitation.
@@ -21,7 +22,7 @@ export const hasGiftExtras = (e?: EventData, note?: string, qr?: string) => !!(n
 // The event data from a guest-shaped payload (the guest API, or the admin and manage previews), without the guest page's handlers.
 export const viewEvents = (d: { extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] }): EventData => ({
   attire: d.extras?.attire, attirePhotos: d.attirePhotos, giftItems: d.giftItems, giftMethods: d.extras?.gifts?.methods,
-  galleryLayout: d.extras?.gallery?.layout, guestPhotos: d.guestPhotos,
+  galleryLayout: d.extras?.gallery?.layout, guestPhotos: d.guestPhotos, extraEvents: d.extras?.events, livestream: d.extras?.livestream,
 });
 
 export const peso = (centavos: number) =>
