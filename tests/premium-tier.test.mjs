@@ -97,8 +97,8 @@ test('guest API: music object for an active track, null once deactivated or dele
   assert.deepEqual([g.tier, g.intro, g.music], ['standard', false, null]);
 });
 
-test('expiry: 100 days after the event Premium is live, Standard is expired and purged', async () => {
-  seedLive('premium', { eventDate: daysAgo(100) });
+test('expiry: 200 days after the event Premium is live, Standard is expired and purged', async () => {
+  seedLive('premium', { eventDate: daysAgo(200) });
   assert.equal((await guest().then((r) => r.json())).state, 'live');
   assert.equal((await photo()).status, 200);
   await runCleanup(db, r2, new Date());

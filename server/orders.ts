@@ -115,7 +115,7 @@ export async function deliver(db: D1Database, orderId: number, o: { actor: strin
   return upd.meta.changes ? { ok: true } : { ok: false, error: 'The invitation is not waiting to go live, or the order changed meanwhile. Reload and try again.' };
 }
 
-// Status only: the money is returned by hand in GCash, and photos go with the 60-day purge.
+// Status only: the money is returned by hand in GCash, and photos go with the retention purge.
 export async function refund(db: D1Database, _photos: R2Bucket, orderId: number, o: { actor: string; note?: string }): Promise<Result> {
   const order = await db.prepare('SELECT status, product_id FROM orders WHERE id = ?').bind(orderId).first<any>();
   if (!order) return { ok: false, error: NOT_FOUND };

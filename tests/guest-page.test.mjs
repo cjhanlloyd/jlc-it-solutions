@@ -202,7 +202,7 @@ test('API: rsvpOpen is true on the deadline day itself (UTC)', async () => {
   assert.equal((await (await ctx(api, '/api/invitations/i/closed-one')).json()).rsvpOpen, true);
 });
 
-test('API: past event + 60 days → expired shape (title only) and one lazy UPDATE', async () => {
+test('API: past event + 183 days → expired shape (title only) and one lazy UPDATE', async () => {
   const res = await ctx(api, '/api/invitations/i/old-one');
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { state: 'expired', title: 'A<b> & Juan "J"' });
@@ -213,8 +213,8 @@ test('API: past event + 60 days → expired shape (title only) and one lazy UPDA
   assert.deepEqual(updates, [3]);
 });
 
-test('API: event exactly 60 days ago is still live', async () => {
-  const d = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+test('API: event exactly 183 days ago is still live', async () => {
+  const d = new Date(Date.now() - 183 * 86400000).toISOString().slice(0, 10);
   db[0].event_date = d;
   assert.equal((await (await ctx(api, '/api/invitations/i/live-one')).json()).state, 'live');
 });

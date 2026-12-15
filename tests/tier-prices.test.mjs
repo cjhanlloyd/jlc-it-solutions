@@ -27,10 +27,10 @@ test('feature photo and retention values follow the tier rules', () => {
   const f = (label) => TIER_FEATURES.find((x) => x.label === label);
   assert.equal(f('Photo gallery').standard, `Up to ${photoLimit('standard')}`);
   assert.equal(f('Photo gallery').premium, `Up to ${photoLimit('premium')}`);
-  assert.equal(retentionDays('standard'), 60);
-  assert.equal(f('Online after the event').standard, '60 days');
-  assert.equal(f('Online after the event').premium, '6 months');
-  assert.ok(retentionDays('premium') > 180 && retentionDays('premium') < 186);
+  assert.equal(retentionDays('standard'), 183);
+  assert.equal(f('Online after the event').standard, '6 months');
+  assert.equal(f('Online after the event').premium, '12 months');
+  assert.ok(retentionDays('premium') > 360 && retentionDays('premium') < 370);
 });
 test('the list price is the original of the cheapest package in each tier', () => {
   const r = tierPrices([d('wedding_invitation', { ...pk(49900, 'standard'), listPriceCentavos: 99900 }, { ...pk(99900, 'premium'), listPriceCentavos: 199900 }, { ...pk(79900, 'standard'), listPriceCentavos: 200000 })]);

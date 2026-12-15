@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-// Expires unpaid orders and purges guest data after the event (privacy notice: 60 days Standard, 183 Premium).
+// Expires unpaid orders and purges guest data after the event (privacy notice: 183 days Standard, 365 Premium).
 // Safe to run repeatedly or concurrently: every write is conditional, and R2 deletes of missing keys are no-ops.
 import { occasionOf } from '../shared/occasions';
 import { isPastExpiry } from './guest-invitation';
@@ -65,7 +65,7 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
   }
 
   // 'expired' rows are included because the guest page marks them lazily without purging; 'refunded' ones
-  // follow the same retention rule (60 days Standard, 183 Premium) but keep their status. Rows already reduced (photos '[]', details marked
+  // follow the same retention rule (183 days Standard, 365 Premium) but keep their status. Rows already reduced (photos '[]', details marked
   // _purged, no RSVPs) are not selected again. The expired page and link previews keep only what the
   // occasion's title needs (expiredSummary); everything else in details is deleted.
   const { results: live } = await db.prepare(

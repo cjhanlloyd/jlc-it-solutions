@@ -9,8 +9,8 @@ const pkg = (extra = {}) => [{ key: 'a', name: 'A', priceCentavos: 5000, inclusi
 test('limits per tier', () => {
   assert.equal(photoLimit('standard'), 6);
   assert.equal(photoLimit('premium'), 12);
-  assert.equal(retentionDays('standard'), 60);
-  assert.equal(retentionDays('premium'), 183);
+  assert.equal(retentionDays('standard'), 183);
+  assert.equal(retentionDays('premium'), 365);
 });
 
 test('tierOf defaults to standard', () => {

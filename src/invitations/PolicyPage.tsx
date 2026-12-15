@@ -1,5 +1,5 @@
 // /terms, /refund-policy and /privacy. The text describes how the site actually works (QR payments checked by hand,
-// Standard 60-day and Premium 6-month retention, the cleanup job), so update it whenever those rules change.
+// Standard 6-month and Premium 12-month retention, the cleanup job), so update it whenever those rules change.
 import React from 'react';
 
 export type PolicyKind = 'terms' | 'refund-policy' | 'privacy';
@@ -19,7 +19,7 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
         <h2>Price and payment</h2>
         <p>Prices are shown in Philippine pesos on each design page and are one-time payments. Payment is by QR code: after you place your order, scan the QR code on your order page with your preferred payment app (GCash, Maya or any bank app that supports QR Ph) and upload a screenshot of your receipt. Our team checks each payment by hand, and your order moves ahead only after we confirm it. Unpaid orders are cancelled automatically after the payment deadline shown on your order page.</p>
         <h2>How long it stays online</h2>
-        <p>Standard invitations stay online until 60 days after the event date, and Premium invitations until 6 months after it. After that, the link shows a short "this celebration has passed" page, and the details, photos and RSVPs are deleted.</p>
+        <p>Standard invitations stay online until 6 months after the event date, and Premium invitations until 12 months after it. After that, the link shows a short "this celebration has passed" page, and the details, photos and RSVPs are deleted.</p>
         <h2>Editing</h2>
         <p>After payment you can change the date, time, venues, schedule, photos, messages and other details through your manage link. The names on the invitation (the couple's, or the celebrant's) and the design cannot be changed after payment. Keep your manage link private: anyone who has it can edit your invitation. If you lose it, request fresh links from the manage page.</p>
         <h2>Your content</h2>
@@ -125,7 +125,7 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
 
         <h2>How long we keep it</h2>
         <ul>
-          <li><strong>Invitation details, photos and guest RSVPs:</strong> deleted 60 days after the event date for Standard invitations and 6 months after it for Premium invitations, including refunded invitations. Only the names (and, for birthdays, the age) shown on the "this celebration has passed" page are kept.</li>
+          <li><strong>Invitation details, photos and guest RSVPs:</strong> deleted 6 months after the event date for Standard invitations and 12 months after it for Premium invitations, including refunded invitations. Only the names (and, for birthdays, the age) shown on the "this celebration has passed" page are kept.</li>
           <li><strong>Guest lists (names and seats):</strong> deleted with the invitation's details, as above.</li>
           <li><strong>Attire photos, guest photos, cash-gift details, wish list reservations and check-in records:</strong> deleted with the invitation's details, as above, and earlier if the couple deletes them. The door-phone key stops working then too.</li>
           <li><strong>IP addresses kept for abuse prevention:</strong> deleted after 30 days.</li>

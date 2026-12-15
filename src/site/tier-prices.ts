@@ -23,8 +23,8 @@ export function tierPrices(designs: Pick<Design, 'productType' | 'packages'>[]):
   return [...by.values()].sort((a, b) => rank(a.productType) - rank(b.productType) || a.productType.localeCompare(b.productType));
 }
 
-// shortcut: retention copy is fixed text (60 days / 6 months); the test checks it against retentionDays.
-const online = (t: Tier) => (t === 'premium' ? '6 months' : '60 days');
+// shortcut: retention copy is fixed text (6 months / 12 months); the test checks it against retentionDays.
+const online = (t: Tier) => (t === 'premium' ? '12 months' : '6 months');
 const upTo = (t: Tier) => `Up to ${photoLimit(t)}`;
 export const TIER_FEATURES: { label: string; standard: string | boolean; premium: string | boolean }[] = [
   { label: 'RSVP with guest count', standard: true, premium: true },

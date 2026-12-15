@@ -4,7 +4,7 @@ export type Tier = 'standard' | 'premium';
 
 export const tierOf = (p?: { tier?: unknown } | null): Tier => (p?.tier === 'premium' ? 'premium' : 'standard');
 export const photoLimit = (t: Tier): number => (t === 'premium' ? 12 : 6);
-export const retentionDays = (t: Tier): number => (t === 'premium' ? 183 : 60);
+export const retentionDays = (t: Tier): number => (t === 'premium' ? 365 : 183);
 // Standard designs take neither extra (the server rejects them), so drop them, e.g. after switching from a Premium design.
 export const forTier = (s: InvitationStyle, t: Tier): InvitationStyle => {
   if (t === 'premium') return s;

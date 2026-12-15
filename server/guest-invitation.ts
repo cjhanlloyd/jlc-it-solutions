@@ -5,7 +5,7 @@ import { retentionDays, type Tier } from '../shared/tiers';
 
 export const todayUtc = (now = new Date()) => now.toISOString().slice(0, 10);
 
-// Expired once event_date + the tier's retention (60 days Standard, 183 Premium) is before today (UTC). An unparsable date never expires.
+// Expired once event_date + the tier's retention (183 days Standard, 365 Premium) is before today (UTC). An unparsable date never expires.
 export const isPastExpiry = (eventDate: string, now = new Date(), tier: Tier = 'standard') =>
   Date.parse(`${eventDate}T00:00:00Z`) + retentionDays(tier) * 86_400_000 < Date.parse(`${todayUtc(now)}T00:00:00Z`);
 
