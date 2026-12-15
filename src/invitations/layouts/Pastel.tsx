@@ -4,6 +4,7 @@ import type { LayoutProps } from '.';
 import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, displayVars, MapLink, Ordinal, Photos, heroAttrs, longDate, schemeVars, time12 } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Pastel({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<BirthdayDetails>) {
@@ -43,6 +44,8 @@ export default function Pastel({ details: d, scheme, photos: all, style, rsvpSlo
       )}
 
       <AttireSection events={events} dressCode={d.dressCode} id="ps-attire" className="ps-card" kicker="ps-small" />
+
+      <MoreSections details={d} events={events} id="ps-more" className="ps-card" kicker="ps-small" />
       <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="ps-gifts" className="ps-card" kicker="ps-small" />
 
       <Photos photos={photos} title={birthday.title(d)} className="ps-photos" layout={events?.galleryLayout} />

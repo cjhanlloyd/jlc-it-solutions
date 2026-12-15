@@ -1,40 +1,13 @@
 // The wedding form pieces, moved unchanged from kit.tsx.
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import React from 'react';
 import { LIMITS, type Venue } from '../../../shared/invitation-fields';
-import { validateDetails, type InvitationDetails } from '../../../shared/occasions/wedding';
+import { receptionNeedsName, lines, type Draft, type EntourageDraft } from './wedding-draft';
 import { Field, Section, inputCls } from '../kit';
 
 // The form always holds every field as a string; validateDetails drops the empty optional ones.
-export type Draft = InvitationDetails & { reception: Venue; dressCode: string; message: string; rsvpDeadline: string; giftsNote: string };
-const emptyVenue = (): Venue => ({ name: '', address: '', mapUrl: '' });
-export const toDraft = (d?: Partial<InvitationDetails>): Draft => ({
-  partner1: '', partner2: '', eventDate: '', eventTime: '', schedule: [],
-  dressCode: '', message: '', rsvpDeadline: '', giftsNote: '',
-  ...d,
-  ceremony: { ...emptyVenue(), ...d?.ceremony },
-  reception: { ...emptyVenue(), ...d?.reception },
-});
-
-// validateDetails silently drops a reception without a name, so the form insists on it instead.
-export const receptionNeedsName = (d: Draft) => !d.reception.name.trim() && !!(d.reception.address.trim() || d.reception.mapUrl.trim());
-export function checkDraft(d: Draft) {
-  if (receptionNeedsName(d)) return { ok: false as const, error: 'Reception name is required (or clear the reception fields)' };
-  return validateDetails(d);
-}
-
-// While required fields are empty or half-typed, the preview borrows them from `fallback` (the design sample or the saved details).
-export function previewDetails(d: Draft, fallback: Draft): InvitationDetails {
-  return {
-    ...d,
-    partner1: d.partner1.trim() || fallback.partner1 || 'Partner',
-    partner2: d.partner2.trim() || fallback.partner2 || 'Partner',
-    eventDate: /^\d{4}-\d{2}-\d{2}$/.test(d.eventDate) ? d.eventDate : fallback.eventDate,
-    ceremony: d.ceremony.name.trim() ? d.ceremony : fallback.ceremony,
-    reception: d.reception.name.trim() ? d.reception : undefined,
-    schedule: d.schedule.filter((s) => s.time && s.label.trim()),
-  };
-}
+export { toDraft, checkDraft, previewDetails, receptionNeedsName, type Draft } from './wedding-draft';
+const ROLES = ['Principal sponsors', 'Secondary sponsors – Candle', 'Secondary sponsors – Veil', 'Secondary sponsors – Cord', 'Best man', 'Maid of honor', 'Matron of honor', 'Groomsmen', 'Bridesmaids', 'Ring bearer', 'Coin bearer', 'Bible bearer', 'Flower girls'];
 
 // The details form used by the customiser and the manage page. `lockNames` shows the partner names read-only.
 export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Draft; onChange: (d: Draft) => void; lockNames?: boolean }) {
@@ -42,6 +15,13 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
   const setVenue = (k: 'ceremony' | 'reception', patch: Partial<Venue>) => set({ [k]: { ...draft[k], ...patch } });
   const setItem = (i: number, patch: Partial<Draft['schedule'][number]>) =>
     set({ schedule: draft.schedule.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  const setGroup = (i: number, patch: Partial<EntourageDraft>) => set({ entourage: draft.entourage.map((g, j) => (j === i ? { ...g, ...patch } : g)) });
+  const moveGroup = (i: number, by: -1 | 1) => {
+    const e = [...draft.entourage];
+    [e[i], e[i + by]] = [e[i + by], e[i]];
+    set({ entourage: e });
+  };
+  const iconBtn = 'p-3 min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-600';
   // The dress code and gift note are edited in the Attire & motif and Gifts sections.
   const text = (k: 'message') => ({
     value: draft[k], maxLength: LIMITS[k], onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ [k]: e.target.value }),
@@ -108,6 +88,34 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
         {draft.schedule.length < LIMITS.scheduleItems && (
           <button type="button" onClick={() => set({ schedule: [...draft.schedule, { time: '', label: '' }] })} className="inline-flex items-center text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
             <Plus className="h-4 w-4 mr-1" /> Add schedule item
+          </button>
+        )}
+      </Section>
+
+      <Section title="Entourage & sponsors (optional)">
+        <p className="text-xs text-slate-500">Pick a role or type your own, then list the names, one per line.</p>
+        <datalist id="entourage-roles">{ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+        {draft.entourage.map((g, i) => {
+          const n = lines(g.names).length;
+          return (
+            <div key={i} className="rounded-xl border border-slate-200 p-3 space-y-3">
+              <Field label={`Group ${i + 1} role`}>
+                <input className={inputCls} list="entourage-roles" value={g.role} maxLength={LIMITS.entourageRole} onChange={(e) => setGroup(i, { role: e.target.value })} placeholder="e.g. Principal sponsors" />
+              </Field>
+              <Field label={`Group ${i + 1} names`} hint={`${n} of ${LIMITS.entourageNames} names`}>
+                <textarea className={inputCls} rows={4} value={g.names} onChange={(e) => setGroup(i, { names: e.target.value })} aria-invalid={n > LIMITS.entourageNames || undefined} />
+              </Field>
+              <div className="flex gap-1">
+                <button type="button" disabled={i === 0} onClick={() => moveGroup(i, -1)} className={iconBtn} aria-label={`Move group ${i + 1} up`}><ArrowUp className="h-4 w-4" /></button>
+                <button type="button" disabled={i === draft.entourage.length - 1} onClick={() => moveGroup(i, 1)} className={iconBtn} aria-label={`Move group ${i + 1} down`}><ArrowDown className="h-4 w-4" /></button>
+                <button type="button" onClick={() => set({ entourage: draft.entourage.filter((_, j) => j !== i) })} className={`${iconBtn} hover:text-red-700 hover:bg-red-50`} aria-label={`Remove group ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </div>
+          );
+        })}
+        {draft.entourage.length < LIMITS.entourageGroups && (
+          <button type="button" onClick={() => set({ entourage: [...draft.entourage, { role: '', names: '' }] })} className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
+            <Plus className="h-4 w-4 mr-1" /> Add a group
           </button>
         )}
       </Section>

@@ -3,6 +3,7 @@ import type { LayoutProps } from '.';
 import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, MapLink, Ordinal, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Confetti({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<BirthdayDetails>) {
@@ -47,6 +48,8 @@ export default function Confetti({ details: d, scheme, photos: all, style, rsvpS
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="cf-attire" className="cf-card" kicker="cf-small" />
+
+        <MoreSections details={d} events={events} id="cf-more" className="cf-card" kicker="cf-small" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="cf-gifts" className="cf-card" kicker="cf-small" />
 
         <Photos photos={photos} title={birthday.title(d)} className="cf-photos" layout={events?.galleryLayout} />

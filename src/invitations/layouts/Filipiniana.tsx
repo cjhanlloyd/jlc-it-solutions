@@ -6,6 +6,7 @@ import { isDark } from '../../../shared/invitation-style';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 // The left butterfly sleeve and half the neckline, with two pleats; drawn again mirrored for the right.
@@ -87,6 +88,8 @@ export default function Filipiniana({ details: d, scheme, photos: all, style, rs
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="fp-attire" className="fp-panel" kicker="fp-kicker" />
+
+        <MoreSections details={d} events={events} id="fp-more" className="fp-panel" kicker="fp-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="fp-gifts" className="fp-panel" kicker="fp-kicker" />
 
         {photos.length > 0 && (

@@ -6,6 +6,7 @@ import { displaySafe, isDark } from '../../../shared/invitation-style';
 import { TRADITIONS, debut, type DebutDetails } from '../../../shared/occasions/debut';
 import { Cover, Countdown, fieldVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12 } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Starlight({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<DebutDetails>) {
@@ -63,6 +64,8 @@ export default function Starlight({ details: d, scheme, photos: all, style, rsvp
           )}
 
           <AttireSection events={events} dressCode={d.dressCode} id="st-attire" kicker="st-kicker" />
+
+          <MoreSections details={d} events={events} id="st-more" kicker="st-kicker" />
           <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="st-gifts" kicker="st-kicker" />
 
           <Photos photos={photos} title={debut.title(d)} className="st-photos" layout={events?.galleryLayout} />

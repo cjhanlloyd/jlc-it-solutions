@@ -14,7 +14,7 @@ export const toDebutDraft = (d?: Partial<DebutDetails>): DebutDraft => ({
   debutante: '', eventDate: '', eventTime: '', schedule: [],
   headline: '', theme: '', hostedBy: '', escort: '', dressCode: '', giftsNote: '', message: '', rsvpDeadline: '',
   ...d,
-  roses: (d?.roses ?? []).join('\n'), candles: (d?.candles ?? []).join('\n'), treasures: (d?.treasures ?? []).join('\n'),
+  ...Object.fromEntries(TRADITIONS.map((t) => [t.key, (d?.[t.key] ?? []).join('\n')])) as Record<TraditionKey, string>,
   venue: { ...emptyVenue(), ...d?.venue },
 });
 

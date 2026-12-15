@@ -3,6 +3,7 @@ import type { LayoutProps } from '.';
 import { TRADITIONS, debut, type DebutDetails } from '../../../shared/occasions/debut';
 import { Cover, Countdown, MapLink, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<DebutDetails>) {
@@ -53,6 +54,8 @@ export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="bl-attire" kicker="bl-kicker" />
+
+        <MoreSections details={d} events={events} id="bl-more" kicker="bl-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="bl-gifts" kicker="bl-kicker" />
 
         <Photos photos={photos} title={debut.title(d)} className="bl-photos" layout={events?.galleryLayout} />

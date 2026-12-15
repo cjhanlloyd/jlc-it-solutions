@@ -7,6 +7,7 @@ export const TRADITIONS = [
   { key: 'roses', label: '18 Roses' },
   { key: 'candles', label: '18 Candles' },
   { key: 'treasures', label: '18 Treasures' },
+  { key: 'cotillion', label: 'Cotillion' },
 ] as const;
 export type TraditionKey = (typeof TRADITIONS)[number]['key'];
 

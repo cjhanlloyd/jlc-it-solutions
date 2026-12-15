@@ -6,6 +6,7 @@ import { displaySafe, isDark } from '../../../shared/invitation-style';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, fieldVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 const pt = (r: number, deg: number) => { const a = (deg * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(1)} ${(100 - r * Math.sin(a)).toFixed(1)}`; };
@@ -102,6 +103,8 @@ export default function ArtDeco({ details: d, scheme, photos: all, style, rsvpSl
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="dc-attire" className="dc-sec" kicker="dc-kicker" before={rule} />
+
+        <MoreSections details={d} events={events} id="dc-more" className="dc-sec" kicker="dc-kicker" before={rule} />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="dc-gifts" className="dc-sec" kicker="dc-kicker" before={rule} />
 
         {photos.length > 0 && (

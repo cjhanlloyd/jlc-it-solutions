@@ -20,8 +20,8 @@ export function GuestGallery({ events, kicker, className }: { events?: EventData
 }
 
 // How a layout frames a section: its class, heading class, kicker class (for h3s) and anything drawn before the heading.
-type Frame = { id: string; className?: string; headingClass?: string; kicker?: string; before?: ReactNode };
-const cls = (...c: (string | undefined)[]) => c.filter(Boolean).join(' ');
+export type Frame = { id: string; className?: string; headingClass?: string; kicker?: string; before?: ReactNode };
+export const cls = (...c: (string | undefined)[]) => c.filter(Boolean).join(' ');
 
 export function AttireSection({ events, dressCode, id, className, headingClass, kicker, before }: Frame & { events?: EventData; dressCode?: string }) {
   if (!hasAttire(events, dressCode)) return null;

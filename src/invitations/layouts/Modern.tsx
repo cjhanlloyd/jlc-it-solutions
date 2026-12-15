@@ -3,6 +3,7 @@ import type { LayoutProps } from '.';
 import type { InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, MapLink, Photos, formatDate, longDate, photoAlt, schemeVars, time12, venues, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Modern({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
@@ -51,6 +52,8 @@ export default function Modern({ details: d, scheme, photos: all, style, rsvpSlo
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="md-attire" className="md-row" headingClass="md-label" kicker="md-label" />
+
+        <MoreSections details={d} events={events} id="md-more" className="md-row" headingClass="md-label" kicker="md-label" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="md-gifts" className="md-row" headingClass="md-label" kicker="md-label" />
 
         {photos.length > 1 && (

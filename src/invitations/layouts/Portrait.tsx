@@ -5,6 +5,7 @@ import type { Venue } from '../../../shared/invitation-fields';
 import { occasionForDetails } from '../../../shared/occasions';
 import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Portrait({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps) {
@@ -59,6 +60,8 @@ export default function Portrait({ details: d, scheme, photos: all, style, rsvpS
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="pt-attire" kicker="pt-kicker" />
+
+        <MoreSections details={d} events={events} id="pt-more" kicker="pt-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="pt-gifts" kicker="pt-kicker" />
 
         <Photos photos={photos} title={occasion.title(d)} className="pt-photos" layout={events?.galleryLayout} />

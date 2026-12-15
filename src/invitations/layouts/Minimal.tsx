@@ -4,6 +4,7 @@ import type { LayoutProps } from '.';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Minimal({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
@@ -49,6 +50,8 @@ export default function Minimal({ details: d, scheme, photos: all, style, rsvpSl
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="mn-attire" className="mn-sec" kicker="mn-kicker" />
+
+        <MoreSections details={d} events={events} id="mn-more" className="mn-sec" kicker="mn-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="mn-gifts" className="mn-sec" kicker="mn-kicker" />
 
         {photos.length > 0 && (

@@ -4,6 +4,7 @@ import type { LayoutProps } from '.';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 const initial = (s: string) => (Array.from(s.trim())[0] ?? '').toUpperCase();
@@ -87,6 +88,8 @@ export default function Monogram({ details: d, scheme, photos: all, style, rsvpS
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="mg-attire" className="mg-sec" kicker="mg-kicker" />
+
+        <MoreSections details={d} events={events} id="mg-more" className="mg-sec" kicker="mg-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="mg-gifts" className="mg-sec" kicker="mg-kicker" />
 
         {photos.length > 0 && (

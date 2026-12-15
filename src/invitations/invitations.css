@@ -761,6 +761,10 @@ main.inv[tabindex="-1"]:focus { outline: none; }
 .inv-ev-body > * + h3 { margin-top: 22px; }
 .inv-ev-body > h3 + * { margin-top: 4px; }
 .inv-pre { white-space: pre-line; }
+.inv-entourage-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.inv-entourage-grid > * { min-width: 0; margin-top: 0 !important; }
+.inv-entourage-grid li { font-family: var(--sans); font-size: 1rem; line-height: 1.6; color: var(--fg); overflow-wrap: anywhere; }
+@container (min-width: 520px) { .inv-entourage-grid { grid-template-columns: 1fr 1fr; } }
 .inv-motif { font-family: var(--serif); font-size: 1.4rem; font-style: italic; line-height: 1.35; }
 .inv-swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .inv-swatch { display: block; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bg) 60%, transparent); }

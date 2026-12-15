@@ -4,6 +4,7 @@ import type { LayoutProps } from '.';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, formatDate, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
+import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
 
 export default function Editorial({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
@@ -66,6 +67,8 @@ export default function Editorial({ details: d, scheme, photos: all, style, rsvp
         )}
 
         <AttireSection events={events} dressCode={d.dressCode} id="ed-attire" className="ed-sec" kicker="ed-kicker" />
+
+        <MoreSections details={d} events={events} id="ed-more" className="ed-sec" kicker="ed-kicker" />
         <GiftsSection events={events} note={d.giftsNote} qr={giftQr} id="ed-gifts" className="ed-sec" kicker="ed-kicker" />
 
         {photos.length > 0 && (
