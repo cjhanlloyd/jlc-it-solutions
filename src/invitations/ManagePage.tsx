@@ -18,14 +18,14 @@ import PreviewFrame from './studio/PreviewFrame';
 import { useTracks } from './studio/PremiumExtras';
 import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
 import { photoLimit, type Tier } from '../../shared/tiers';
-import type { Extras } from '../../shared/extras';
+import { rsvpEventsText, type Extras } from '../../shared/extras';
 import { viewEvents } from './event-view';
 import type { AttirePhoto } from './features/AttireTab';
 import type { GiftItem } from './features/GiftsTab';
 import type { Msg } from './features/shared';
 
-type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null };
-type Manage = { tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { name: string; layoutKey: string; colorSchemes?: Scheme[] }; colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; customMusic?: CustomMusic | null; rsvps: Rsvp[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[] };
+type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
+type Manage = { tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { name: string; layoutKey: string; colorSchemes?: Scheme[] }; colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; customMusic?: CustomMusic | null; rsvps: Rsvp[]; eventOptions?: { id: string; label: string }[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[] };
 
 // Read once and drop the fragment from the address bar and history right away.
 let memoryToken: string | null = null;
@@ -159,6 +159,9 @@ export default function ManagePage({ btn }: { btn: string }) {
   const check = form.check(draft);
   const kids = data.askKids;
   const yes = data.rsvps.filter((r) => r.attending);
+  const evOpts = data.eventOptions ?? [];
+  // null means every event (older replies)
+  const evCount = (id: string) => yes.filter((r) => !r.events || r.events.includes(id)).length;
   const schemes = data.design.colorSchemes?.length ? data.design.colorSchemes : [data.colorScheme];
   const chosen = scheme === 'Custom' && style.colors ? { ...data.colorScheme, name: 'Custom' } : schemes.find((s) => s.name === scheme) ?? data.colorScheme;
 
@@ -238,11 +241,14 @@ export default function ManagePage({ btn }: { btn: string }) {
               <Download className="h-4 w-4 mr-1.5" /> Download CSV
             </button>
           </div>
+          {evOpts.length > 0 && yes.length > 0 && (
+            <p className="text-sm text-slate-700">{evOpts.map((o) => `${o.label}: ${evCount(o.id)}`).join(' · ')} <span className="text-slate-600">replies attending</span></p>
+          )}
           {data.rsvps.length === 0 ? <p className="text-sm text-slate-500">No RSVPs yet. They'll appear here as guests respond.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="text-[10px] uppercase tracking-widest text-slate-600 font-mono">
-                  <tr><th className="py-2 pr-4">Name</th><th className="py-2 pr-4">Attending</th><th className="py-2 pr-4">{kids ? 'Adults' : 'Party'}</th>{kids && <th className="py-2 pr-4">Kids</th>}<th className="py-2 pr-4">Message</th><th className="py-2">Received</th></tr>
+                  <tr><th className="py-2 pr-4">Name</th><th className="py-2 pr-4">Attending</th><th className="py-2 pr-4">{kids ? 'Adults' : 'Party'}</th>{kids && <th className="py-2 pr-4">Kids</th>}{evOpts.length > 0 && <th className="py-2 pr-4">Events</th>}<th className="py-2 pr-4">Message</th><th className="py-2">Received</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.rsvps.map((r, i) => (
@@ -251,6 +257,7 @@ export default function ManagePage({ btn }: { btn: string }) {
                       <td className="py-2 pr-4">{r.attending ? 'Yes' : 'No'}</td>
                       <td className="py-2 pr-4">{r.attending ? r.partySize : '–'}</td>
                       {kids && <td className="py-2 pr-4">{r.attending ? r.kidsCount : '–'}</td>}
+                      {evOpts.length > 0 && <td className="py-2 pr-4">{r.attending ? rsvpEventsText(r.events ?? null, evOpts) : '–'}</td>}
                       <td className="py-2 pr-4 text-slate-600 whitespace-pre-line min-w-48">{r.message}</td>
                       <td className="py-2 text-slate-500 whitespace-nowrap">{new Date(r.submitted).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
                     </tr>

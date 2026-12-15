@@ -3,6 +3,7 @@ import { runCleanup } from '../../../../server/cleanup';
 import { verifyAdminToken } from '../../../../server/crypto';
 import { listGuestPhotos, mediaPreview, moderateGuestPhotos } from '../../../../server/guest-photos';
 import { can } from '../../../../server/permissions';
+import { currentRsvpEvents, eventOptions, rsvpEventsText } from '../../../../shared/extras';
 import { occasionOf } from '../../../../shared/occasions';
 import { PAID_STATUSES } from '../../../../shared/order-status';
 
@@ -75,9 +76,13 @@ async function overview(env: Env, money: boolean): Promise<Response> {
 
 async function rsvps(env: Env, id: number): Promise<Response> {
   const { results } = await env.DB.prepare(
-    'SELECT guest_name, attending, party_size, kids_count, message, created_at FROM rsvps WHERE invitation_id = ? ORDER BY created_at, id',
+    'SELECT guest_name, attending, party_size, kids_count, message, created_at, events FROM rsvps WHERE invitation_id = ? ORDER BY created_at, id',
   ).bind(id).all<any>();
-  return json({ rsvps: (results || []).map((r) => ({ guestName: r.guest_name, attending: !!r.attending, partySize: r.party_size, kidsCount: r.kids_count ?? 0, message: r.message ?? '', submitted: r.created_at })) });
+  const inv = await env.DB.prepare('SELECT i.extras, d.product_type FROM invitations i JOIN products_designs d ON d.id = i.design_id WHERE i.id = ?').bind(id).first<any>();
+  let extras: any = null;
+  try { extras = JSON.parse(inv?.extras); } catch { /* no extras */ }
+  const options = eventOptions(extras?.events, occasionOf(inv?.product_type)?.label ?? 'Event');
+  return json({ rsvps: (results || []).map((r) => ({ events: options.length && r.attending ? rsvpEventsText(currentRsvpEvents(r.events, options), options) : undefined, guestName: r.guest_name, attending: !!r.attending, partySize: r.party_size, kidsCount: r.kids_count ?? 0, message: r.message ?? '', submitted: r.created_at })) });
 }
 
 // The Event features panel: what is switched on, check-in totals, wish list reservations (read-only) and guest photos.

@@ -13,6 +13,7 @@ import { guestPhotoUpload, listGuestPhotos, mediaPreview, moderateGuestPhotos } 
 import { turnstileError } from '../../../server/turnstile';
 import { validateExtras } from '../../../shared/extras';
 import { LIMITS, makeSlug, validateRsvp } from '../../../shared/invitation-fields';
+import { checkRsvpEvents, currentRsvpEvents, eventOptions, rsvpEventsText, type EventOption } from '../../../shared/extras';
 import { coverIndexToKey, deriveScheme, remapCover, validateStyle, type InvitationStyle } from '../../../shared/invitation-style';
 import { audioType, mediaUrl } from '../../../server/media';
 import { occasionOf } from '../../../shared/occasions';
@@ -29,6 +30,8 @@ interface Env {
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const parse = (s: string, fallback: unknown) => { try { return JSON.parse(s); } catch { return fallback; } };
+// The RSVP choices of an invitation's current saved events
+const optionsOf = (inv: any, mainLabel = 'Event') => eventOptions(parse(inv.extras, {})?.events, mainLabel);
 const NOT_FOUND = () => json({ error: 'Invitation not found.' }, 404);
 const pastDate = (o: { dateNoun: string }) => `The ${o.dateNoun} date cannot be in the past.`;
 // A bad stored row must never block or misprice checkout: fall back to one Standard package at price_centavos.
@@ -128,16 +131,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (url.pathname.replace(/\/+$/, '').endsWith('/guests')) return request.method === 'POST' ? await manageGuests(request, env, inv) : await listGuests(env, inv);
       if (request.method === 'POST') return await manageEdit(request, env, inv);
       const { results } = await env.DB.prepare(
-        'SELECT guest_name, attending, party_size, kids_count, message, created_at, guest_id FROM rsvps WHERE invitation_id = ? ORDER BY created_at, id',
+        'SELECT guest_name, attending, party_size, kids_count, message, created_at, guest_id, events FROM rsvps WHERE invitation_id = ? ORDER BY created_at, id',
       ).bind(inv.id).all<any>();
-      const rsvps = (results || []).map((r) => ({ guestName: r.guest_name, attending: !!r.attending, partySize: r.party_size, kidsCount: r.kids_count ?? 0, message: r.message ?? '', submitted: r.created_at, guestId: r.guest_id ?? null }));
       const occasion = occasionOf(inv.product_type);
-      if (url.pathname.endsWith('.csv')) return csv(rsvps, inv.slug, !!occasion?.askKids);
+      // Only events that still exist; a reply naming a removed event just leaves it out
+      const options = optionsOf(inv, occasion?.label);
+      const rsvps = (results || []).map((r) => ({ guestName: r.guest_name, attending: !!r.attending, partySize: r.party_size, kidsCount: r.kids_count ?? 0, message: r.message ?? '', submitted: r.created_at, guestId: r.guest_id ?? null,
+        ...(options.length ? { events: r.attending ? currentRsvpEvents(r.events, options) : null } : {}) }));
+      if (url.pathname.endsWith('.csv')) return csv(rsvps, inv.slug, !!occasion?.askKids, options);
       return json({
         slug: inv.slug, status: inv.status, productType: inv.product_type, askKids: !!occasion?.askKids,
         title: occasion?.title(parse(inv.details, {})) ?? '', design: { slug: inv.design_slug, name: inv.design_name, layoutKey: inv.layout_key, colorSchemes: parse(inv.design_color_schemes, []) },
         // style.cover.photo is one of the photos keys
-        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, ...await manageFeatures(env.DB, inv),
+        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, eventOptions: options, ...await manageFeatures(env.DB, inv),
       });
     }
 
@@ -432,13 +438,14 @@ async function removeMusic(env: Env, inv: any): Promise<Response> {
 }
 
 // Quotes every cell; a leading = + - @ gets a ' so spreadsheets do not run it as a formula.
-function csv(rsvps: { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string }[], slug: string, kids: boolean): Response {
+function csv(rsvps: { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; events?: string[] | null }[], slug: string, kids: boolean, options: EventOption[]): Response {
   const cell = (v: unknown) => {
     const s = String(v ?? '');
     return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const lines = [kids ? 'Name,Attending,Adults,Kids,Message,Submitted' : 'Name,Attending,Party size,Message,Submitted',
-    ...rsvps.map((r) => [r.guestName, r.attending ? 'Yes' : 'No', r.partySize, ...(kids ? [r.kidsCount] : []), r.message, r.submitted].map(cell).join(','))];
+  // The Events column exists only while the invitation lists extra events, so other exports stay as they were
+  const lines = [(kids ? 'Name,Attending,Adults,Kids' : 'Name,Attending,Party size') + (options.length ? ',Events' : '') + ',Message,Submitted',
+    ...rsvps.map((r) => [r.guestName, r.attending ? 'Yes' : 'No', r.partySize, ...(kids ? [r.kidsCount] : []), ...(options.length ? [r.attending ? rsvpEventsText(r.events ?? null, options) : ''] : []), r.message, r.submitted].map(cell).join(','))];
   return new Response(lines.join('\r\n') + '\r\n', {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="rsvps-${slug}.csv"` },
   });
@@ -524,10 +531,10 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
   const track = premium && typeof style.music === 'number'
     ? await env.DB.prepare('SELECT r2_key, title, credit FROM music_tracks WHERE id = ? AND active = 1').bind(style.music).first<any>() : null;
   const g = token ? await env.DB.prepare(
-    'SELECT g.id, g.name, g.seats, r.attending, r.party_size, r.kids_count, r.message FROM invitation_guests g LEFT JOIN rsvps r ON r.guest_id = g.id AND r.invitation_id = g.invitation_id WHERE g.token = ? AND g.invitation_id = ?',
+    'SELECT g.id, g.name, g.seats, r.attending, r.party_size, r.kids_count, r.message, r.events FROM invitation_guests g LEFT JOIN rsvps r ON r.guest_id = g.id AND r.invitation_id = g.invitation_id WHERE g.token = ? AND g.invitation_id = ?',
   ).bind(token, inv.id).first<any>() : null;
   return json({
-    ...(g ? { guest: { name: g.name, seats: g.seats, rsvp: g.attending == null ? null : { attending: !!g.attending, partySize: g.party_size, kidsCount: g.kids_count ?? 0, message: g.message ?? '' } } } : {}),
+    ...(g ? { guest: { name: g.name, seats: g.seats, rsvp: g.attending == null ? null : { attending: !!g.attending, partySize: g.party_size, kidsCount: g.kids_count ?? 0, message: g.message ?? '', ...(optionsOf(inv, occasion.label).length ? { events: g.attending ? currentRsvpEvents(g.events, optionsOf(inv, occasion.label)) : null } : {}) } } } : {}),
     state: 'live', tier: tierOf(inv), intro: premium && style.intro !== false,
     music: premium && style.music === 'custom' ? (inv.music_key ? { url: `/photos/${inv.music_key}`, title: inv.music_title || 'Our song', credit: '' } : null)
       : track ? { url: mediaUrl(track.r2_key), title: track.title, credit: track.credit } : null, productType: inv.product_type, askKids: occasion.askKids, layoutKey: inv.layout_key, colorScheme: parse(inv.color_scheme, {}), details,
@@ -546,7 +553,7 @@ async function rsvp(request: Request, env: Env, slug: string): Promise<Response>
   const spam = await turnstileError(request, env.TURNSTILE_SECRET_KEY, body.turnstileToken);
   if (spam) return spam;
 
-  const inv = await env.DB.prepare("SELECT i.id, i.details, d.product_type FROM invitations i JOIN products_designs d ON d.id = i.design_id WHERE i.slug = ? AND i.status = 'live'").bind(slug).first<any>();
+  const inv = await env.DB.prepare("SELECT i.id, i.details, i.extras, d.product_type FROM invitations i JOIN products_designs d ON d.id = i.design_id WHERE i.slug = ? AND i.status = 'live'").bind(slug).first<any>();
   const occasion = occasionOf(inv?.product_type);
   if (!inv || !occasion) return NOT_FOUND();
   const deadline = parse(inv.details, {}).rsvpDeadline;
@@ -559,13 +566,15 @@ async function rsvp(request: Request, env: Env, slug: string): Promise<Response>
   if (v.ok === false) return json({ error: v.error }, 400);
   const r = v.rsvp;
   if (g && r.partySize + r.kidsCount > g.seats) return json({ error: `You can reply for up to ${g.seats} guests in total.` }, 400);
+  const ev = checkRsvpEvents(body.events, r.attending, optionsOf(inv, occasion.label));
+  if ('error' in ev) return json({ error: ev.error }, 400);
   // One statement, so the 300 cap holds even with concurrent submissions. A guest's earlier reply is deleted in the
   // same batch (one reply per guest); it is gone before the count, so a replacement is never blocked by the cap.
   const [, ins] = await env.DB.batch([
     env.DB.prepare('DELETE FROM rsvps WHERE guest_id = ? AND invitation_id = ?').bind(g?.id ?? null, inv.id),
     env.DB.prepare(
-      'INSERT INTO rsvps (invitation_id, guest_name, attending, party_size, kids_count, message, guest_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM rsvps WHERE invitation_id = ?) < 300',
-    ).bind(inv.id, r.guestName, r.attending ? 1 : 0, r.partySize, r.kidsCount, r.message, g?.id ?? null, inv.id),
+      'INSERT INTO rsvps (invitation_id, guest_name, attending, party_size, kids_count, message, guest_id, events) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM rsvps WHERE invitation_id = ?) < 300',
+    ).bind(inv.id, r.guestName, r.attending ? 1 : 0, r.partySize, r.kidsCount, r.message, g?.id ?? null, ev.ids ? JSON.stringify(ev.ids) : null, inv.id),
   ]);
   if (!ins.meta.changes) return json({ error: 'This invitation is no longer accepting RSVPs.' }, 400);
   return json({ ok: true });

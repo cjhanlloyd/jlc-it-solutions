@@ -149,3 +149,28 @@ export function validateExtras(input: unknown, tier: Tier): { extras: Extras } |
   }
   return { extras: out as Extras };
 }
+
+// Per-event RSVP. The choices are the main event plus the invitation's CURRENT extra events.
+export type EventOption = { id: string; label: string };
+export const eventOptions = (events: ExtraEvent[] | undefined, mainLabel: string): EventOption[] =>
+  events?.length ? [{ id: 'main', label: mainLabel }, ...events.map((e) => ({ id: e.id, label: e.label }))] : [];
+
+/** The ids to store for a reply: null when events do not apply, an error text when the choice is bad. */
+export function checkRsvpEvents(input: unknown, attending: boolean, options: EventOption[]): { ids: string[] | null } | { error: string } {
+  if (!options.length || !attending || input === undefined || input === null) return { ids: null };
+  const ok = Array.isArray(input) && input.length > 0 && input.length <= options.length && input.every((id) => options.some((o) => o.id === id));
+  return ok ? { ids: options.filter((o) => (input as string[]).includes(o.id)).map((o) => o.id) } : { error: 'Choose at least one of the events you will attend.' };
+}
+
+/** Stored JSON (or null = every event) narrowed to events that still exist; null when the reply covers all of them or none apply. */
+export function currentRsvpEvents(stored: string | null | undefined, options: EventOption[]): string[] | null {
+  if (!stored || !options.length) return null;
+  try {
+    const ids = JSON.parse(stored);
+    return Array.isArray(ids) ? options.filter((o) => ids.includes(o.id)).map((o) => o.id) : null;
+  } catch { return null; }
+}
+
+/** Text for the manage list, CSV and admin view. Old replies (null) read "All". */
+export const rsvpEventsText = (ids: string[] | null, options: EventOption[]): string =>
+  ids === null ? 'All' : options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(', ');

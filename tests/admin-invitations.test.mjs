@@ -87,7 +87,8 @@ function exec(sql, a) {
     i.manage_token_hash = a[0];
     return { meta: { changes: 1 } };
   }
-  if (/^SELECT guest_name, attending, party_size, kids_count, message, created_at FROM rsvps WHERE invitation_id = \?/.test(sql)) return { results: db.rsvps.filter(r => r.invitation_id === a[0]) };
+  if (/^SELECT guest_name, attending, party_size, kids_count, message, created_at, events FROM rsvps WHERE invitation_id = \?/.test(sql)) return { results: db.rsvps.filter(r => r.invitation_id === a[0]) };
+  if (/^SELECT i\.extras, d\.product_type FROM invitations/.test(sql)) return { extras: null, product_type: 'wedding_invitation' };
   if (/^SELECT i\.\*, d.layout_key, d.product_type FROM invitations i JOIN products_designs d ON d\.id = i\.design_id WHERE i\.slug = \?/.test(sql)) {
     const i = db.invitations.find(x => x.slug === a[0]);
     return i ? { ...i, layout_key: db.designs.find(d => d.id === i.design_id).layout_key, product_type: 'wedding_invitation' } : null;

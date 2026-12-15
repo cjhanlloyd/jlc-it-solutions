@@ -11,7 +11,7 @@ import { Ornament, schemeVars, type Scheme } from './parts';
 import { effectiveScheme } from './style-render';
 import { seatOptions } from './customer-ui';
 import { useTurnstile } from './turnstile';
-import type { Extras } from '../../shared/extras';
+import { eventOptions, type Extras } from '../../shared/extras';
 import { viewEvents, type AttirePhoto, type EventData, type WishItem } from './event-view';
 import GuestShare from './GuestShare';
 import QrCode, { downloadQrPng } from './QrCode';
@@ -30,15 +30,17 @@ const NEUTRAL: Scheme = { primary: '#7a5752', accent: '#b8955a', background: '#f
 const slug = window.location.pathname.match(/^\/i\/([^/]+)\/?$/)?.[1] ?? '';
 // A personal guest link (?g=<token>): the server answers with the guest's name, seats and current reply
 const guestToken = new URLSearchParams(window.location.search).get('g') ?? '';
-type Guest = { name: string; seats: number; rsvp: { attending: boolean; partySize: number; kidsCount: number; message: string } | null };
+type Guest = { name: string; seats: number; rsvp: { attending: boolean; partySize: number; kidsCount: number; message: string; events?: string[] | null } | null };
 
-function RsvpForm({ askKids, productType, guest, onSent }: { askKids: boolean; productType?: string; guest?: Guest; onSent?: () => void }) {
+function RsvpForm({ askKids, productType, guest, onSent, options }: { askKids: boolean; productType?: string; guest?: Guest; onSent?: () => void; options: { id: string; label: string }[] }) {
   const [name, setName] = useState(guest?.name ?? '');
   const [attending, setAttending] = useState<boolean | null>(guest?.rsvp?.attending ?? null);
   // Seats may have been lowered since the reply, so the prefill is clamped to them
   const [partySize, setPartySize] = useState(() => Math.max(1, Math.min(guest?.rsvp?.attending ? guest.rsvp.partySize : 1, guest?.seats ?? LIMITS.partySizeMax)));
   const [kidsCount, setKidsCount] = useState(() => guest?.rsvp?.attending ? guest.rsvp.kidsCount : 0);
   const [message, setMessage] = useState(guest?.rsvp?.message ?? '');
+  // Every event ticked, unless this guest already chose; events removed since then are dropped
+  const [chosen, setChosen] = useState<string[]>(() => guest?.rsvp?.attending && guest.rsvp.events ? guest.rsvp.events : options.map((o) => o.id));
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
@@ -47,6 +49,7 @@ function RsvpForm({ askKids, productType, guest, onSent }: { askKids: boolean; p
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (attending === null) return;
+    if (attending && options.length && !chosen.length) return setError('Choose at least one event you will attend.');
     if (!turnstileToken) return setError('Please wait for the anti-spam check to finish, then send again.');
     setSending(true);
     setError('');
@@ -54,7 +57,7 @@ function RsvpForm({ askKids, productType, guest, onSent }: { askKids: boolean; p
       const res = await fetch(`/api/invitations/i/${slug}/rsvp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestName: name, attending, partySize: attending ? partySize : 1, ...(askKids ? { kidsCount: attending ? kidsCount : 0 } : {}), message, turnstileToken, ...(guest ? { guestToken } : {}) }),
+        body: JSON.stringify({ guestName: name, attending, partySize: attending ? partySize : 1, ...(askKids ? { kidsCount: attending ? kidsCount : 0 } : {}), message, ...(attending && options.length ? { events: chosen } : {}), turnstileToken, ...(guest ? { guestToken } : {}) }),
       });
       if (res.ok) { onSent?.(); return setDone(true); }
       setError((await res.json().catch(() => null))?.error || 'Something went wrong. Please try again.');
@@ -104,6 +107,16 @@ function RsvpForm({ askKids, productType, guest, onSent }: { askKids: boolean; p
             {seatOptions(1, LIMITS.partySizeMax, seats, askKids ? kidsCount : 0).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
+      )}
+      {attending && options.length > 0 && (
+        <fieldset>
+          <legend>Which will you attend?</legend>
+          <div className="rsvp-choices">
+            {options.map((o) => (
+              <label key={o.id} className="rsvp-choice"><input type="checkbox" checked={chosen.includes(o.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))} /> {o.label}</label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {attending && askKids && (
         <div>
@@ -298,7 +311,7 @@ function Guest() {
           <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
             rsvpSlot={<>
               {data.guest && <p className="rsvp-dear">Dear {data.guest.name},</p>}
-              {data.rsvpOpen ? <RsvpForm askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
+              {data.rsvpOpen ? <RsvpForm options={eventOptions(data.extras?.events, occasionOf(data.productType)?.label ?? 'Event')} askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
               {data.pass && <EntryPass pass={data.pass} />}
             </>} />
           {item && (

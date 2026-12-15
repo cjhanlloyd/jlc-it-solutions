@@ -6,7 +6,7 @@ import type { Session } from './api';
 import InvitationFeatures from './InvitationFeatures';
 
 type Invitation = { id: number; slug: string; status: string; title: string; design_name: string; event_date: string | null; rsvpCount: number; orderId: number | null };
-type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount?: number; message: string; submitted: string };
+type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount?: number; message: string; submitted: string; events?: string };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const attendance = (r: Rsvp) => !r.attending ? 'not attending'
@@ -65,7 +65,7 @@ export default function InvitationsPage({ session }: { session: Session }) {
                 <div className="space-y-1.5 rounded-control bg-slate-50 p-3 text-sm">
                   {!rsvps ? 'Loading…' : rsvps.length === 0 ? 'No RSVPs yet.' : rsvps.map((r, n) => (
                     <div key={n}>
-                      <strong>{r.guestName}</strong> · {attendance(r)}
+                      <strong>{r.guestName}</strong> · {attendance(r)}{r.events && <span> · {r.events}</span>}
                       {r.message && <span className="text-slate-600"> · “{r.message}”</span>}
                     </div>
                   ))}
