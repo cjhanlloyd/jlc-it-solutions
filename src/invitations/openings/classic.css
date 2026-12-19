@@ -33,3 +33,6 @@
   [data-phase="opening"] .op-cl-card span { opacity: 0; }
   [data-phase="opening"] .op-cl-body, [data-phase="opening"] .op-cl-front { transform: translateY(60vh); opacity: 0; }
 }
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-cl-env { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

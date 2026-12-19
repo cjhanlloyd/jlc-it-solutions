@@ -18,3 +18,6 @@
 @keyframes op-st-twinkle { from { opacity: .2; } to { opacity: 1; } }
 /* Resting frame: the 18 already drawn */
 @media (prefers-reduced-motion: reduce) { .op-st-18 line { opacity: 1; } }
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-st-18 { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

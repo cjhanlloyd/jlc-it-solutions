@@ -43,6 +43,14 @@
 .op-words .intro-names { font-size: clamp(1.9rem, 9vw, 2.5rem); }
 /* Scenes keep every opening move under no-preference, so reduced motion holds the resting frame */
 @media (prefers-reduced-motion: no-preference) { [data-phase="opening"] > .op-fade { opacity: 0; } }
+/* Short screens (375 x 548): tighter text, and the scenes shrink their centrepiece, so the text stays clear of Skip */
+@media (max-height: 640px) {
+  .op-words { bottom: calc(50% + 66px); gap: 6px; line-height: 1.25; }
+  .op-words .intro-names { font-size: clamp(1.5rem, 7vw, 1.75rem); }
+  .op-words .intro-greeting { font-size: 1.1rem; }
+  .op-words .intro-kicker { font-size: .7rem; }
+  .op-words .intro-date { font-size: 1rem; }
+}
 /* Taps during the opening reach the stage, which skips */
 .intro-cover.is-opening { pointer-events: none; }
 .is-opening .intro-top { transform: translateY(-100%); }

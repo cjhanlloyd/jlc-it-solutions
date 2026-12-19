@@ -1,7 +1,7 @@
 /* Noel scene (noel.tsx): a gift box in the primary, ribbons and bow in the accent. */
 .op-nl { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
   background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--p) 10%, var(--bg)), var(--bg) 75%); }
-.op-nl-box { position: absolute; left: 0; right: 0; top: calc(50% - 70px); width: 170px; height: 130px; margin: auto; }
+.op-nl-box { position: absolute; left: 0; right: 0; top: calc(50% - 70px); z-index: 1; width: 170px; height: 130px; margin: auto; }
 .op-nl-box > * { position: absolute; }
 .op-nl-base { inset: 26px 8px 0; border-radius: 3px; background: var(--p); }
 .op-nl-lid { left: 0; right: 0; top: 0; z-index: 3; height: 32px; border-radius: 3px; background: color-mix(in srgb, var(--p) 85%, #fff);
@@ -14,7 +14,7 @@
   border: 6px solid var(--a); border-radius: 50% 50% 10% 50%; }
 .op-nl-bow::before { left: 0; transform: rotate(-20deg); }
 .op-nl-bow::after { right: 0; transform: rotate(20deg) scaleX(-1); }
-.op-nl-snow { position: absolute; top: -8px; z-index: 6; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
+.op-nl-snow { position: absolute; top: -8px; z-index: 2; pointer-events: none; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
   background: #fff; box-shadow: 0 0 3px color-mix(in srgb, var(--fg) 45%, transparent); }
 
 /* Bow slips (0-0.4 s), ribbons untie (0.1-0.5), lid flies (0.35-0.95), box drops (0.75-1.3), snow (0.3-1.4), greeting settles where the box was (0.7-1.3) */
@@ -37,3 +37,6 @@
   15% { opacity: 1; }
   100% { opacity: .3; transform: translateY(105vh); }
 }
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-nl-box { top: calc(50% - 40px); transform: scale(.75); transform-origin: top; } }

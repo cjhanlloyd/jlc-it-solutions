@@ -57,3 +57,15 @@ test('starlight always forms "18" and noel shows the business and greeting', asy
   const nl = renderToStaticMarkup(createElement(Noel, { card: { ...card, kicker: "Aling Nena's Bakery", headline: 'Merry Christmas!' }, scheme, style: {}, initials: '', phase: 'closed' }));
   assert.ok(nl.includes('Aling Nena&#x27;s Bakery') && nl.includes('Merry Christmas!'));
 });
+
+test('short screens tighten the text and every scene shrinks its centrepiece; scene layers stay under Skip (z-index 3)', () => {
+  assert.match(readFileSync(src('stage.css'), 'utf8'), /@media \(max-height: 640px\) \{\s*\.op-words \{/);
+  for (const key of Object.keys(MODES)) {
+    const css = readFileSync(src(`${key}.css`), 'utf8');
+    assert.match(css, /@media \(max-height: 640px\)/, key);
+    // Top-level scene layers only: classic's and noel's high z-indexes live inside their own stacking contexts
+    for (const [, sel, z] of css.matchAll(/^\.([\w-]+(?: \.[\w-]+)?) \{[^}]*z-index: (\d+)/gm))
+      if (!/^op-(cl|nl)-(body|rise|front|flap|seal|lid|rib|v|h|bow)$/.test(sel)) assert.ok(Number(z) < 3, `${key} .${sel} z-index ${z}`);
+  }
+  assert.match(readFileSync(src('noel.css'), 'utf8'), /\.op-nl-snow \{[^}]*pointer-events: none/);
+});
