@@ -58,6 +58,23 @@ const flag = (x: unknown, name: string): R<boolean> => typeof x === 'boolean' ? 
 const pick = <T extends string>(x: unknown, name: string, options: readonly T[]): R<T> =>
   options.includes(x as T) ? { v: x as T } : { error: `${name} must be one of: ${options.join(', ')}.` };
 
+// Payment methods (label + account), shared by gift cash methods and promo pages.
+export function validatePaymentMethods(m: unknown): R<GiftMethod[]> {
+  const L = EXTRAS_LIMITS;
+  if (!Array.isArray(m) || m.length > L.methods) return { error: `You can add up to ${L.methods} payment methods.` };
+  const methods: GiftMethod[] = [];
+  for (const x of m) {
+    const mg = group(x, 'method', ['label', 'accountName', 'accountNumber']);
+    if ('error' in mg) return mg;
+    const label = text(mg.v.label, 'Method name', L.label, true); if ('error' in label) return label;
+    const number = text(mg.v.accountNumber, 'Account number', L.accountNumber, true); if ('error' in number) return number;
+    const method: GiftMethod = { label: label.v, accountNumber: number.v };
+    if (mg.v.accountName !== undefined) { const n = text(mg.v.accountName, 'Account name', L.accountName); if ('error' in n) return n; method.accountName = n.v; }
+    methods.push(method);
+  }
+  return { v: methods };
+}
+
 export function validateExtras(input: unknown, tier: Tier): { extras: Extras } | { error: string } {
   const top = group(input, 'Settings', ['attire', 'gallery', 'guestPhotos', 'gifts', 'booth', 'checkin', 'events', 'livestream']);
   if ('error' in top) return top;
@@ -100,19 +117,8 @@ export function validateExtras(input: unknown, tier: Tier): { extras: Extras } |
     if ('error' in g) return g;
     out.gifts = {};
     if (g.v.methods !== undefined) {
-      const m = g.v.methods;
-      if (!Array.isArray(m) || m.length > L.methods) return { error: `You can add up to ${L.methods} payment methods.` };
-      const methods: GiftMethod[] = [];
-      for (const x of m) {
-        const mg = group(x, 'method', ['label', 'accountName', 'accountNumber']);
-        if ('error' in mg) return mg;
-        const label = text(mg.v.label, 'Method name', L.label, true); if ('error' in label) return label;
-        const number = text(mg.v.accountNumber, 'Account number', L.accountNumber, true); if ('error' in number) return number;
-        const method: GiftMethod = { label: label.v, accountNumber: number.v };
-        if (mg.v.accountName !== undefined) { const n = text(mg.v.accountName, 'Account name', L.accountName); if ('error' in n) return n; method.accountName = n.v; }
-        methods.push(method);
-      }
-      out.gifts.methods = methods;
+      const r = validatePaymentMethods(g.v.methods); if ('error' in r) return r;
+      out.gifts.methods = r.v;
     }
   }
   if (top.v.events !== undefined) {

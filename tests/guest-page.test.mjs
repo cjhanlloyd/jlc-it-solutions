@@ -58,7 +58,7 @@ function exec(sql, a) {
     if (i) i.status = 'expired';
     return { meta: { changes: i ? 1 : 0 } };
   }
-  if (/^SELECT status, event_date, tier, photos, gift_qr, music_key FROM invitations WHERE id = \?/.test(sql)) return db.find(x => x.id === a[0]) ?? null;
+  if (/^SELECT i\.status, i\.event_date, i\.tier, i\.photos, i\.gift_qr, i\.logo_key, i\.music_key, d\.product_type FROM invitations i JOIN products_designs d ON d\.id = i\.design_id WHERE i\.id = \?/.test(sql)) return db.find(x => x.id === a[0]) ?? null;
   if (/^SELECT 1 FROM invitation_media WHERE/.test(sql)) return null;
   if (/^SELECT r2_key, caption FROM invitation_media WHERE|^SELECT \* FROM gift_items WHERE/.test(sql)) return { results: [] };
   throw new Error('Unexpected SQL: ' + sql);

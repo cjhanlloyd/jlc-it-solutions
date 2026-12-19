@@ -36,10 +36,10 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
 
   // Cancelled orders whose invitation is still pending: an earlier R2 delete failed, or an admin cancelled.
   const { results: stuck } = await db.prepare(
-    "SELECT o.id, i.id AS invitation_id, i.photos, i.gift_qr FROM orders o JOIN invitations i ON i.id = o.product_id WHERE o.status = 'cancelled' AND i.status = 'pending'",
+    "SELECT o.id, i.id AS invitation_id, i.photos, i.gift_qr, i.logo_key FROM orders o JOIN invitations i ON i.id = o.product_id WHERE o.status = 'cancelled' AND i.status = 'pending'",
   ).all<any>();
   for (const o of stuck || []) {
-    if (!await deletePhotos(photos, [...keysOf(o.photos), ...(o.gift_qr ? [o.gift_qr] : [])], `order ${o.id}`)) continue;
+    if (!await deletePhotos(photos, [...keysOf(o.photos), ...(o.gift_qr ? [o.gift_qr] : []), ...(o.logo_key ? [o.logo_key] : [])], `order ${o.id}`)) continue;
     await db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'pending'").bind(o.invitation_id).run();
   }
 
@@ -69,9 +69,9 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
   // _purged, no RSVPs) are not selected again. The expired page and link previews keep only what the
   // occasion's title needs (expiredSummary); everything else in details is deleted.
   const { results: live } = await db.prepare(
-    "SELECT i.id, i.event_date, i.tier, i.photos, i.gift_qr, i.music_key, i.details, d.product_type FROM invitations i JOIN products_designs d ON d.id = i.design_id WHERE i.status = 'live' OR (i.status IN ('expired', 'refunded') AND (i.photos != '[]' OR json_extract(i.details, '$._purged') IS NULL OR i.id IN (SELECT invitation_id FROM rsvps)))",
+    "SELECT i.id, i.event_date, i.tier, i.photos, i.gift_qr, i.logo_key, i.music_key, i.details, d.product_type FROM invitations i JOIN products_designs d ON d.id = i.design_id WHERE i.status = 'live' OR (i.status IN ('expired', 'refunded') AND (i.photos != '[]' OR json_extract(i.details, '$._purged') IS NULL OR i.id IN (SELECT invitation_id FROM rsvps)))",
   ).all<any>();
-  for (const i of (live || []).filter((x) => isPastExpiry(x.event_date, now, x.tier))) {
+  for (const i of (live || []).filter((x) => isPastExpiry(x.event_date, now, x.tier, x.product_type))) {
     const occasion = occasionOf(i.product_type);
     let summary: string;
     try {
@@ -81,14 +81,18 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
       console.error(`cleanup: cannot purge invitation ${i.id}:`, e instanceof Error ? e.message : e);
       continue;
     }
+    const { results: items } = await db.prepare('SELECT photo_key FROM campaign_items WHERE invitation_id = ? AND photo_key IS NOT NULL').bind(i.id).all<any>();
     const { results: media } = await db.prepare('SELECT r2_key FROM invitation_media WHERE invitation_id = ?').bind(i.id).all<any>();
-    if (!await deletePhotos(photos, [...keysOf(i.photos), ...(i.gift_qr ? [i.gift_qr] : []), ...(i.music_key ? [i.music_key] : []), ...(media || []).map((m) => m.r2_key as string)], `invitation ${i.id}`)) continue;
+    if (!await deletePhotos(photos, [...keysOf(i.photos), ...(i.gift_qr ? [i.gift_qr] : []), ...(i.logo_key ? [i.logo_key] : []), ...(items || []).map((x) => x.photo_key as string), ...(i.music_key ? [i.music_key] : []), ...(media || []).map((m) => m.r2_key as string)], `invitation ${i.id}`)) continue;
     await db.batch([
-      db.prepare("UPDATE invitations SET status = CASE WHEN status = 'refunded' THEN 'refunded' ELSE 'expired' END, photos = '[]', gift_qr = NULL, music_key = NULL, music_title = NULL, checkin_key_hash = NULL, extras = '{}', details = ? WHERE id = ? AND status IN ('live', 'expired', 'refunded')").bind(summary, i.id),
+      db.prepare("UPDATE invitations SET status = CASE WHEN status = 'refunded' THEN 'refunded' ELSE 'expired' END, photos = '[]', gift_qr = NULL, logo_key = NULL, music_key = NULL, music_title = NULL, checkin_key_hash = NULL, extras = '{}', details = ? WHERE id = ? AND status IN ('live', 'expired', 'refunded')").bind(summary, i.id),
       db.prepare('DELETE FROM invitation_media WHERE invitation_id = ?').bind(i.id),
       db.prepare('DELETE FROM gift_items WHERE invitation_id = ?').bind(i.id),
       db.prepare('DELETE FROM rsvps WHERE invitation_id = ?').bind(i.id),
       db.prepare('DELETE FROM invitation_guests WHERE invitation_id = ?').bind(i.id),
+      db.prepare('DELETE FROM campaign_items WHERE invitation_id = ?').bind(i.id),
+      db.prepare('DELETE FROM campaign_orders WHERE invitation_id = ?').bind(i.id),
+      db.prepare('DELETE FROM campaign_stats WHERE invitation_id = ?').bind(i.id),
     ]);
     purgedInvitations++;
   }

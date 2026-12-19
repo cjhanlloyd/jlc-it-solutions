@@ -26,6 +26,7 @@ export const MIGRATION_MARKERS: Marker[] = [
   { migration: '0016_weddings_list_prices', dataOnly: true }, // data only: original prices and five wedding designs
   { migration: '0017_phase1_prices', dataOnly: true }, // data only: new prices and longer time online
   { migration: '0018_rsvp_events', table: 'rsvps', column: 'events' },
+  { migration: '0019_promo_pages', table: 'invitations', column: 'logo_key' },
 ];
 
 /** Names of migrations whose marker is missing, in order, without duplicates. */

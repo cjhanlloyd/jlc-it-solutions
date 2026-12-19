@@ -52,7 +52,7 @@ test('every occasion has a card() returning five strings, and offers portrait', 
     const c = o.card({});
     assert.deepEqual(Object.keys(c).sort(), ['dateLine', 'headline', 'kicker', 'subline', 'venueLine']);
     for (const s of Object.values(c)) assert.equal(typeof s, 'string');
-    assert.ok(o.layouts.includes('portrait'), o.productType);
+    if (o.productType !== 'promo_page') assert.ok(o.layouts.includes('portrait'), o.productType); // promo pages have their own four layouts
   }
 });
 

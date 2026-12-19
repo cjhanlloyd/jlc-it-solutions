@@ -19,6 +19,7 @@ import { audioType, mediaUrl } from '../../../server/media';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
+import { endDateError } from '../../../shared/promo-pages';
 import { photoLimit, tierOf, type Tier } from '../../../shared/tiers';
 
 interface Env {
@@ -143,7 +144,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         slug: inv.slug, status: inv.status, productType: inv.product_type, askKids: !!occasion?.askKids,
         title: occasion?.title(parse(inv.details, {})) ?? '', design: { slug: inv.design_slug, name: inv.design_name, layoutKey: inv.layout_key, colorSchemes: parse(inv.design_color_schemes, []) },
         // style.cover.photo is one of the photos keys
-        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, eventOptions: options, ...await manageFeatures(env.DB, inv),
+        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, ...(inv.logo_key ? { logo: inv.logo_key } : {}), tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, eventOptions: options, ...await manageFeatures(env.DB, inv),
       });
     }
 
@@ -154,6 +155,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
 };
 
+const logoError = (p: unknown): string | null =>
+  typeof p !== 'string' || !PHOTO_RE.test(p) ? 'The logo must be a JPEG, PNG or WebP image.'
+    : p.length > LIMITS.photoChars ? 'The logo is too large.' : null;
 const giftQrError = (p: unknown): string | null =>
   typeof p !== 'string' || !PHOTO_RE.test(p) ? 'Gift QR code must be a JPEG, PNG or WebP image.'
     : p.length > LIMITS.photoChars ? 'The gift QR code is too large.' : null;
@@ -224,6 +228,8 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const details = v.details;
   // Not in validateDetails: admin sample dates would go stale
   if (details.eventDate < todayUtc()) return json({ error: pastDate(occasion) }, 400);
+  const isPromo = occasion.productType === 'promo_page';
+  if (isPromo) { const e = endDateError(details.eventDate, todayUtc(), tier); if (e) return json({ error: e }, 400); }
 
   const photos: unknown = body.photos ?? [];
   if (!Array.isArray(photos)) return json({ error: 'Photos must be a list.' }, 400);
@@ -237,6 +243,11 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const giftQr: unknown = body.giftQr ?? undefined;
   if (giftQr !== undefined) {
     const err = giftQrError(giftQr);
+    if (err) return json({ error: err }, 400);
+  }
+  const logo: unknown = body.logo ?? undefined;
+  if (logo !== undefined) {
+    const err = isPromo ? logoError(logo) : 'Only promo pages have a logo.';
     if (err) return json({ error: err }, 400);
   }
   // cover.photo is an index into photos here; it becomes the photo's R2 key once stored
@@ -285,17 +296,19 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
 
   const keys: string[] = [];
   let giftKey: string | null = null;
+  let logoKey: string | null = null;
   let start;
   try {
     for (const [n, p] of (photos as string[]).entries()) keys.push(await putPhoto(env, invitationId, n, p));
     if (giftQr !== undefined) giftKey = await putPhoto(env, invitationId, 'gift', giftQr as string);
-    await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ? WHERE id = ?')
-      .bind(JSON.stringify(keys), JSON.stringify(coverIndexToKey(sv.style, keys)), giftKey, invitationId).run();
+    if (logo !== undefined) logoKey = await putPhoto(env, invitationId, 'logo', logo as string);
+    await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
+      .bind(JSON.stringify(keys), JSON.stringify(coverIndexToKey(sv.style, keys)), giftKey, logoKey, invitationId).run();
     start = await provider.start({ id: orderId, reference, amountCentavos: total, email, itemName: `${occasion.label} invitation: ${design.name}` }, { env, origin });
     if (start.kind === 'redirect') await env.DB.prepare('UPDATE orders SET paymongo_checkout_id = ? WHERE id = ?').bind(start.providerRef, orderId).run();
   } catch (e) {
     console.error('checkout failed:', e instanceof Error ? e.message : e);
-    const doomed = giftKey ? [...keys, giftKey] : keys;
+    const doomed = [...keys, ...(giftKey ? [giftKey] : []), ...(logoKey ? [logoKey] : [])];
     if (doomed.length) await env.PHOTOS.delete(doomed);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM order_events WHERE order_id = ?').bind(orderId),
@@ -330,6 +343,12 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   if (v.details.eventDate !== old.eventDate && v.details.eventDate < todayUtc()) return json({ error: pastDate(occasion) }, 400);
 
   const tier = tierOf(inv);
+  const isPromo = occasion.productType === 'promo_page';
+  // The window counts from the purchase day, so the end date cannot be pushed out by editing
+  if (isPromo && v.details.eventDate !== old.eventDate) {
+    const e = endDateError(v.details.eventDate, String(inv.created_at).slice(0, 10), tier);
+    if (e) return json({ error: e }, 400);
+  }
   const current: string[] = parse(inv.photos, []);
   const photos: unknown = body.photos ?? [];
   if (!Array.isArray(photos)) return json({ error: 'Photos must be a list.' }, 400);
@@ -345,6 +364,13 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   const giftQr: unknown = inv.gift_qr && body.giftQr === inv.gift_qr ? undefined : body.giftQr; // the stored key means keep
   if (giftQr !== undefined && giftQr !== null) {
     const err = giftQrError(giftQr);
+    if (err) return json({ error: err }, 400);
+  }
+
+  // logo: absent keeps the stored logo, null removes it, a data URL replaces it
+  const logo: unknown = inv.logo_key && body.logo === inv.logo_key ? undefined : body.logo;
+  if (logo !== undefined && logo !== null) {
+    const err = isPromo ? logoError(logo) : 'Only promo pages have a logo.';
     if (err) return json({ error: err }, 400);
   }
 
@@ -368,6 +394,7 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   const added: string[] = [];
   const keys: string[] = [];
   let giftKey: string | null = inv.gift_qr ?? null;
+  let logoKey: string | null = inv.logo_key ?? null;
   try {
     // New photos get a time-based index so a deleted key is never reused (the photo route caches for a day)
     const base = Date.now() * 10;
@@ -383,17 +410,23 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
       giftKey = await putPhoto(env, inv.id, `gift-${Date.now()}`, giftQr as string);
       added.push(giftKey);
     }
+    if (logo === null) logoKey = null;
+    else if (logo !== undefined) {
+      logoKey = await putPhoto(env, inv.id, `logo-${Date.now()}`, logo as string);
+      added.push(logoKey);
+    }
     style = body.style !== undefined ? coverIndexToKey(style, keys) : remapCover(stored, current, keys);
-    await env.DB.prepare('UPDATE invitations SET details = ?, event_date = ?, photos = ?, style = ?, color_scheme = ?, gift_qr = ? WHERE id = ?')
-      .bind(JSON.stringify(v.details), v.details.eventDate, JSON.stringify(keys), JSON.stringify(style), scheme, giftKey, inv.id).run();
+    await env.DB.prepare('UPDATE invitations SET details = ?, event_date = ?, photos = ?, style = ?, color_scheme = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
+      .bind(JSON.stringify(v.details), v.details.eventDate, JSON.stringify(keys), JSON.stringify(style), scheme, giftKey, logoKey, inv.id).run();
   } catch (e) {
     if (added.length) await env.PHOTOS.delete(added);
     throw e;
   }
   const removed = current.filter((k) => !keys.includes(k));
   if (inv.gift_qr && inv.gift_qr !== giftKey) removed.push(inv.gift_qr);
+  if (inv.logo_key && inv.logo_key !== logoKey) removed.push(inv.logo_key);
   if (removed.length) await env.PHOTOS.delete(removed);
-  return json({ ok: true, details: v.details, photos: keys, giftQr: giftKey, style });
+  return json({ ok: true, details: v.details, photos: keys, giftQr: giftKey, logo: logoKey, style });
 }
 
 const MAX_MUSIC_BYTES = 8_000_000;
@@ -540,6 +573,7 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
       : track ? { url: mediaUrl(track.r2_key), title: track.title, credit: track.credit } : null, productType: inv.product_type, askKids: occasion.askKids, layoutKey: inv.layout_key, colorScheme: parse(inv.color_scheme, {}), details,
     photos: keys.map((k) => `/photos/${k}`),
     giftQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null,
+    ...(inv.logo_key ? { logo: `/photos/${inv.logo_key}` } : {}),
     style: coverIndex < 0 ? style : { ...style, cover: { ...cover, photo: coverIndex } },
     // Same rule as the RSVP route below: open through the deadline day (UTC)
     rsvpOpen: !details.rsvpDeadline || todayUtc() <= details.rsvpDeadline,
