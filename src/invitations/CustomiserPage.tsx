@@ -26,6 +26,7 @@ import { forTier, photoLimit, tierOf } from '../../shared/tiers';
 import { PROMO_LIMITS, endDateError } from '../../shared/promo-pages';
 import Shop from '../promo/Shop';
 import PreviewFrame from './studio/PreviewFrame';
+import PreviewOpening from './studio/PreviewOpening';
 
 import { resolveOrderPackage } from '../../shared/packages';
 import PriceTag from '../site/PriceTag';
@@ -329,7 +330,9 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
             </div>
             <div id="studio-design" tabIndex={-1} role="region" aria-label={TAB_NAMES.design} className="focus:outline-none space-y-6" hidden={tab !== 'design'}>
               <DesignTab designs={siblings} slug={cur} packageKey={pkg.key} onSwitch={switchDesign}
-                schemes={design.colorSchemes} scheme={chosen?.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks} />
+                schemes={design.colorSchemes} scheme={chosen?.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks}
+                opening={chosen && <PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={design.productType} layoutKey={design.layoutKey} scheme={effectiveScheme(chosen, style)} style={out} photos={photos}
+                  details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false } : form.preview(draft, form.toDraft(design.sampleDetails))} />} />
               {!isPromo && <GalleryPicker value={gallery} onChange={setGallery} name="studio-gallery" />}
             </div>
             <div id="studio-photos" tabIndex={-1} role="region" aria-label={TAB_NAMES.photos} className="focus:outline-none" hidden={tab !== 'photos'}>

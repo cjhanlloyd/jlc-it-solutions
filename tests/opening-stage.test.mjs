@@ -61,3 +61,22 @@ test('onOpen (music) fires once on the opening tap in tap mode, never in auto; S
   early.skip(); early.open();
   assert.deepEqual(s, ['open', 'done']);
 });
+
+const outP = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/preview-opening', import.meta.url));
+await build({
+  entryPoints: [fileURLToPath(new URL('../src/invitations/studio/PreviewOpening.tsx', import.meta.url))],
+  bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir: outP, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
+});
+const PreviewOpening = (await import(pathToFileURL(`${outP}/PreviewOpening.mjs`).href)).default;
+const preview = (enabled, promo = false) => renderToStaticMarkup(createElement(PreviewOpening, {
+  enabled, promo, productType: promo ? 'promo_page' : 'wedding_invitation', layoutKey: 'classic', scheme, style: {}, photos: [], details: {} }));
+
+test('Preview opening: enabled for Premium and promo, disabled with a Premium note for Standard', () => {
+  assert.match(preview(true), /<button[^>]*>Preview opening<\/button>/);
+  assert.doesNotMatch(preview(true), /disabled=|>Premium</);
+  assert.match(preview(true, true), /<button(?![^>]*disabled=)[^>]*>Preview opening/);
+  const std = preview(false);
+  assert.match(std, /<button[^>]*disabled=""[^>]*>Preview opening<\/button>/);
+  assert.ok(std.includes('>Premium</span>'));
+  assert.ok(preview(true).includes('min-h-11'));
+});
