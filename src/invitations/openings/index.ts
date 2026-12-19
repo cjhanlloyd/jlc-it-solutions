@@ -15,4 +15,9 @@ export type SceneProps = { card: Card; scheme: Scheme; style: InvitationStyle; c
 // ms: the scene's opening length (the stage clamps it to 2200 on tap, 1800 on auto)
 export type SceneModule = { default: ComponentType<SceneProps>; ms: number };
 
-export const SCENES: Partial<Record<LayoutKey, () => Promise<SceneModule>>> = {};
+export const SCENES: Partial<Record<LayoutKey, () => Promise<SceneModule>>> = {
+  classic: () => import('./classic'),
+  filipiniana: () => import('./filipiniana'),
+  starlight: () => import('./starlight'),
+  noel: () => import('./noel'),
+};

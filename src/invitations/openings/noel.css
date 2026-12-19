@@ -1,0 +1,39 @@
+/* Noel scene (noel.tsx): a gift box in the primary, ribbons and bow in the accent. */
+.op-nl { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--p) 10%, var(--bg)), var(--bg) 75%); }
+.op-nl-box { position: absolute; left: 0; right: 0; top: calc(50% - 70px); width: 170px; height: 130px; margin: auto; }
+.op-nl-box > * { position: absolute; }
+.op-nl-base { inset: 26px 8px 0; border-radius: 3px; background: var(--p); }
+.op-nl-lid { left: 0; right: 0; top: 0; z-index: 3; height: 32px; border-radius: 3px; background: color-mix(in srgb, var(--p) 85%, #fff);
+  box-shadow: 0 4px 0 rgb(0 0 0 / .15); }
+.op-nl-rib { z-index: 4; background: var(--a); }
+.op-nl-v { top: 0; bottom: 0; left: 50%; width: 16px; margin-left: -8px; }
+.op-nl-h { left: 8px; right: 8px; top: 70px; height: 16px; }
+.op-nl-bow { left: 50%; top: -24px; z-index: 5; width: 64px; height: 30px; margin-left: -32px; }
+.op-nl-bow::before, .op-nl-bow::after { content: ''; position: absolute; top: 0; width: 32px; height: 28px;
+  border: 6px solid var(--a); border-radius: 50% 50% 10% 50%; }
+.op-nl-bow::before { left: 0; transform: rotate(-20deg); }
+.op-nl-bow::after { right: 0; transform: rotate(20deg) scaleX(-1); }
+.op-nl-snow { position: absolute; top: -8px; z-index: 6; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
+  background: #fff; box-shadow: 0 0 3px color-mix(in srgb, var(--fg) 45%, transparent); }
+
+/* Bow slips (0-0.4 s), ribbons untie (0.1-0.5), lid flies (0.35-0.95), box drops (0.75-1.3), snow (0.3-1.4), greeting settles where the box was (0.7-1.3) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-nl-bow { transition: transform .4s ease-in, opacity .25s .15s; }
+  .op-nl-rib { transition: transform .4s .1s ease-in, opacity .3s .2s; }
+  .op-nl-lid { transition: transform .6s .35s cubic-bezier(.5, -.4, .5, 1); }
+  .op-nl-base { transition: transform .55s .75s ease-in, opacity .4s .9s; }
+  .op-nl .op-nl-words { transition: transform .6s .7s cubic-bezier(.22, .61, .36, 1); }
+  [data-phase="opening"] .op-nl-bow { transform: translateY(-30px) rotate(25deg); opacity: 0; }
+  [data-phase="opening"] .op-nl-v { transform: scaleY(0); opacity: 0; }
+  [data-phase="opening"] .op-nl-h { transform: scaleX(0); opacity: 0; }
+  [data-phase="opening"] .op-nl-lid { transform: translate(90px, -60vh) rotate(35deg); }
+  [data-phase="opening"] .op-nl-base { transform: translateY(50vh); opacity: 0; }
+  [data-phase="opening"] .op-nl-snow { animation: op-nl-fall .95s linear forwards; }
+  [data-phase="opening"] > .op-nl-words { transform: translateY(110px); }
+}
+@keyframes op-nl-fall {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: 1; }
+  100% { opacity: .3; transform: translateY(105vh); }
+}

@@ -35,6 +35,14 @@
   box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--a), 0 4px 12px color-mix(in srgb, var(--fg) 30%, transparent);
   transition: transform .5s ease-out, opacity .4s ease-out;
 }
+/* Designed scenes (Words.tsx): the card text sits above the centrepiece, which sits above the Open button */
+.op-words {
+  position: absolute; left: 24px; right: 24px; bottom: calc(50% + 100px); z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; transition: opacity .4s ease-out;
+}
+.op-words .intro-names { font-size: clamp(1.9rem, 9vw, 2.5rem); }
+/* Scenes keep every opening move under no-preference, so reduced motion holds the resting frame */
+@media (prefers-reduced-motion: no-preference) { [data-phase="opening"] > .op-fade { opacity: 0; } }
 /* Taps during the opening reach the stage, which skips */
 .intro-cover.is-opening { pointer-events: none; }
 .is-opening .intro-top { transform: translateY(-100%); }
