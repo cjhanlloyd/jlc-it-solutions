@@ -1,5 +1,5 @@
 // The storefront a promo page's guests see: product grid, cart bar, order form and the "order sent" screen.
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type RefObject, type SetStateAction } from 'react';
 import { PROMO_LIMITS } from '../../shared/promo-pages.ts';
 import { SAMPLE_ITEMS, type ShopItem } from '../../shared/promo-samples.ts';
 import { peso } from '../invitations/event-view';
@@ -129,13 +129,14 @@ function Done({ sent, business }: { sent: Sent; business: string }) {
 }
 
 export function OrderForm({ slug, items, lines, set, form, setForm, details: d, hasPromoCode, preview, heading, onBack, onSent }: {
-  slug: string; items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; form: FormValues; setForm: (f: FormValues) => void; details: PromoView; hasPromoCode: boolean; preview: boolean;
+  slug: string; items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; form: FormValues; setForm: Dispatch<SetStateAction<FormValues>>; details: PromoView; hasPromoCode: boolean; preview: boolean;
   heading: RefObject<HTMLHeadingElement | null>; onBack: () => void; onSent: (s: Sent) => void;
 }) {
   const reserve = lines.some((l) => items.find((i) => i.id === l.itemId)?.mode === 'reserve');
   const { name, phone, fulfilment, address, date, time, party, notes, applied, codeMsg } = form;
   const codeInput = form.code;
-  const up = (patch: Partial<FormValues>) => setForm({ ...form, ...patch });
+  // Functional update, so fields typed while Apply is in flight are not overwritten
+  const up = (patch: Partial<FormValues>) => setForm((f) => ({ ...f, ...patch }));
   const setName = (name: string) => up({ name }), setPhone = (phone: string) => up({ phone }), setFulfilment = (fulfilment: string) => up({ fulfilment }),
     setAddress = (address: string) => up({ address }), setDate = (date: string) => up({ date }), setTime = (time: string) => up({ time }),
     setParty = (party: string) => up({ party }), setNotes = (notes: string) => up({ notes });
