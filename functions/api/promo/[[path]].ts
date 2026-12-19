@@ -4,6 +4,7 @@ import { findManagedInvitation } from '../../../server/customer-session';
 import { photoError, putPhoto, rand6 } from '../../../server/event-features';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
 import { notifyPromoOrder } from '../../../server/order-emails';
+import { sha256 } from '../../../server/crypto';
 import { turnstileError } from '../../../server/turnstile';
 import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, priceOrder, PROMO_LIMITS, validateItem } from '../../../shared/promo-pages';
 import { tierOf } from '../../../shared/tiers';
@@ -43,7 +44,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil })
       const inv = slug === null ? null : await findGuestInvitation(env.DB, slug);
       if (!inv || inv.product_type !== 'promo_page') return NOT_FOUND();
       const body: any = await request.json().catch(() => ({}));
-      if (g[2] === 'code') return await code(env, inv, body);
+      if (g[2] === 'code') return await code(request, env, inv, body);
       if (g[2] === 'tap') return await tap(env, inv, body);
       return await order(request, env, inv, body, waitUntil);
     }
@@ -123,13 +124,14 @@ async function reorder(env: Env, inv: any, body: any): Promise<Response> {
 }
 
 const CODE_TRIES_PER_HOUR = 20;
-async function code(env: Env, inv: any, body: any): Promise<Response> {
+async function code(request: Request, env: Env, inv: any, body: any): Promise<Response> {
   const promo = parse(inv.details, {}).promoCode;
   if (codeMatches(promo, body.code)) return json({ percentOff: promo.percentOff });
-  // Wrong tries are counted per page (the order form checks the code again behind Turnstile)
+  // Wrong tries are counted per visitor (the order form checks the code again behind Turnstile)
+  const visitor = await sha256(request.headers.get('CF-Connecting-IP') || 'unknown');
   const ins = await env.DB.prepare(
-    "INSERT INTO campaign_code_fails (invitation_id) SELECT ? WHERE (SELECT COUNT(*) FROM campaign_code_fails WHERE invitation_id = ? AND created_at >= datetime('now', '-1 hour')) < ?",
-  ).bind(inv.id, inv.id, CODE_TRIES_PER_HOUR).run();
+    "INSERT INTO campaign_code_fails (invitation_id, visitor) SELECT ?, ? WHERE (SELECT COUNT(*) FROM campaign_code_fails WHERE invitation_id = ? AND visitor = ? AND created_at >= datetime('now', '-1 hour')) < ?",
+  ).bind(inv.id, visitor, inv.id, visitor, CODE_TRIES_PER_HOUR).run();
   return ins.meta.changes ? json({ error: CODE_ERROR }, 400) : json({ error: 'Too many tries. Please wait a few minutes.' }, 429);
 }
 
@@ -164,17 +166,23 @@ async function order(request: Request, env: Env, inv: any, body: any, waitUntil:
   if (priced.ok === false) return bad(priced.error);
 
   const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+  // A date must fall between today and the promo's end date
+  const dateError = (d: string) => (d < todayUtc() ? 'Please choose today or a later date.' : d > details.eventDate ? 'Please choose a date on or before the promo end date.' : '');
   const reserve = priced.lines.some((l) => l.mode === 'reserve');
   let fulfilment: string = body.fulfilment, date: string | null = null, time: string | null = null, party: number | null = null;
   const address = text(body.address, 300);
   if (reserve) {
     if (typeof body.date !== 'string' || !DATE_RE.test(body.date) || Number.isNaN(Date.parse(body.date))) return bad('Please choose a date for your reservation.');
+    if (dateError(body.date)) return bad(dateError(body.date));
     if (!Number.isInteger(body.partySize) || body.partySize < 1 || body.partySize > PROMO_LIMITS.partyMax) return bad(`Party size must be from 1 to ${PROMO_LIMITS.partyMax}.`);
     fulfilment = 'reserve'; date = body.date; party = body.partySize;
   } else {
     if (!(details.fulfilment || []).includes(fulfilment)) return bad('Please choose delivery or pickup.');
     if (fulfilment === 'delivery' && !address) return bad('Please enter your delivery address.');
-    if (details.askDate && typeof body.date === 'string' && DATE_RE.test(body.date) && !Number.isNaN(Date.parse(body.date))) date = body.date;
+    if (details.askDate && typeof body.date === 'string' && DATE_RE.test(body.date) && !Number.isNaN(Date.parse(body.date))) {
+      if (dateError(body.date)) return bad(dateError(body.date));
+      date = body.date;
+    }
   }
   if (typeof body.time === 'string' && /^\d\d:\d\d$/.test(body.time)) time = body.time;
 
@@ -189,7 +197,7 @@ async function order(request: Request, env: Env, inv: any, body: any, waitUntil:
     fulfilment, fulfilment === 'delivery' ? address : '', date, time, party, text(body.notes, PROMO_LIMITS.notes),
     inv.id, PROMO_LIMITS.ordersPerPage, inv.id, phone, PROMO_LIMITS.ordersPerPhoneHour).run();
   if (!ins.meta.changes) return bad('Too many orders from this number or for this page right now. Please try again later or contact the business.');
-  waitUntil(notifyPromoOrder(env.DB, request, inv.id, { reference, name, phone, lines: priced.lines, total: priced.total, fulfilment, address: fulfilment === 'delivery' ? address : '', date, party }));
+  waitUntil(notifyPromoOrder(env.DB, request, inv.id, { reference, name, phone, lines: priced.lines, total: priced.total, fulfilment, address: fulfilment === 'delivery' ? address : '', date, time, party }));
   return json({ reference, total: priced.total, pay: details.pay ?? [], payQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null });
 }
 
@@ -209,9 +217,9 @@ async function setStatus(env: Env, inv: any, id: number, body: any): Promise<Res
 function ordersCsv(rows: any[], slug: string): Response {
   const cell = (v: unknown) => { const s = String(v ?? ''); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
   const pesos = (c: number) => (c / 100).toFixed(2);
-  const lines = ['Reference,Date,Name,Phone,Items,Fulfilment,Address,Preferred date,Party size,Notes,Subtotal,Discount,Total,Status',
+  const lines = ['Reference,Date,Name,Phone,Items,Fulfilment,Address,Preferred date,Preferred time,Party size,Notes,Subtotal,Discount,Total,Status',
     ...rows.map((r) => [r.reference, r.created_at, r.customer_name, r.phone, parse(r.items, []).map((l: any) => `${l.qty} x ${l.name}`).join('; '), r.fulfilment, r.address,
-      r.preferred_date, r.party_size, r.notes, pesos(r.subtotal_centavos), pesos(r.discount_centavos), pesos(r.total_centavos), r.status].map(cell).join(','))];
+      r.preferred_date, r.preferred_time, r.party_size, r.notes, pesos(r.subtotal_centavos), pesos(r.discount_centavos), pesos(r.total_centavos), r.status].map(cell).join(','))];
   return new Response(lines.join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="orders-${slug}.csv"` } });
 }
 

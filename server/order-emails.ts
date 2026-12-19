@@ -110,7 +110,7 @@ export async function notify(db: D1Database, request: Request, orderId: number, 
 }
 
 // Tells a business about a new Promo Page order. Goes to the page's buyer email; never carries the manage link.
-export async function notifyPromoOrder(db: D1Database, request: Request, invitationId: number, o: { reference: string; name: string; phone: string; lines: { name: string; qty: number; unitCentavos: number }[]; total: number; fulfilment: string; address: string; date: string | null; party: number | null }): Promise<void> {
+export async function notifyPromoOrder(db: D1Database, request: Request, invitationId: number, o: { reference: string; name: string; phone: string; lines: { name: string; qty: number; unitCentavos: number }[]; total: number; fulfilment: string; address: string; date: string | null; time: string | null; party: number | null }): Promise<void> {
   try {
     const smtp: any = await db.prepare("SELECT * FROM smtp_settings WHERE id = 'default'").first();
     if (!smtp?.enabled) return;
@@ -125,6 +125,7 @@ export async function notifyPromoOrder(db: D1Database, request: Request, invitat
       `Fulfilment: ${o.fulfilment}`,
       o.address && `Address: ${o.address}`,
       o.date && `Preferred date: ${o.date}`,
+      o.time && `Preferred time: ${o.time}`,
       o.party && `Party size: ${o.party}`,
       ...o.lines.map((l) => `Item: ${l.qty} x ${l.name} (${peso(l.unitCentavos)} each)`),
       `Total: ${peso(o.total)}`,

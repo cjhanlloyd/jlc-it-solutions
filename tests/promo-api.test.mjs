@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
-import { priceOrder } from '../shared/promo-pages.ts';
+import { dialOf, priceOrder } from '../shared/promo-pages.ts';
 
 const { onRequest: promo } = await bundle('functions/api/promo/[[path]].ts');
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
+const { onRequestGet: photoRoute } = await bundle('functions/photos/[[key]].ts');
 
 globalThis.fetch = async (url, init) => {
   if (String(url).includes('/turnstile/v0/siteverify')) {
@@ -244,4 +245,40 @@ test('the 21st wrong code within an hour is throttled, the right code still orde
   assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { code: 'xmas10' }))).status, 200);
   db.exec.exec("UPDATE campaign_code_fails SET created_at = datetime('now', '-2 hours')");
   assert.equal((await guest('/code', { code: 'bad' })).status, 400);
+});
+
+test('the photo route serves a product photo, but not a hidden product, a removed photo or another page\'s key', async () => {
+  const a = await add({ photo: PNG }); const h = await add({ photo: PNG2, availability: 'hidden' });
+  const get = (url) => photoRoute({ request: new Request('https://shop.test' + url), env: env() });
+  assert.equal((await get(a.photo)).status, 200);
+  assert.equal((await get(h.photo)).status, 404);
+  assert.equal((await get('/photos/inv/1/item-1-zzzzzz')).status, 404);
+  await manage('POST', `/${a.id}`, { photo: null });
+  assert.equal((await get(a.photo)).status, 404);
+});
+
+test('wrong codes are counted per visitor, so one visitor cannot lock the page for others', async () => {
+  const from = (ip, code) => promo({ request: new Request('https://shop.test/api/promo/i/kape/code', { method: 'POST', body: JSON.stringify({ code }), headers: { 'CF-Connecting-IP': ip } }), env: env(), waitUntil() {} });
+  for (let i = 0; i < 20; i++) assert.equal((await from('1.1.1.1', 'bad' + i)).status, 400);
+  assert.equal((await from('1.1.1.1', 'bad')).status, 429);
+  assert.equal((await from('2.2.2.2', 'bad')).status, 400);
+  assert.equal((await from('2.2.2.2', 'xmas10')).status, 200);
+});
+
+test('a reservation or preferred date in the past or after the promo ends is refused', async () => {
+  const t = await add({ name: 'Table', mode: 'reserve' });
+  const lines = [{ itemId: t.id, qty: 1 }];
+  for (const date of [inDays(-1), inDays(11)]) {
+    const r = await guest('/order', orderBody(lines, { date, partySize: 2 }));
+    assert.equal(r.status, 400, date);
+    assert.match((await r.json()).error, /date/i);
+  }
+  assert.equal((await guest('/order', orderBody(lines, { date: inDays(0), partySize: 2 }))).status, 200);
+  assert.equal((await guest('/order', orderBody(lines, { date: inDays(10), partySize: 2 }))).status, 200);
+});
+
+test('dialOf: Philippine mobiles and other country codes get a plus, local numbers stay as stored', () => {
+  assert.equal(dialOf('639171234567'), '+639171234567');
+  assert.equal(dialOf('14155550100'), '+14155550100');
+  assert.equal(dialOf('0281234567'), '0281234567');
 });

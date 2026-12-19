@@ -33,7 +33,7 @@ function validateDetails(input: unknown): Result<'details', PromoDetails> {
     const f = i.fulfilment ?? [];
     if (!Array.isArray(f) || f.some((x) => !(PROMO_FULFILMENT as readonly unknown[]).includes(x))) fail('Fulfilment must be delivery, pickup or both');
     const fulfilment = PROMO_FULFILMENT.filter((x) => (f as unknown[]).includes(x));
-    if ((cta === 'order' || cta === 'shop') && !fulfilment.length) fail('Choose delivery, pickup or both');
+    if (!fulfilment.length) fail('Choose delivery, pickup or both'); // normal products are always ordered for one of them
     if (i.askDate != null && typeof i.askDate !== 'boolean') fail('Ask for a date must be true or false');
     const d: PromoDetails = {
       businessName: str(i.businessName, 'Business name', LIMITS.name, true), headline: str(i.headline, 'Headline', LIMITS.name, true),

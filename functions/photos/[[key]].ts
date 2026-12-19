@@ -17,6 +17,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try { photos = JSON.parse(inv?.photos || '[]'); } catch { /* treated as no photos */ }
   if (inv?.status !== 'live' || isPastExpiry(inv.event_date, new Date(), inv.tier, inv.product_type)) return NOT_FOUND();
   const listed = Array.isArray(photos) && (photos.includes(key) || inv.gift_qr === key || inv.logo_key === key || inv.music_key === key);
+  // A promo page's product photos, unless the product is hidden
+  if (!listed && inv.product_type === 'promo_page' && await env.DB.prepare("SELECT 1 FROM campaign_items WHERE invitation_id = ? AND photo_key = ? AND availability != 'hidden'").bind(Number(id), key).first()) {
+    return (await r2Response(env.PHOTOS, key, request, { ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=300' })) ?? NOT_FOUND();
+  }
   // Attire and guest photos live in invitation_media; only approved ones are public
   if (!listed && !await env.DB.prepare("SELECT 1 FROM invitation_media WHERE invitation_id = ? AND r2_key = ? AND status = 'approved'").bind(Number(id), key).first()) return NOT_FOUND();
   // Short so a refunded or expired invitation's photos stop being served within minutes

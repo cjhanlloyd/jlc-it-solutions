@@ -2,9 +2,9 @@
 import React from 'react';
 import { Alert, peso } from '../invitations/kit';
 import { OFFLINE, ghostBtn, postJson, type Api, type Msg } from '../invitations/features/shared';
-import { ORDER_STATUSES } from '../../shared/promo-pages.ts';
+import { ORDER_STATUSES, dialOf } from '../../shared/promo-pages.ts';
 
-type Order = { id: number; reference: string; name: string; phone: string; items: { name: string; qty: number }[]; discount: number; total: number; fulfilment: string; address: string; date: string | null; party: number | null; notes: string; status: string; created: string };
+type Order = { id: number; reference: string; name: string; phone: string; items: { name: string; qty: number }[]; discount: number; total: number; fulfilment: string; address: string; date: string | null; time: string | null; party: number | null; notes: string; status: string; created: string };
 const LABEL: Record<string, string> = { new: 'New', confirmed: 'Confirmed', paid: 'Paid', completed: 'Completed', cancelled: 'Cancelled' };
 
 export default function OrdersTab({ api, slug }: { api: Api; slug: string }) {
@@ -58,8 +58,9 @@ export default function OrdersTab({ api, slug }: { api: Api; slug: string }) {
               <p className="text-sm text-slate-800">{o.items.map((l) => `${l.qty} x ${l.name}`).join(', ')}</p>
               <p className="text-sm text-slate-800">
                 {peso(o.total)}{o.discount > 0 ? ` (after ${peso(o.discount)} off)` : ''} · {LABEL_F[o.fulfilment] ?? o.fulfilment}
-                {o.address && ` · ${o.address}`}{o.date && ` · ${o.date}`}{o.party ? ` · party of ${o.party}` : ''}
+                {o.address && ` · ${o.address}`}{o.date && ` · ${o.date}`}{o.time && ` · ${o.time}`}{o.party ? ` · party of ${o.party}` : ''}
               </p>
+              <p className="text-sm text-slate-800">Phone: {o.phone}</p>
               {o.notes && <p className="whitespace-pre-line text-sm text-slate-700">Notes: {o.notes}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <label className="text-sm font-semibold text-slate-800">Status
@@ -67,8 +68,8 @@ export default function OrdersTab({ api, slug }: { api: Api; slug: string }) {
                     {ORDER_STATUSES.map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
                   </select>
                 </label>
-                <a className={ghostBtn} href={`tel:+${o.phone}`}>Call<span className="sr-only"> {o.name}</span></a>
-                <a className={ghostBtn} href={`sms:+${o.phone}`}>Message<span className="sr-only"> {o.name}</span></a>
+                <a className={ghostBtn} href={`tel:${dialOf(o.phone)}`}>Call<span className="sr-only"> {o.name}</span></a>
+                <a className={ghostBtn} href={`sms:${dialOf(o.phone)}`}>Message<span className="sr-only"> {o.name}</span></a>
               </div>
             </li>
           ))}

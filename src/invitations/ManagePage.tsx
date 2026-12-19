@@ -22,6 +22,7 @@ import PreviewFrame from './studio/PreviewFrame';
 import { useTracks } from './studio/PremiumExtras';
 import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
 import { photoLimit, type Tier } from '../../shared/tiers';
+import { PROMO_LIMITS } from '../../shared/promo-pages';
 import { eventHeadcounts, rsvpEventsText, type Extras } from '../../shared/extras';
 import { viewEvents } from './event-view';
 import type { AttirePhoto } from './features/AttireTab';
@@ -29,7 +30,7 @@ import type { GiftItem } from './features/GiftsTab';
 import type { Msg } from './features/shared';
 
 type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
-type Manage = { tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { name: string; layoutKey: string; colorSchemes?: Scheme[] }; colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; customMusic?: CustomMusic | null; rsvps: Rsvp[]; eventOptions?: { id: string; label: string }[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[] };
+type Manage = { tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { name: string; layoutKey: string; colorSchemes?: Scheme[] }; colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; logo?: string; purchased?: string; customMusic?: CustomMusic | null; rsvps: Rsvp[]; eventOptions?: { id: string; label: string }[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[] };
 
 // Read once and drop the fragment from the address bar and history right away.
 let memoryToken: string | null = null;
@@ -91,6 +92,7 @@ export default function ManagePage({ btn }: { btn: string }) {
   const [draft, setDraft] = React.useState<any>(null);
   const [photos, setPhotos] = React.useState<string[]>([]);
   const [giftQr, setGiftQr] = React.useState<string | null>(null); // stored key or a new data URL
+  const [logo, setLogo] = React.useState<string | null>(null); // promo pages: stored key or a new data URL
   // style.cover.photo is kept as an index into photos while editing; the server stores it as the photo key.
   const [style, setStyle] = React.useState<InvitationStyle>({});
   const [scheme, setScheme] = React.useState('');
@@ -120,6 +122,7 @@ export default function ManagePage({ btn }: { btn: string }) {
       setDraft(formOf(d.productType)?.toDraft(d.details) ?? null);
       setPhotos(d.photos);
       setGiftQr(d.giftQr ?? null);
+      setLogo(d.logo ?? null);
       setCustomMusic(d.customMusic ?? null);
       setExtras(d.extras ?? {});
       setAttirePhotos(d.attirePhotos ?? []);
@@ -164,6 +167,8 @@ export default function ManagePage({ btn }: { btn: string }) {
   const isPromo = data.productType === 'promo_page';
   const guestUrl = `${window.location.origin}/${isPromo ? 'c' : 'i'}/${data.slug}`;
   const check = form.check(draft);
+  // The end-date window counts from the purchase day (the server's rule), so the hint shows what is left of it
+  const daysLeft = data.purchased ? Math.max(0, PROMO_LIMITS.endDays[data.tier === 'premium' ? 'premium' : 'standard'] - Math.floor((Date.now() - Date.parse(data.purchased)) / 86_400_000)) : PROMO_LIMITS.endDays.standard;
   const kids = data.askKids;
   const yes = data.rsvps.filter((r) => r.attending);
   const evOpts = data.eventOptions ?? [];
@@ -175,10 +180,11 @@ export default function ManagePage({ btn }: { btn: string }) {
   async function saveEdits(tabOnly = false): Promise<Msg> {
     if (!tabOnly && check.ok === false) return { kind: 'error', text: `Please fix this first in Edit details: ${check.error}.` };
     const gift = giftQr === null || giftQr?.startsWith('data:') ? { giftQr } : {};
+    const logoPart = isPromo && (logo === null || logo.startsWith('data:')) ? { logo } : {}; // a stored key means keep
     // Without style the server keeps the stored one; photos must be the saved keys or they would be removed
     const payload = tabOnly
       ? { details: { ...data!.details, dressCode: draft.dressCode, giftsNote: draft.giftsNote }, photos: data!.photos, ...gift }
-      : { details: check.ok ? check.details : draft, photos, ...gift, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
+      : { details: check.ok ? check.details : draft, photos, ...gift, ...logoPart, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
     try {
       const res = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const body = await res.json().catch(() => ({}));
@@ -186,11 +192,12 @@ export default function ManagePage({ btn }: { btn: string }) {
         const saved = form!.toDraft(body.details);
         setDraft(tabOnly ? { ...draft, dressCode: saved.dressCode, giftsNote: saved.giftsNote } : saved);
         setGiftQr(body.giftQr ?? null);
+        if (isPromo) setLogo(body.logo ?? null);
         if (!tabOnly) {
           setPhotos(body.photos);
           setStyle(resolveCoverIndex(body.style ?? {}, body.photos));
         }
-        setData({ ...data!, details: body.details, photos: body.photos, giftQr: body.giftQr, ...(tabOnly ? {} : { colorScheme: chosen, style: body.style }) });
+        setData({ ...data!, details: body.details, photos: body.photos, giftQr: body.giftQr, ...(isPromo ? { logo: body.logo ?? undefined } : {}), ...(tabOnly ? {} : { colorScheme: chosen, style: body.style }) });
         return { kind: 'success', text: 'Saved. Your guests see the changes right away.' };
       }
       return { kind: 'error', text: res.status === 404 ? (invId ? 'We could not save: please sign in again from My account, then try again.' : 'This manage link no longer works. Request fresh links from this page after reloading.') : body.error || 'Something went wrong. Please try again.' };
@@ -296,7 +303,7 @@ export default function ManagePage({ btn }: { btn: string }) {
         <div id="mp-panel-edit" role="tabpanel" aria-labelledby="mp-tab-edit" hidden={section !== 'edit'}>
         <form onSubmit={save} noValidate className="bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
           <h2 className="text-lg font-extrabold text-slate-900 font-display">Edit details</h2>
-          <form.Form draft={draft} onChange={setDraft} lockNames />
+          <form.Form draft={draft} onChange={setDraft} lockNames {...(isPromo ? { logo, onLogo: setLogo, qr: giftQr, onQr: setGiftQr, maxDays: daysLeft } : {})} />
           <section aria-label="Design" className="border-t border-slate-200 pt-6">
             <DesignTab schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active tier={data.tier === 'premium' ? 'premium' : undefined} tracks={tracks}
               customMusic={customMusic && { title: customMusic.title, url: `/photos/${customMusic.key}` }}
@@ -324,7 +331,7 @@ export default function ManagePage({ btn }: { btn: string }) {
             )}
             {/* The drag handle blocks scrolling, so it is only there while positioning. */}
             <PreviewFrame cover={style.cover} onFocus={positioning ? (f) => style.cover && setStyle({ ...style, cover: { ...style.cover, ...f } }) : undefined}>
-              <InvitationView layoutKey={data.design.layoutKey} scheme={chosen} details={form.preview(draft, form.toDraft(data.details))} photos={photos.map(photoSrc)} style={style} giftQr={giftQr ? photoSrc(giftQr) : undefined}
+              <InvitationView layoutKey={data.design.layoutKey} scheme={chosen} details={isPromo ? { ...form.preview(draft, form.toDraft(data.details)), logo: logo ? photoSrc(logo) : undefined } : form.preview(draft, form.toDraft(data.details))} photos={photos.map(photoSrc)} style={style} giftQr={giftQr ? photoSrc(giftQr) : undefined}
                 events={{ ...viewEvents({ extras, guestPhotos: data.guestPhotos }), attirePhotos: attirePhotos.map((p) => ({ url: photoSrc(p.key), caption: p.caption })), giftItems: giftItems.map((g) => ({ ...g, reserved: g.reservedAt != null })) }} />
             </PreviewFrame>
           </div>

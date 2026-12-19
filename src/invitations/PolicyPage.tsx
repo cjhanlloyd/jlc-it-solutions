@@ -11,9 +11,9 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
   return {
     terms: {
       title: 'Terms of Service',
-      lead: 'The terms for buying and using a digital invitation from us.',
+      lead: 'The terms for buying and using a digital invitation or Promo Page from us.',
       body: <>
-        <p>These terms cover the digital invitations sold by {company} ("we", "us") on this website. By placing an order you agree to them, together with our <a href="/refund-policy">Refund Policy</a> and <a href="/privacy">Privacy Notice</a>.</p>
+        <p>These terms cover the digital invitations and Promo Pages sold by {company} ("we", "us") on this website. By placing an order you agree to them, together with our <a href="/refund-policy">Refund Policy</a> and <a href="/privacy">Privacy Notice</a>.</p>
         <h2>What you get</h2>
         <p>One online invitation in the design and package you choose, published at its own link that you can share with your guests. It includes your details and photos, a countdown, map links and an RSVP form. You also get a private manage link to edit your invitation and see your guests' RSVPs. Premium designs add an opening animation, background music from our library (or your own song) and room for more photos. Every invitation can also include an attire guide (colour palette and sample photos), a gift wish list that guests can reserve from, cash-gift account details, and a choice of gallery layouts. Premium adds guest photo uploads, a photo booth and QR check-in at the door.</p>
         <h2>Price and payment</h2>
@@ -87,6 +87,7 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
         <p>{company} ("we", "us") respects your privacy. This notice explains how we collect, use, share and protect personal information on this website, in line with the Data Privacy Act of 2012 (Republic Act No. 10173), its Implementing Rules and Regulations, and the issuances of the National Privacy Commission (NPC). We are the personal information controller for the information described here.</p>
 
         <h2>What we collect</h2>
+        <p>If you use a Promo Page, your customers' orders are covered in the "Promo Page customers" section below.</p>
         <ul>
           <li><strong>When you order an invitation:</strong> your name, email address and (if you give it) mobile number; the names, dates, venues, messages and photos you add to the invitation; your design choices; order records (amount, date, status and any promo code used); and the payment receipt screenshot and reference number you upload to confirm payment. We do not receive or store your PIN, password or banking login.</li>
           <li><strong>When guests RSVP:</strong> the guest's name, whether they are attending, party size (and number of children, for birthdays), and an optional message.</li>
@@ -159,6 +160,9 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
           <li>file a complaint with the National Privacy Commission (privacy.gov.ph).</li>
         </ul>
         <p>Customers can correct most invitation details themselves through the manage link. Guests who want their RSVP changed or removed can contact the customer or us. Some information, such as payment records, may need to be kept for legal reasons even after a deletion request; we will tell you if so.</p>
+
+        <h2>Promo Page customers</h2>
+        <p>When a customer sends an order or reservation on a Promo Page, they give their name and phone number, and sometimes an address, a preferred date and time, and notes. The business that owns the Promo Page decides what to ask for and is the one who contacts its customers. We store these orders on the business's behalf, show them only to the business through its private manage link, and use them for nothing else. We delete them 30 days after the promo ends.</p>
 
         <h2>Contact us</h2>
         <p>For privacy questions or to use your rights, email our data protection contact at {mail}. We will reply as soon as we can, and within 15 days at the latest.</p>

@@ -60,7 +60,7 @@ test('orders list newest first, status changes, CSV has the header and a row', a
   const res = await call('GET', '/api/promo/manage/orders.csv');
   assert.match(res.headers.get('Content-Type'), /text\/csv/);
   const [head, row] = (await res.text()).split('\r\n');
-  assert.equal(head, 'Reference,Date,Name,Phone,Items,Fulfilment,Address,Preferred date,Party size,Notes,Subtotal,Discount,Total,Status');
+  assert.equal(head, 'Reference,Date,Name,Phone,Items,Fulfilment,Address,Preferred date,Preferred time,Party size,Notes,Subtotal,Discount,Total,Status');
   assert.ok(row.includes(`"${b.reference}"`) && row.includes('"2 x Latte"') && row.includes('"200.00"') && row.includes('"paid"'));
 });
 
@@ -112,4 +112,19 @@ test('a wedding manage GET still returns its invitation shape', async () => {
   assert.equal(j.productType, 'wedding_invitation');
   assert.deepEqual(j.rsvps, []);
   assert.ok(!('items' in j));
+});
+
+test('the preferred time reaches the Orders list, the CSV and the owner email', async () => {
+  enableSmtp();
+  const r = await (await call('POST', '/api/promo/i/kape/order', { turnstileToken: 'good-token', name: 'Ana', phone: '0917 123 4567', fulfilment: 'pickup', time: '14:30', lines: [{ itemId: 7, qty: 1 }] }, null)).json();
+  await Promise.all(pending);
+  assert.equal((await (await call('GET', '/api/promo/manage/orders')).json()).orders[0].time, '14:30');
+  assert.ok((await (await call('GET', '/api/promo/manage/orders.csv')).text()).includes('"14:30"'));
+  assert.ok(globalThis.SMTP_SENT.join('').includes('Preferred time: 14:30'), r.reference);
+});
+
+test('the manage GET gives a promo page its purchase day, so the form can show the real end-date window', async () => {
+  const g = await (await call('GET', '/api/invitations/manage', undefined, TOKEN, invitations)).json();
+  assert.equal(g.purchased, inDays(0));
+  assert.equal((await (await call('GET', '/api/invitations/manage', undefined, 'wed-token', invitations)).json()).purchased, undefined);
 });

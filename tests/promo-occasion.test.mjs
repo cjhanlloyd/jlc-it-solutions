@@ -51,7 +51,7 @@ test('promo validateDetails rejects bad discounts, empty fulfilment and foreign 
   for (const p of [0, 91, 1.5]) assert.equal(promo.validateDetails(full({ promoCode: { code: 'ABC', percentOff: p } })).ok, false);
   assert.equal(promo.validateDetails(full({ promoCode: { code: 'a b', percentOff: 5 } })).ok, false);
   assert.equal(promo.validateDetails(full({ fulfilment: [] })).ok, false);
-  assert.equal(promo.validateDetails(full({ cta: 'inquire', fulfilment: [] })).ok, true);
+  assert.equal(promo.validateDetails(full({ cta: 'inquire', fulfilment: [] })).ok, false); // normal products still need delivery or pick-up
   assert.equal(promo.validateDetails(full({ messengerUrl: 'https://evil.com/x' })).ok, false);
   assert.equal(promo.validateDetails(full({ messengerUrl: 'http://m.me/x' })).ok, false);
   assert.equal(promo.validateDetails(full({ socials: { facebook: 'javascript:alert(1)' } })).ok, false);

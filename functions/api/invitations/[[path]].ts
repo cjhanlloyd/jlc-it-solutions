@@ -144,7 +144,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         slug: inv.slug, status: inv.status, productType: inv.product_type, askKids: !!occasion?.askKids,
         title: occasion?.title(parse(inv.details, {})) ?? '', design: { slug: inv.design_slug, name: inv.design_name, layoutKey: inv.layout_key, colorSchemes: parse(inv.design_color_schemes, []) },
         // style.cover.photo is one of the photos keys
-        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, ...(inv.logo_key ? { logo: inv.logo_key } : {}), tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, eventOptions: options, ...await manageFeatures(env.DB, inv),
+        colorScheme: parse(inv.color_scheme, {}), style: parse(inv.style, {}), details: parse(inv.details, {}), photos: parse(inv.photos, []), giftQr: inv.gift_qr ?? null, ...(inv.logo_key ? { logo: inv.logo_key } : {}), ...(inv.product_type === 'promo_page' ? { purchased: String(inv.created_at).slice(0, 10) } : {}), tier: tierOf(inv), customMusic: inv.music_key ? { key: inv.music_key, title: inv.music_title || 'Our song' } : null, rsvps, eventOptions: options, ...await manageFeatures(env.DB, inv),
       });
     }
 

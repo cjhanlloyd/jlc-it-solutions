@@ -132,3 +132,6 @@ export function insightsOf(stats: StatRow[], orders: OrderRow[], names: Record<n
     days, items,
   };
 }
+
+// A stored phone as a tel:/sms: number: 639… and other country codes need a plus; a local number starting with 0 is dialled as stored.
+export const dialOf = (phone: string): string => (phone.startsWith('0') ? phone : `+${phone}`);
