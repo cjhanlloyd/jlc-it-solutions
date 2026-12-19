@@ -883,8 +883,8 @@ main.inv[tabindex="-1"]:focus { outline: none; }
 .pr-open img, .pr-noimg { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--r) / 2); }
 .pr-noimg { background: color-mix(in srgb, var(--a) 22%, var(--bg)); }
 .pr-name { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.pr-out { opacity: .75; }
-.pr-soldout { font-weight: 600; }
+.pr-out img, .pr-out .pr-noimg { opacity: .45; }
+.pr-soldout { align-self: flex-start; padding: 4px 10px; font-weight: 700; color: var(--bg); background: var(--fg); border-radius: 99px; }
 .pr-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .pr-chip { padding: 2px 8px; font-size: .75rem; font-weight: 600; color: var(--bg); background: var(--fg); border-radius: 99px; }
 .pr-price s { margin-right: 4px; }

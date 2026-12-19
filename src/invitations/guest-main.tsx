@@ -311,7 +311,7 @@ function Guest() {
           {card && <IntroCover card={card} scheme={scheme} greeting={data.guest?.name} onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
           <div inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
-          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.productType === 'promo_page' ? { ...data.details, logo: data.logo } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
+          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.productType === 'promo_page' ? { ...data.details, logo: data.logo, ended: !data.orderingOpen } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
             rsvpSlot={data.productType === 'promo_page'
               ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} />
               : <>

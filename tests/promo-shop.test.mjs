@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
 import { addLine, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
@@ -17,7 +18,8 @@ await build({
   bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
 });
 const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' ? 'promo' : 'invitations/layouts'}/${n}.mjs`).href)).default;
-const Shop = await load('Shop');
+const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
+const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
 const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
@@ -77,4 +79,25 @@ test('the Inquire button opens Messenger, else calls', () => {
   assert.match(render({ cta: 'inquire' }), /href="https:\/\/m\.me\/casa"[^>]*>Inquire now/);
   assert.match(render({ cta: 'contact', messengerUrl: undefined }), /href="tel:09171234567">Contact us/);
   assert.match(render({ cta: 'shop' }), /href="#shop">Shop now/);
+});
+
+test('an ended promo keeps no Order now button; inquire keeps its contact action', () => {
+  const render = (d) => renderToStaticMarkup(createElement(L.Noel, { details: { ...D, ended: true, ...d }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.doesNotMatch(render({}), /Order now|pr-cta/);
+  assert.doesNotMatch(render({ cta: 'reserve' }), /Reserve now/);
+  assert.match(render({ cta: 'inquire' }), /Inquire now/);
+});
+
+test('sold-out products carry a Sold out label and are not dimmed text', () => {
+  const html = renderToStaticMarkup(shop({ items: [{ ...SAMPLE_ITEMS[2], id: 3, availability: 'soldout' }] }));
+  assert.ok(html.includes('class="pr-soldout">Sold out'));
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  assert.doesNotMatch(css, /\.pr-out \{/);
+});
+
+test('the order form shows the values the customer already typed, including an unapplied code', () => {
+  const form = { name: 'Ana Reyes', phone: '0917 555 0000', fulfilment: 'delivery', address: '5 Mabini St', date: '', time: '', party: '2', notes: 'No nuts', code: 'XMAS10', applied: null, codeMsg: '' };
+  const html = renderToStaticMarkup(createElement(OrderForm, { slug: 's', items: SAMPLE_ITEMS, lines: [{ itemId: 3, qty: 2 }], set() {}, form, setForm() {}, details: D, hasPromoCode: true, preview: false, heading: { current: null }, onBack() {}, onSent() {} }));
+  for (const v of ['value="Ana Reyes"', 'value="0917 555 0000"', '5 Mabini St', 'No nuts', 'value="XMAS10"']) assert.ok(html.includes(v), v);
+  assert.ok(html.includes('Total ₱900'));
 });

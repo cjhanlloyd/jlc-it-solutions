@@ -8,7 +8,11 @@ import { addLine, cartTotals, qtyOf, setQty, type Line } from './cart';
 import type { PromoView } from './PromoParts';
 
 type Props = { slug: string; items: ShopItem[]; details: PromoView; orderingOpen: boolean; hasPromoCode: boolean; preview?: boolean };
-type Sent = { reference: string; total: number; pay: { label: string; accountName?: string; accountNumber: string }[]; payQr: string | null };
+type Sent = { reference: string; total: number; discount: number; pay: { label: string; accountName?: string; accountNumber: string }[]; payQr: string | null };
+
+type Applied = { code: string; percentOff: number } | null;
+// Kept in Shop so going back to the products and returning does not lose what the customer typed.
+type FormValues = { name: string; phone: string; fulfilment: string; address: string; date: string; time: string; party: string; notes: string; code: string; applied: Applied; codeMsg: string };
 
 const TAG = { new: 'New', bestseller: 'Bestseller', limited: 'Limited' } as const;
 const OFFLINE = 'We could not reach the server. Please check your connection and try again.';
@@ -51,6 +55,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
   const [open, setOpen] = useState<ShopItem | null>(null);
   const [limitNote, setLimitNote] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
+  const [form, setForm] = useState<FormValues>(() => ({ name: '', phone: '', fulfilment: d.fulfilment.length === 1 ? d.fulfilment[0] : '', address: '', date: '', time: '', party: '2', notes: '', code: '', applied: null, codeMsg: '' }));
   const tapped = useRef(new Set<number>());
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
@@ -77,7 +82,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
   const { count, subtotal } = cartTotals(items, lines);
 
   if (sent) return <Done sent={sent} business={d.businessName} />;
-  if (stage === 'form') return <OrderForm slug={slug} items={items} lines={lines} set={set} details={d} hasPromoCode={hasPromoCode} preview={!!preview} heading={heading} onBack={() => setStage('shop')} onSent={(s) => { setSent(s); setLines([]); setStage('shop'); }} />;
+  if (stage === 'form') return <OrderForm slug={slug} items={items} lines={lines} set={set} form={form} setForm={setForm} details={d} hasPromoCode={hasPromoCode} preview={!!preview} heading={heading} onBack={() => setStage('shop')} onSent={(s) => { setSent(s); setLines([]); setStage('shop'); }} />;
 
   return (
     <div className="pr-shopbox">
@@ -109,6 +114,7 @@ function Done({ sent, business }: { sent: Sent; business: string }) {
     <div className="pr-done" role="status">
       <h2 className="pr-h" tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>Order sent to {business}</h2>
       <p>Your reference: <strong>{sent.reference}</strong></p>
+      {sent.discount > 0 && <p>Promo code discount: <strong>−{peso(sent.discount)}</strong></p>}
       <p>Total: <strong>{peso(sent.total)}</strong></p>
       <p>{business} will contact you to confirm. Please keep your reference.</p>
       {(sent.pay.length > 0 || sent.payQr) && (
@@ -122,22 +128,17 @@ function Done({ sent, business }: { sent: Sent; business: string }) {
   );
 }
 
-function OrderForm({ slug, items, lines, set, details: d, hasPromoCode, preview, heading, onBack, onSent }: {
-  slug: string; items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; details: PromoView; hasPromoCode: boolean; preview: boolean;
+export function OrderForm({ slug, items, lines, set, form, setForm, details: d, hasPromoCode, preview, heading, onBack, onSent }: {
+  slug: string; items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; form: FormValues; setForm: (f: FormValues) => void; details: PromoView; hasPromoCode: boolean; preview: boolean;
   heading: RefObject<HTMLHeadingElement | null>; onBack: () => void; onSent: (s: Sent) => void;
 }) {
   const reserve = lines.some((l) => items.find((i) => i.id === l.itemId)?.mode === 'reserve');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [fulfilment, setFulfilment] = useState<string>(d.fulfilment.length === 1 ? d.fulfilment[0] : '');
-  const [address, setAddress] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [party, setParty] = useState('2');
-  const [notes, setNotes] = useState('');
-  const [codeInput, setCodeInput] = useState('');
-  const [applied, setApplied] = useState<{ code: string; percentOff: number } | null>(null);
-  const [codeMsg, setCodeMsg] = useState('');
+  const { name, phone, fulfilment, address, date, time, party, notes, applied, codeMsg } = form;
+  const codeInput = form.code;
+  const up = (patch: Partial<FormValues>) => setForm({ ...form, ...patch });
+  const setName = (name: string) => up({ name }), setPhone = (phone: string) => up({ phone }), setFulfilment = (fulfilment: string) => up({ fulfilment }),
+    setAddress = (address: string) => up({ address }), setDate = (date: string) => up({ date }), setTime = (time: string) => up({ time }),
+    setParty = (party: string) => up({ party }), setNotes = (notes: string) => up({ notes });
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const turnstile = useTurnstile();
@@ -145,13 +146,13 @@ function OrderForm({ slug, items, lines, set, details: d, hasPromoCode, preview,
   const discount = applied ? Math.floor(subtotal * applied.percentOff / 100) : 0;
 
   async function apply() {
-    setCodeMsg('');
+    up({ codeMsg: '' });
     try {
       const res = await fetch(`/api/promo/i/${slug}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: codeInput }) });
       const body = await res.json().catch(() => null);
-      if (res.ok) { setApplied({ code: codeInput, percentOff: body.percentOff }); setCodeMsg(`Code applied: ${body.percentOff}% off.`); }
-      else { setApplied(null); setCodeMsg(body?.error || 'Something went wrong. Please try again.'); }
-    } catch { setCodeMsg(OFFLINE); }
+      if (res.ok) up({ applied: { code: codeInput, percentOff: body.percentOff }, codeMsg: `Code applied: ${body.percentOff}% off.` });
+      else up({ applied: null, codeMsg: body?.error || 'Something went wrong. Please try again.' });
+    } catch { up({ codeMsg: OFFLINE }); }
   }
 
   async function submit(e: FormEvent) {
@@ -169,11 +170,11 @@ function OrderForm({ slug, items, lines, set, details: d, hasPromoCode, preview,
           ...(!reserve && fulfilment === 'delivery' ? { address } : {}),
           ...(reserve || d.askDate ? { date, time } : {}),
           ...(reserve ? { partySize: Number(party) } : {}),
-          ...(applied ? { code: applied.code } : {}),
+          ...(codeInput.trim() ? { code: codeInput } : {}), // an unapplied code is checked by the server too
         }),
       });
       const body = await res.json().catch(() => null);
-      if (res.ok) return onSent(body);
+      if (res.ok) return onSent({ ...body, discount: subtotal - body.total });
       setError(body?.error || 'Something went wrong. Please try again.');
     } catch { setError(OFFLINE); }
     finally { setSending(false); }
@@ -226,7 +227,7 @@ function OrderForm({ slug, items, lines, set, details: d, hasPromoCode, preview,
         <div>
           <label htmlFor="pr-code">Promo code <span className="rsvp-optional">(optional)</span></label>
           <div className="pr-code">
-            <input id="pr-code" type="text" maxLength={20} autoComplete="off" aria-describedby="pr-code-msg" value={codeInput} onChange={(e) => { setCodeInput(e.target.value); setApplied(null); setCodeMsg(''); }} />
+            <input id="pr-code" type="text" maxLength={20} autoComplete="off" aria-describedby="pr-code-msg" value={codeInput} onChange={(e) => up({ code: e.target.value, applied: null, codeMsg: '' })} />
             <button type="button" className="btn" disabled={!codeInput.trim()} onClick={apply}>Apply</button>
           </div>
           <p id="pr-code-msg" className="rsvp-note" role="status">{codeMsg}</p>

@@ -5,13 +5,14 @@ import { Countdown, Cover, heroAttrs, longDate } from '../invitations/parts';
 import type { CoverShown } from '../invitations/style-render';
 
 // The guest page adds the logo URL to the details so layouts need no extra prop.
-export type PromoView = PromoDetails & { logo?: string };
+export type PromoView = PromoDetails & { logo?: string; ended?: boolean };
 
 const CTA_LABEL = { order: 'Order now', reserve: 'Reserve now', shop: 'Shop now', inquire: 'Inquire now', contact: 'Contact us' } as const;
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 export function CtaButton({ d }: { d: PromoView }) {
   const talk = d.cta === 'inquire' || d.cta === 'contact';
+  if (d.ended && !talk) return null; // an ended promo takes no orders
   const href = talk && d.messengerUrl ? d.messengerUrl : talk && d.phone ? telHref(d.phone) : '#shop';
   return <a className="btn btn-solid pr-cta" href={href} {...(href.startsWith('https') ? { target: '_blank', rel: 'noopener' } : {})}>{CTA_LABEL[d.cta] ?? CTA_LABEL.order}</a>;
 }
