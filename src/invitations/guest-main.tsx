@@ -15,6 +15,8 @@ import { eventOptions, type Extras } from '../../shared/extras';
 import { viewEvents, type AttirePhoto, type EventData, type WishItem } from './event-view';
 import GuestShare from './GuestShare';
 import QrCode, { downloadQrPng } from './QrCode';
+import Shop from '../promo/Shop';
+import type { ShopItem } from '../../shared/promo-samples';
 
 // Loaded only when a guest opens it, so invitations without the booth don't download it
 const PhotoBooth = lazy(() => import('./booth/PhotoBooth'));
@@ -22,12 +24,13 @@ const PhotoBooth = lazy(() => import('./booth/PhotoBooth'));
 type Data =
   | { state: 'live'; layoutKey: string; colorScheme: Scheme; details: any; photos: string[]; giftQr?: string | null; style?: InvitationStyle; rsvpOpen: boolean; askKids?: boolean; productType?: string;
       tier?: 'standard' | 'premium'; intro?: boolean; music?: Music | null; guest?: Guest;
-      extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[]; pass?: Pass }
+      extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[]; pass?: Pass;
+      logo?: string; items?: ShopItem[]; orderingOpen?: boolean; hasPromoCode?: boolean }
   | { state: 'expired'; title: string }
   | { state: 'missing' | 'offline' | 'loading' };
 
 const NEUTRAL: Scheme = { primary: '#7a5752', accent: '#b8955a', background: '#faf7f2', text: '#3a3330' };
-const slug = window.location.pathname.match(/^\/i\/([^/]+)\/?$/)?.[1] ?? '';
+const slug = window.location.pathname.match(/^\/[ic]\/([^/]+)\/?$/)?.[1] ?? '';
 // A personal guest link (?g=<token>): the server answers with the guest's name, seats and current reply
 const guestToken = new URLSearchParams(window.location.search).get('g') ?? '';
 type Guest = { name: string; seats: number; rsvp: { attending: boolean; partySize: number; kidsCount: number; message: string; events?: string[] | null } | null };
@@ -280,7 +283,7 @@ function Guest() {
     case 'live': {
       // Cover and music sit outside InvitationView, so studio and admin previews never show them
       const scheme = effectiveScheme(data.colorScheme, data.style ?? {});
-      const card = data.intro ? occasionOf(data.productType)?.card(data.details) : undefined;
+      const card = data.intro && data.productType !== 'promo_page' ? occasionOf(data.productType)?.card(data.details) : undefined;
       const item = reserving;
       const premium = data.tier === 'premium'; // the server already strips these for Standard; this is the second guard
       const boothOn = premium && !!data.extras?.booth?.enabled;
@@ -308,8 +311,10 @@ function Guest() {
           {card && <IntroCover card={card} scheme={scheme} greeting={data.guest?.name} onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
           <div inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
-          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
-            rsvpSlot={<>
+          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.productType === 'promo_page' ? { ...data.details, logo: data.logo } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
+            rsvpSlot={data.productType === 'promo_page'
+              ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} />
+              : <>
               {data.guest && <p className="rsvp-dear">Dear {data.guest.name},</p>}
               {data.rsvpOpen ? <RsvpForm options={eventOptions(data.extras?.events, occasionOf(data.productType)?.label ?? 'Event')} askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
               {data.pass && <EntryPass pass={data.pass} />}

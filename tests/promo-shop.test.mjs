@@ -1,0 +1,80 @@
+// Promo storefront: cart maths, the four layouts with a 40-product shop, steppers and the ended state.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { addLine, cartTotals, setQty } from '../src/promo/cart.ts';
+import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
+
+globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
+const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight'];
+const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
+const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
+await build({
+  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx')],
+  bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
+});
+const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' ? 'promo' : 'invitations/layouts'}/${n}.mjs`).href)).default;
+const Shop = await load('Shop');
+const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
+
+const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
+const D = { businessName: 'Casa Bonita', headline: 'Merry Christmas', eventDate: '2099-12-25', cta: 'order', fulfilment: ['delivery', 'pickup'], askDate: false,
+  message: 'Thank you for a wonderful year.', phone: '0917 123 4567', messengerUrl: 'https://m.me/casa', address: '1 Rizal St', socials: { facebook: 'https://facebook.com/casa' } };
+const MANY = Array.from({ length: 40 }, (_, i) => ({ ...SAMPLE_ITEMS[i % 6], id: i + 1, name: `Product ${i + 1} ` + 'x'.repeat(50) }));
+const shop = (over = {}) => createElement(Shop, { slug: 's', items: MANY, details: D, orderingOpen: true, hasPromoCode: true, ...over });
+
+test('cart keeps one line per product and totals use the sale price', () => {
+  let lines = addLine([], 2);
+  lines = addLine(lines, 2, 2);
+  lines = addLine(lines, 3);
+  assert.deepEqual(lines, [{ itemId: 2, qty: 3 }, { itemId: 3, qty: 1 }]);
+  assert.deepEqual(cartTotals(SAMPLE_ITEMS, lines), { count: 4, subtotal: 119900 * 3 + 45000 });
+  assert.deepEqual(setQty(lines, 2, 0), [{ itemId: 3, qty: 1 }]);
+  assert.equal(setQty(lines, 3, 500)[1].qty, 99);
+  assert.deepEqual(setQty([], 1, -4), []);
+  assert.deepEqual(cartTotals([{ id: 1, priceCentavos: 100, salePriceCentavos: null, availability: 'soldout' }], [{ itemId: 1, qty: 2 }, { itemId: 9, qty: 1 }]), { count: 0, subtotal: 0 });
+});
+
+test('cart refuses a 21st different product', () => {
+  const full = Array.from({ length: 20 }, (_, i) => ({ itemId: i + 1, qty: 1 }));
+  assert.equal(setQty(full, 99, 1), full);
+  assert.equal(setQty(full, 5, 3).length, 20);
+});
+
+for (const name of NAMES) {
+  test(`${name}: 40 long-named products, steppers and contact details render`, () => {
+    const html = renderToStaticMarkup(createElement(L[name], { details: D, scheme, photos: [], style: {}, rsvpSlot: shop() }));
+    for (let i = 1; i <= 40; i++) assert.ok(html.includes(`Product ${i} xxxxx`), `product ${i}`);
+    assert.ok(html.includes('aria-label="Quantity of Product 1 '));
+    assert.ok(html.includes('aria-label="Add one"') && html.includes('aria-label="Remove one"'));
+    for (const s of ['Merry Christmas', 'Casa Bonita', 'Order now', 'tel:09171234567', 'https://m.me/casa', '1 Rizal St', 'Facebook', 'id="shop"']) assert.ok(html.includes(s), s);
+  });
+}
+
+test('an ended promo says so and has no products or form', () => {
+  const html = renderToStaticMarkup(shop({ orderingOpen: false }));
+  assert.ok(html.includes('This promo has ended. Thank you!'));
+  assert.doesNotMatch(html, /<form|Add one|Quantity of/);
+});
+
+test('preview shows sample products without sending', () => {
+  const html = renderToStaticMarkup(shop({ preview: true, items: [] }));
+  assert.ok(html.includes('Signature gift box') && html.includes('Preview with sample products'));
+});
+
+test('sale price, tag and sold-out state are shown', () => {
+  const items = [{ ...SAMPLE_ITEMS[1], id: 1 }, { ...SAMPLE_ITEMS[0], id: 2 }, { ...SAMPLE_ITEMS[2], id: 3, availability: 'soldout' }];
+  const html = renderToStaticMarkup(shop({ items }));
+  assert.ok(html.includes('₱1,499') && html.includes('₱1,199') && html.includes('Bestseller') && html.includes('Sold out'));
+  assert.equal((html.match(/aria-label="Add one"/g) || []).length, 2);
+});
+
+test('the Inquire button opens Messenger, else calls', () => {
+  const render = (d) => renderToStaticMarkup(createElement(L.Spotlight, { details: { ...D, ...d }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.match(render({ cta: 'inquire' }), /href="https:\/\/m\.me\/casa"[^>]*>Inquire now/);
+  assert.match(render({ cta: 'contact', messengerUrl: undefined }), /href="tel:09171234567">Contact us/);
+  assert.match(render({ cta: 'shop' }), /href="#shop">Shop now/);
+});

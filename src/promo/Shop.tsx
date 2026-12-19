@@ -1,0 +1,241 @@
+// The storefront a promo page's guests see: product grid, cart bar, order form and the "order sent" screen.
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { PROMO_LIMITS } from '../../shared/promo-pages.ts';
+import { SAMPLE_ITEMS, type ShopItem } from '../../shared/promo-samples.ts';
+import { peso } from '../invitations/event-view';
+import { useTurnstile } from '../invitations/turnstile';
+import { addLine, cartTotals, qtyOf, setQty, type Line } from './cart';
+import type { PromoView } from './PromoParts';
+
+type Props = { slug: string; items: ShopItem[]; details: PromoView; orderingOpen: boolean; hasPromoCode: boolean; preview?: boolean };
+type Sent = { reference: string; total: number; pay: { label: string; accountName?: string; accountNumber: string }[]; payQr: string | null };
+
+const TAG = { new: 'New', bestseller: 'Bestseller', limited: 'Limited' } as const;
+const OFFLINE = 'We could not reach the server. Please check your connection and try again.';
+
+const Price = ({ item }: { item: ShopItem }) => item.salePriceCentavos === null
+  ? <span className="pr-price">{peso(item.priceCentavos)}</span>
+  : <span className="pr-price"><s><span className="inv-sr">Was </span>{peso(item.priceCentavos)}</s> <strong><span className="inv-sr">Now </span>{peso(item.salePriceCentavos)}</strong></span>;
+
+// A group named "Quantity of <product>", so the identical Add one / Remove one buttons are announced in context.
+function Stepper({ item, qty, onSet }: { item: ShopItem; qty: number; onSet: (qty: number) => void }) {
+  return (
+    <div role="group" aria-label={`Quantity of ${item.name}`} className="pr-step">
+      <button type="button" aria-label="Remove one" disabled={qty === 0} onClick={() => onSet(qty - 1)}>−</button>
+      <output>{qty}</output>
+      <button type="button" aria-label="Add one" disabled={qty >= PROMO_LIMITS.qty} onClick={() => onSet(qty + 1)}>+</button>
+    </div>
+  );
+}
+
+function Detail({ item, qty, onSet, onClose }: { item: ShopItem; qty: number; onSet: (qty: number) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  return (
+    <dialog ref={dialog} className="inv inv-dialog pr-detail" aria-labelledby="pr-detail-h" onClose={onClose}>
+      {item.photo && <img src={item.photo} alt="" />}
+      <h2 id="pr-detail-h">{item.name}</h2>
+      <p><Price item={item} /></p>
+      {item.mode === 'reserve' && <p className="pr-note">Reservation: you choose a date when you order.</p>}
+      {item.description && <p className="pr-desc">{item.description}</p>}
+      {item.availability === 'soldout' ? <p className="pr-soldout">Sold out</p> : <Stepper item={item} qty={qty} onSet={onSet} />}
+      <div className="inv-dialog-actions"><button type="button" className="btn btn-solid" onClick={() => dialog.current?.close()}>Done</button></div>
+    </dialog>
+  );
+}
+
+export default function Shop({ slug, items: given, details: d, orderingOpen, hasPromoCode, preview }: Props) {
+  const items = preview ? SAMPLE_ITEMS : given;
+  const [lines, setLines] = useState<Line[]>([]);
+  const [stage, setStage] = useState<'shop' | 'form'>('shop');
+  const [open, setOpen] = useState<ShopItem | null>(null);
+  const [limitNote, setLimitNote] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const tapped = useRef(new Set<number>());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    document.getElementById('shop')?.scrollIntoView();
+    heading.current?.focus({ preventScroll: true });
+  }, [stage, sent]);
+
+  if (!orderingOpen) return <p className="rsvp-closed">This promo has ended. Thank you!</p>;
+
+  const tap = (id: number) => {
+    if (preview || tapped.current.has(id)) return;
+    tapped.current.add(id);
+    fetch(`/api/promo/i/${slug}/tap`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: id }), keepalive: true }).catch(() => {});
+  };
+  const set = (id: number, qty: number) => {
+    const next = setQty(lines, id, qty);
+    setLimitNote(next === lines && qty > 0 && qtyOf(lines, id) === 0);
+    setLines(next);
+    if (qty > 0) tap(id);
+    if (!next.length) setStage('shop');
+  };
+  const { count, subtotal } = cartTotals(items, lines);
+
+  if (sent) return <Done sent={sent} business={d.businessName} />;
+  if (stage === 'form') return <OrderForm slug={slug} items={items} lines={lines} set={set} details={d} hasPromoCode={hasPromoCode} preview={!!preview} heading={heading} onBack={() => setStage('shop')} onSent={(s) => { setSent(s); setLines([]); setStage('shop'); }} />;
+
+  return (
+    <div className="pr-shopbox">
+      <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
+      {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
+      {!items.length && <p>No products are listed yet. Please check back soon.</p>}
+      <ul className="pr-grid">
+        {items.map((it) => (
+          <li key={it.id} className={`pr-card${it.availability === 'soldout' ? ' pr-out' : ''}`}>
+            <button type="button" className="pr-open" onClick={() => { tap(it.id); setOpen(it); }}>
+              {it.photo ? <img src={it.photo} alt="" loading="lazy" decoding="async" /> : <span className="pr-noimg" aria-hidden="true" />}
+              <span className="pr-name">{it.name}</span>
+            </button>
+            {(it.tag || it.mode === 'reserve') && <p className="pr-chips">{it.tag && <span className="pr-chip">{TAG[it.tag]}</span>}{it.mode === 'reserve' && <span className="pr-chip">Reserve</span>}</p>}
+            <Price item={it} />
+            {it.availability === 'soldout' ? <p className="pr-soldout">Sold out</p> : <Stepper item={it} qty={qtyOf(lines, it.id)} onSet={(q) => set(it.id, q)} />}
+          </li>
+        ))}
+      </ul>
+      {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
+      {count > 0 && <button type="button" className="btn btn-solid pr-bar" onClick={() => setStage('form')}>{count} {count === 1 ? 'item' : 'items'} · {peso(subtotal)} · Review order</button>}
+      {open && <Detail item={open} qty={qtyOf(lines, open.id)} onSet={(q) => set(open.id, q)} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function Done({ sent, business }: { sent: Sent; business: string }) {
+  return (
+    <div className="pr-done" role="status">
+      <h2 className="pr-h" tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>Order sent to {business}</h2>
+      <p>Your reference: <strong>{sent.reference}</strong></p>
+      <p>Total: <strong>{peso(sent.total)}</strong></p>
+      <p>{business} will contact you to confirm. Please keep your reference.</p>
+      {(sent.pay.length > 0 || sent.payQr) && (
+        <>
+          <h3>How to pay {business}</h3>
+          {sent.payQr && <img className="pr-payqr" src={sent.payQr} alt="Payment QR code" />}
+          <ul className="inv-cash">{sent.pay.map((m, i) => <li key={i}><strong>{m.label}</strong>{m.accountName && <> · {m.accountName}</>} · {m.accountNumber}</li>)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function OrderForm({ slug, items, lines, set, details: d, hasPromoCode, preview, heading, onBack, onSent }: {
+  slug: string; items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; details: PromoView; hasPromoCode: boolean; preview: boolean;
+  heading: RefObject<HTMLHeadingElement | null>; onBack: () => void; onSent: (s: Sent) => void;
+}) {
+  const reserve = lines.some((l) => items.find((i) => i.id === l.itemId)?.mode === 'reserve');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [fulfilment, setFulfilment] = useState<string>(d.fulfilment.length === 1 ? d.fulfilment[0] : '');
+  const [address, setAddress] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [party, setParty] = useState('2');
+  const [notes, setNotes] = useState('');
+  const [codeInput, setCodeInput] = useState('');
+  const [applied, setApplied] = useState<{ code: string; percentOff: number } | null>(null);
+  const [codeMsg, setCodeMsg] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const turnstile = useTurnstile();
+  const { subtotal } = cartTotals(items, lines);
+  const discount = applied ? Math.floor(subtotal * applied.percentOff / 100) : 0;
+
+  async function apply() {
+    setCodeMsg('');
+    try {
+      const res = await fetch(`/api/promo/i/${slug}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: codeInput }) });
+      const body = await res.json().catch(() => null);
+      if (res.ok) { setApplied({ code: codeInput, percentOff: body.percentOff }); setCodeMsg(`Code applied: ${body.percentOff}% off.`); }
+      else { setApplied(null); setCodeMsg(body?.error || 'Something went wrong. Please try again.'); }
+    } catch { setCodeMsg(OFFLINE); }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (preview) return;
+    if (!reserve && !fulfilment) return setError('Please choose delivery or pickup.');
+    if (!turnstile.token) return setError('Please wait for the anti-spam check to finish, then send again.');
+    setSending(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/promo/i/${slug}/order`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          turnstileToken: turnstile.token, name, phone, lines, fulfilment: reserve ? 'reserve' : fulfilment, notes,
+          ...(!reserve && fulfilment === 'delivery' ? { address } : {}),
+          ...(reserve || d.askDate ? { date, time } : {}),
+          ...(reserve ? { partySize: Number(party) } : {}),
+          ...(applied ? { code: applied.code } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok) return onSent(body);
+      setError(body?.error || 'Something went wrong. Please try again.');
+    } catch { setError(OFFLINE); }
+    finally { setSending(false); }
+    turnstile.reset(); // a token works once
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <form className="rsvp pr-form" onSubmit={submit}>
+      <h2 className="pr-h" ref={heading} tabIndex={-1}>Your order</h2>
+      <ul className="pr-lines">
+        {lines.map((l) => { const it = items.find((i) => i.id === l.itemId)!; return (
+          <li key={l.itemId}><span className="pr-name">{it.name}</span><Stepper item={it} qty={l.qty} onSet={(q) => set(it.id, q)} /><span>{peso((it.salePriceCentavos ?? it.priceCentavos) * l.qty)}</span></li>
+        ); })}
+      </ul>
+      <p className="pr-totals">
+        {discount > 0 && <><span>Subtotal {peso(subtotal)}</span><br /><span>Promo code {applied!.percentOff}% off −{peso(discount)}</span><br /></>}
+        <strong>Total {peso(subtotal - discount)}</strong>
+      </p>
+      <button type="button" className="btn" onClick={onBack}>Back to products</button>
+
+      <div><label htmlFor="pr-name">Your name</label><input id="pr-name" type="text" required maxLength={PROMO_LIMITS.name} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></div>
+      <div><label htmlFor="pr-phone">Mobile number</label><input id="pr-phone" type="tel" required maxLength={20} autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+      {reserve ? (
+        <>
+          <p className="pr-note">Your order includes a reservation, so please tell us when you are coming.</p>
+          <div><label htmlFor="pr-date">Reservation date</label><input id="pr-date" type="date" required min={today} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div><label htmlFor="pr-time">Time <span className="rsvp-optional">(optional)</span></label><input id="pr-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+          <div><label htmlFor="pr-party">Number of guests</label><input id="pr-party" type="number" required min={1} max={PROMO_LIMITS.partyMax} inputMode="numeric" value={party} onChange={(e) => setParty(e.target.value)} /></div>
+        </>
+      ) : (
+        <>
+          <fieldset>
+            <legend>How would you like to receive it?</legend>
+            <div className="rsvp-choices">
+              {d.fulfilment.map((f) => <label key={f} className="rsvp-choice"><input type="radio" name="pr-fulfil" required checked={fulfilment === f} onChange={() => setFulfilment(f)} /> {f === 'delivery' ? 'Delivery' : 'Pickup'}</label>)}
+            </div>
+          </fieldset>
+          {fulfilment === 'delivery' && <div><label htmlFor="pr-address">Delivery address</label><textarea id="pr-address" rows={3} required maxLength={300} autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} /></div>}
+          {d.askDate && (
+            <>
+              <div><label htmlFor="pr-date">Preferred date <span className="rsvp-optional">(optional)</span></label><input id="pr-date" type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+              <div><label htmlFor="pr-time">Preferred time <span className="rsvp-optional">(optional)</span></label><input id="pr-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+            </>
+          )}
+        </>
+      )}
+      <div><label htmlFor="pr-notes">Notes <span className="rsvp-optional">(optional)</span></label><textarea id="pr-notes" rows={3} maxLength={PROMO_LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+      {hasPromoCode && (
+        <div>
+          <label htmlFor="pr-code">Promo code <span className="rsvp-optional">(optional)</span></label>
+          <div className="pr-code">
+            <input id="pr-code" type="text" maxLength={20} autoComplete="off" aria-describedby="pr-code-msg" value={codeInput} onChange={(e) => { setCodeInput(e.target.value); setApplied(null); setCodeMsg(''); }} />
+            <button type="button" className="btn" disabled={!codeInput.trim()} onClick={apply}>Apply</button>
+          </div>
+          <p id="pr-code-msg" className="rsvp-note" role="status">{codeMsg}</p>
+        </div>
+      )}
+      {!preview && <div><div ref={turnstile.ref} className="rsvp-turnstile" />{turnstile.error && <p className="rsvp-error">{turnstile.error}</p>}</div>}
+      {error && <p className="rsvp-error" role="alert">{error}</p>}
+      {preview && <p className="pr-note">Preview only: orders cannot be sent from here.</p>}
+      <button type="submit" className="btn btn-solid" disabled={sending || preview}>{sending ? 'Sending…' : d.askDate || reserve ? 'Send request' : 'Send order'}</button>
+    </form>
+  );
+}

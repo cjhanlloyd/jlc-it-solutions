@@ -9,7 +9,7 @@ interface Env { DB: D1Database; ASSETS: Fetcher }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
-  const slug = decodeSegment(url.pathname.match(/^\/i\/([^/]+)\/?$/)?.[1] ?? '');
+  const slug = decodeSegment(url.pathname.match(/^\/[ic]\/([^/]+)\/?$/)?.[1] ?? '');
   const inv = slug ? await findGuestInvitation(env.DB, slug) : null;
   const occasion = inv ? occasionOf(inv.product_type) : null;
   const name = occasion ? occasion.title(JSON.parse(inv.details)) : '';
@@ -18,15 +18,20 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (occasion && inv?.status === 'live') {
     // UTC so the date cannot shift a day; e.g. "June 12, 2027"
     const when = new Date(`${inv.event_date}T00:00:00Z`);
-    title = `${name} — ${isNaN(when.getTime()) ? 'Invitation' : when.toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' })}`;
-    description = inv.product_type === 'wedding_invitation' ? `You're invited to the wedding of ${name}.` : `You're invited to ${name}.`;
+    const day = isNaN(when.getTime()) ? '' : when.toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' });
+    const promo = inv.product_type === 'promo_page';
+    title = promo ? name : `${name} — ${day || 'Invitation'}`;
+    description = promo ? `${JSON.parse(inv.details).message?.split('\n')[0] || 'See our products and send your order.'}${day ? ` Until ${day}.` : ''}`
+      : inv.product_type === 'wedding_invitation' ? `You're invited to the wedding of ${name}.` : `You're invited to ${name}.`;
     const keys: string[] = JSON.parse(inv.photos || '[]');
     const cover = JSON.parse(inv.style || '{}').cover?.photo;
     const shown = keys.includes(cover) ? cover : keys[0];
-    if (shown) image = `${url.origin}/photos/${shown}`;
+    const shownKey = shown || inv.logo_key; // promo pages with no photo preview with their logo
+    if (shownKey) image = `${url.origin}/photos/${shownKey}`;
   } else if (occasion) {
-    title = `${name} — celebration has passed`;
-    description = 'This celebration has already passed.';
+    const promo = inv.product_type === 'promo_page';
+    title = `${name} — ${promo ? 'promo has ended' : 'celebration has passed'}`;
+    description = promo ? 'This promo has ended.' : 'This celebration has already passed.';
   }
 
   const tags = [
