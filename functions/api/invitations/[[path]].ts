@@ -19,7 +19,7 @@ import { audioType, mediaUrl } from '../../../server/media';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
-import { endDateError } from '../../../shared/promo-pages';
+import { endDateError, itemView } from '../../../shared/promo-pages';
 import { photoLimit, tierOf, type Tier } from '../../../shared/tiers';
 
 interface Env {
@@ -563,6 +563,14 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
   // A deactivated or deleted track just means no music; the page still opens
   const track = premium && typeof style.music === 'number'
     ? await env.DB.prepare('SELECT r2_key, title, credit FROM music_tracks WHERE id = ? AND active = 1').bind(style.music).first<any>() : null;
+  // Promo pages: the code itself stays server-side; each live visit counts as a view
+  const promoPage = inv.product_type === 'promo_page';
+  const { promoCode, ...promoDetails } = details;
+  let items: unknown[] = [];
+  if (promoPage) {
+    items = ((await env.DB.prepare("SELECT * FROM campaign_items WHERE invitation_id = ? AND availability != 'hidden' ORDER BY sort_order, id").bind(inv.id).all<any>()).results || []).map(itemView);
+    await env.DB.prepare('INSERT INTO campaign_stats (invitation_id, day, item_id, views) VALUES (?, ?, 0, 1) ON CONFLICT (invitation_id, day, item_id) DO UPDATE SET views = views + 1').bind(inv.id, todayUtc()).run();
+  }
   const g = token ? await env.DB.prepare(
     'SELECT g.id, g.name, g.seats, r.attending, r.party_size, r.kids_count, r.message, r.events FROM invitation_guests g LEFT JOIN rsvps r ON r.guest_id = g.id AND r.invitation_id = g.invitation_id WHERE g.token = ? AND g.invitation_id = ?',
   ).bind(token, inv.id).first<any>() : null;
@@ -570,10 +578,11 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
     ...(g ? { guest: { name: g.name, seats: g.seats, rsvp: g.attending == null ? null : { attending: !!g.attending, partySize: g.party_size, kidsCount: g.kids_count ?? 0, message: g.message ?? '', ...(optionsOf(inv, occasion.label).length ? { events: g.attending ? currentRsvpEvents(g.events, optionsOf(inv, occasion.label)) : null } : {}) } } } : {}),
     state: 'live', tier: tierOf(inv), intro: premium && style.intro !== false,
     music: premium && style.music === 'custom' ? (inv.music_key ? { url: `/photos/${inv.music_key}`, title: inv.music_title || 'Our song', credit: '' } : null)
-      : track ? { url: mediaUrl(track.r2_key), title: track.title, credit: track.credit } : null, productType: inv.product_type, askKids: occasion.askKids, layoutKey: inv.layout_key, colorScheme: parse(inv.color_scheme, {}), details,
+      : track ? { url: mediaUrl(track.r2_key), title: track.title, credit: track.credit } : null, productType: inv.product_type, askKids: occasion.askKids, layoutKey: inv.layout_key, colorScheme: parse(inv.color_scheme, {}), details: promoPage ? promoDetails : details,
     photos: keys.map((k) => `/photos/${k}`),
     giftQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null,
     ...(inv.logo_key ? { logo: `/photos/${inv.logo_key}` } : {}),
+    ...(promoPage ? { items, orderingOpen: todayUtc() <= details.eventDate, hasPromoCode: !!promoCode } : {}),
     style: coverIndex < 0 ? style : { ...style, cover: { ...cover, photo: coverIndex } },
     // Same rule as the RSVP route below: open through the deadline day (UTC)
     rsvpOpen: !details.rsvpDeadline || todayUtc() <= details.rsvpDeadline,

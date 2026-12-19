@@ -76,3 +76,35 @@ export function endDateError(eventDate: string, purchaseDay: string, tier: Tier)
   const max = PROMO_LIMITS.endDays[tier];
   return days > max ? `The promo end date can be at most ${max} days after purchase.` : null;
 }
+
+export type StoredItem = PromoItem & { id: number };
+export type OrderLine = { itemId: number; name: string; qty: number; unitCentavos: number; mode: PromoItem['mode'] };
+export const CODE_ERROR = "That promo code isn't valid.";
+
+export const codeMatches = (promo: { code: string } | undefined, code: unknown): boolean =>
+  !!promo && typeof code === 'string' && code.trim().toUpperCase() === promo.code;
+
+// The server's own price for an order: only item ids and quantities come from the client.
+export function priceOrder(
+  items: StoredItem[], lines: unknown, promo?: { code: string; percentOff: number }, code?: unknown,
+): { ok: true; lines: OrderLine[]; subtotal: number; discount: number; total: number } | { ok: false; error: string } {
+  if (!Array.isArray(lines) || !lines.length || lines.length > PROMO_LIMITS.lines) return { ok: false, error: `Choose 1 to ${PROMO_LIMITS.lines} products.` };
+  const out: OrderLine[] = [];
+  for (const l of lines) {
+    const { itemId, qty } = (l ?? {}) as { itemId?: unknown; qty?: unknown };
+    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > PROMO_LIMITS.qty) return { ok: false, error: `Quantity must be from 1 to ${PROMO_LIMITS.qty}.` };
+    const it = items.find((x) => x.id === itemId);
+    if (!it || it.availability !== 'available') return { ok: false, error: 'A product in your order is not available.' };
+    if (out.some((o) => o.itemId === it.id)) return { ok: false, error: 'Each product can appear only once.' };
+    out.push({ itemId: it.id, name: it.name, qty, unitCentavos: it.salePriceCentavos ?? it.priceCentavos, mode: it.mode });
+  }
+  const subtotal = out.reduce((s, l) => s + l.unitCentavos * l.qty, 0);
+  const wanted = typeof code === 'string' && code.trim() !== '';
+  if (wanted && !codeMatches(promo, code)) return { ok: false, error: CODE_ERROR };
+  const discount = wanted && promo ? Math.floor(subtotal * promo.percentOff / 100) : 0;
+  return { ok: true, lines: out, subtotal, discount, total: subtotal - discount };
+}
+
+type ItemRow = { id: number; name: string; description: string; price_centavos: number; sale_price_centavos: number | null; tag: PromoItem['tag']; availability: PromoItem['availability']; mode: PromoItem['mode']; photo_key: string | null };
+export const itemOf = (r: ItemRow): StoredItem => ({ id: r.id, name: r.name, description: r.description, priceCentavos: r.price_centavos, salePriceCentavos: r.sale_price_centavos, tag: r.tag, availability: r.availability, mode: r.mode });
+export const itemView = (r: ItemRow) => ({ ...itemOf(r), photo: r.photo_key ? `/photos/${r.photo_key}` : null });
