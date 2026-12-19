@@ -135,3 +135,13 @@ export function insightsOf(stats: StatRow[], orders: OrderRow[], names: Record<n
 
 // A stored phone as a tel:/sms: number: 639… and other country codes need a plus; a local number starting with 0 is dialled as stored.
 export const dialOf = (phone: string): string => (phone.startsWith('0') ? phone : `+${phone}`);
+
+// Philippine time is UTC+8 with no DST. A promo runs until its end date and time there (the whole date when no time is set).
+const PH_MS = 8 * 3600_000;
+export const phToday = (now: Date): string => new Date(now.getTime() + PH_MS).toISOString().slice(0, 10);
+export function promoOpen(details: { eventDate: string; eventTime?: string }, now: Date): boolean {
+  const end = details.eventTime
+    ? Date.parse(`${details.eventDate}T${details.eventTime}:00Z`)
+    : Date.parse(`${details.eventDate}T00:00:00Z`) + 86_400_000;
+  return now.getTime() < end - PH_MS;
+}

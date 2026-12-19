@@ -19,7 +19,7 @@ import { audioType, mediaUrl } from '../../../server/media';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
-import { endDateError, itemView } from '../../../shared/promo-pages';
+import { endDateError, itemView, promoOpen } from '../../../shared/promo-pages';
 import { photoLimit, tierOf, type Tier } from '../../../shared/tiers';
 
 interface Env {
@@ -304,7 +304,7 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
     if (logo !== undefined) logoKey = await putPhoto(env, invitationId, 'logo', logo as string);
     await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
       .bind(JSON.stringify(keys), JSON.stringify(coverIndexToKey(sv.style, keys)), giftKey, logoKey, invitationId).run();
-    start = await provider.start({ id: orderId, reference, amountCentavos: total, email, itemName: `${occasion.label} invitation: ${design.name}` }, { env, origin });
+    start = await provider.start({ id: orderId, reference, amountCentavos: total, email, itemName: isPromo ? `Promo Page: ${design.name}` : `${occasion.label} invitation: ${design.name}` }, { env, origin });
     if (start.kind === 'redirect') await env.DB.prepare('UPDATE orders SET paymongo_checkout_id = ? WHERE id = ?').bind(start.providerRef, orderId).run();
   } catch (e) {
     console.error('checkout failed:', e instanceof Error ? e.message : e);
@@ -582,7 +582,7 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
     photos: keys.map((k) => `/photos/${k}`),
     giftQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null,
     ...(inv.logo_key ? { logo: `/photos/${inv.logo_key}` } : {}),
-    ...(promoPage ? { items, orderingOpen: todayUtc() <= details.eventDate, hasPromoCode: !!promoCode } : {}),
+    ...(promoPage ? { items, orderingOpen: promoOpen(details, new Date()), hasPromoCode: !!promoCode } : {}),
     style: coverIndex < 0 ? style : { ...style, cover: { ...cover, photo: coverIndex } },
     // Same rule as the RSVP route below: open through the deadline day (UTC)
     rsvpOpen: !details.rsvpDeadline || todayUtc() <= details.rsvpDeadline,

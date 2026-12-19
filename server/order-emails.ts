@@ -24,6 +24,7 @@ const INTRO: Record<NotifyKind, [subject: string, message: string]> = {
   review: ['Customer reviewed a proof', 'A customer reviewed their design proof.'],
   new_order: ['New order', 'A new order was placed.'],
 };
+const PROMO_LIVE: [string, string] = ['Your Promo Page is live', 'Your Promo Page is now live. Add your products on the manage page (Products tab) before you share it. Share the promo link with your customers, and keep the manage link private. You can also sign in to My account with this email to manage your Promo Page.'];
 const CONFIRMED_CUSTOM = "Your payment is confirmed. Our designer will start on your invitation now, and you'll receive a proof to review.";
 
 export async function notify(db: D1Database, request: Request, orderId: number, kind: NotifyKind, extra: { trackingToken?: string; reason?: string; decision?: string; note?: string } = {}): Promise<void> {
@@ -36,7 +37,8 @@ export async function notify(db: D1Database, request: Request, orderId: number, 
     if (!o) return;
     const origin = new URL(request.url).origin;
     const orderLink = `${origin}/order/${o.reference}${kind === 'placed' && extra.trackingToken ? `#${extra.trackingToken}` : ''}`;
-    const [subject, intro] = INTRO[kind];
+    const promo = o.product_type === 'promo_page';
+    const [subject, intro] = promo && kind === 'delivered' ? PROMO_LIVE : INTRO[kind];
     const message = kind === 'confirmed' && o.package_kind === 'custom' ? CONFIRMED_CUSTOM : intro;
     // "Key: value" lines: the HTML builder renders them as a table and keeps every URL
     const lines = [
@@ -99,7 +101,7 @@ export async function notify(db: D1Database, request: Request, orderId: number, 
       const proof = o.package_kind === 'custom' ? await db.prepare('SELECT kind, url FROM order_proofs WHERE order_id = ? ORDER BY round DESC LIMIT 1').bind(orderId).first<any>() : null;
       const approved = proof && `Approved design: ${proof.kind === 'link' ? proof.url : 'view it on your order page'}`;
       await emailAndRotateToken(db, smtp, request, o.invitation_id, (token) => ({
-        ...mail, body: body([...(approved ? [approved] : []), `Guest link: ${origin}/i/${o.slug}`, `Manage link: ${origin}/manage#${token}`]),
+        ...mail, body: body([...(approved ? [approved] : []), promo ? `Promo page link: ${origin}/c/${o.slug}` : `Guest link: ${origin}/i/${o.slug}`, `Manage link: ${origin}/manage#${token}`]),
       }));
     } else {
       await sendSmtpEmail(db, smtp, { ...mail, body: body([]) }, request);

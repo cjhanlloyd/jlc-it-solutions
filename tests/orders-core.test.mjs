@@ -274,3 +274,24 @@ test('custom delivered email links the latest proof; template one does not', asy
   await E.notify(db, req, 1, 'delivered');
   assert.match(sent(), /Approved design[^]*?view it on your order page/);
 });
+
+test('delivered email: invitation wording is unchanged, a promo page gets promo wording and the /c/ link', async () => {
+  const { db } = await seed();
+  enableSmtp(db);
+  db.exec.exec("UPDATE orders SET status = 'for_review'");
+  await O.deliver(db, 1, { actor: 'a' });
+  globalThis.SMTP_SENT = [];
+  await E.notify(db, req, 1, 'delivered');
+  const wedding = sent();
+  assert.match(wedding, /Your invitation is live/);
+  assert.ok(wedding.includes('https://jlc.example/i/ana-ben'));
+  assert.match(wedding, /RSVP/);
+  db.exec.exec("UPDATE products_designs SET product_type = 'promo_page'");
+  globalThis.SMTP_SENT = [];
+  await E.notify(db, req, 1, 'delivered');
+  const promo = sent();
+  assert.match(promo, /Your Promo Page is live/);
+  assert.ok(promo.includes('https://jlc.example/c/ana-ben') && !promo.includes('/i/ana-ben'));
+  assert.ok(promo.includes('https://jlc.example/manage#'));
+  assert.ok(!/RSVP|guest|invitation/i.test(promo.replace(/https?:\S+/g, '')));
+});

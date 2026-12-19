@@ -6,7 +6,7 @@ import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/gu
 import { notifyPromoOrder } from '../../../server/order-emails';
 import { sha256 } from '../../../server/crypto';
 import { turnstileError } from '../../../server/turnstile';
-import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, priceOrder, PROMO_LIMITS, validateItem } from '../../../shared/promo-pages';
+import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, phToday, priceOrder, PROMO_LIMITS, promoOpen, validateItem } from '../../../shared/promo-pages';
 import { tierOf } from '../../../shared/tiers';
 
 interface Env { DB: D1Database; PHOTOS: R2Bucket; TURNSTILE_SECRET_KEY?: string }
@@ -150,7 +150,7 @@ async function order(request: Request, env: Env, inv: any, body: any, waitUntil:
   const spam = await turnstileError(request, env.TURNSTILE_SECRET_KEY, body.turnstileToken);
   if (spam) return spam;
   const details = parse(inv.details, {});
-  if (inv.status !== 'live' || todayUtc() > details.eventDate) return json({ error: 'This promo has ended.' }, 400);
+  if (inv.status !== 'live' || !promoOpen(details, new Date())) return json({ error: 'This promo has ended.' }, 400);
   const bad = (error: string) => json({ error }, 400);
 
   const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -167,7 +167,7 @@ async function order(request: Request, env: Env, inv: any, body: any, waitUntil:
 
   const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
   // A date must fall between today and the promo's end date
-  const dateError = (d: string) => (d < todayUtc() ? 'Please choose today or a later date.' : d > details.eventDate ? 'Please choose a date on or before the promo end date.' : '');
+  const dateError = (d: string) => (d < phToday(new Date()) ? 'Please choose today or a later date.' : d > details.eventDate ? 'Please choose a date on or before the promo end date.' : '');
   const reserve = priced.lines.some((l) => l.mode === 'reserve');
   let fulfilment: string = body.fulfilment, date: string | null = null, time: string | null = null, party: number | null = null;
   const address = text(body.address, 300);
