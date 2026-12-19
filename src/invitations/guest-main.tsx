@@ -4,11 +4,12 @@ import { createRoot } from 'react-dom/client';
 import { LIMITS } from '../../shared/invitation-fields';
 import type { InvitationStyle } from '../../shared/invitation-style';
 import { occasionOf } from '../../shared/occasions';
-import IntroCover from './IntroCover';
 import InvitationView from './InvitationView';
 import MusicToggle, { type Music } from './MusicToggle';
 import { Ornament, schemeVars, type Scheme } from './parts';
-import { effectiveScheme } from './style-render';
+import { coverFor, effectiveScheme } from './style-render';
+import OpeningStage from './openings/Stage';
+import type { LayoutKey } from './layouts';
 import { seatOptions } from './customer-ui';
 import { useTurnstile } from './turnstile';
 import { eventOptions, type Extras } from '../../shared/extras';
@@ -258,11 +259,11 @@ function Guest() {
       setBusyId(null);
     }
   }
-  // Once the cover is gone the invitation is no longer inert, so focus can move into it.
+  // Once the opening is gone the invitation is no longer inert, so focus moves to its heading (the page itself without one).
   useEffect(() => {
     if (!opened) return;
-    const main = document.querySelector<HTMLElement>('.inv-root main');
-    if (main) { main.tabIndex = -1; main.focus({ preventScroll: true }); }
+    const target = document.querySelector<HTMLElement>('.inv-root main h1') ?? document.querySelector<HTMLElement>('.inv-root main');
+    if (target) { target.tabIndex = -1; target.focus({ preventScroll: true }); }
   }, [opened]);
   // After a reply with a guest link the entry pass may now exist: refetch quietly, keeping the page as it is on failure
   const refreshGuest = () => {
@@ -283,7 +284,8 @@ function Guest() {
     case 'live': {
       // Cover and music sit outside InvitationView, so studio and admin previews never show them
       const scheme = effectiveScheme(data.colorScheme, data.style ?? {});
-      const card = data.intro && data.productType !== 'promo_page' ? occasionOf(data.productType)?.card(data.details) : undefined;
+      const promo = data.productType === 'promo_page';
+      const card = data.intro ? occasionOf(data.productType)?.card(data.details) : undefined;
       const item = reserving;
       const premium = data.tier === 'premium'; // the server already strips these for Standard; this is the second guard
       const boothOn = premium && !!data.extras?.booth?.enabled;
@@ -308,11 +310,13 @@ function Guest() {
       const boothCard = occasionOf(data.productType)?.card(data.details);
       return (
         <>
-          {card && <IntroCover card={card} scheme={scheme} greeting={data.guest?.name} onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
+          {card && <OpeningStage layoutKey={data.layoutKey as LayoutKey} card={card} scheme={scheme} style={data.style ?? {}} cover={coverFor(data.style, data.photos).cover?.url}
+            age={typeof data.details?.age === 'number' ? data.details.age : undefined} greeting={data.guest?.name} mode={promo ? 'auto' : 'tap'}
+            onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
           <div inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
-          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={data.productType === 'promo_page' ? { ...data.details, logo: data.logo, ended: !data.orderingOpen } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
-            rsvpSlot={data.productType === 'promo_page'
+          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
+            rsvpSlot={promo
               ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} />
               : <>
               {data.guest && <p className="rsvp-dear">Dear {data.guest.name},</p>}

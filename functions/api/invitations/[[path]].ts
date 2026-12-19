@@ -576,7 +576,7 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
   ).bind(token, inv.id).first<any>() : null;
   return json({
     ...(g ? { guest: { name: g.name, seats: g.seats, rsvp: g.attending == null ? null : { attending: !!g.attending, partySize: g.party_size, kidsCount: g.kids_count ?? 0, message: g.message ?? '', ...(optionsOf(inv, occasion.label).length ? { events: g.attending ? currentRsvpEvents(g.events, optionsOf(inv, occasion.label)) : null } : {}) } } } : {}),
-    state: 'live', tier: tierOf(inv), intro: premium && style.intro !== false,
+    state: 'live', tier: tierOf(inv), intro: (premium || promoPage) && style.intro !== false, // promo pages open on both tiers
     music: premium && style.music === 'custom' ? (inv.music_key ? { url: `/photos/${inv.music_key}`, title: inv.music_title || 'Our song', credit: '' } : null)
       : track ? { url: mediaUrl(track.r2_key), title: track.title, credit: track.credit } : null, productType: inv.product_type, askKids: occasion.askKids, layoutKey: inv.layout_key, colorScheme: parse(inv.color_scheme, {}), details: promoPage ? promoDetails : details,
     photos: keys.map((k) => `/photos/${k}`),

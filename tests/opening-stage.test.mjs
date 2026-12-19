@@ -1,0 +1,63 @@
+// The opening stage: timing plan, scene fallback, static render and who fires onOpen/onDone. Run: node --test tests/opening-stage.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+
+const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/opening-stage', import.meta.url));
+await build({
+  entryPoints: [fileURLToPath(new URL('../src/invitations/openings/Stage.tsx', import.meta.url))],
+  bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
+});
+const { default: OpeningStage, Default, openingPlan, loadScene, openingControl } = await import(pathToFileURL(`${outdir}/Stage.mjs`).href);
+
+const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
+const card = { kicker: 'Together with their families', headline: 'Maria & Juan', subline: '', dateLine: 'Saturday, June 12, 2027', venueLine: '' };
+
+test('openingPlan: tap waits, auto does not; reduced motion rests; scene length clamped per mode', () => {
+  assert.deepEqual(openingPlan({ mode: 'tap', reducedMotion: false, sceneMs: 900 }), { waitForTap: true, playMs: 900, capMs: 4000, fadeMs: 300 });
+  assert.deepEqual(openingPlan({ mode: 'auto', reducedMotion: false, sceneMs: 900 }), { waitForTap: false, playMs: 900, capMs: 4000, fadeMs: 300 });
+  assert.deepEqual(openingPlan({ mode: 'tap', reducedMotion: true, sceneMs: 900 }), { waitForTap: true, playMs: 0, capMs: 4000, fadeMs: 200 });
+  assert.equal(openingPlan({ mode: 'tap', reducedMotion: false, sceneMs: 5000 }).playMs, 2200);
+  assert.equal(openingPlan({ mode: 'auto', reducedMotion: false, sceneMs: 5000 }).playMs, 1800);
+});
+
+test('a layout with no scene, a rejected import or a module without a component resolves to Default', async () => {
+  assert.equal((await loadScene('classic', {})).default, Default);
+  assert.equal((await loadScene('classic', { classic: () => Promise.reject(new Error('chunk failed')) })).default, Default);
+  assert.equal((await loadScene('classic', { classic: () => { throw new Error('sync'); } })).default, Default);
+  assert.equal((await loadScene('classic', { classic: async () => ({}) })).default, Default);
+  const Scene = () => null;
+  assert.equal((await loadScene('classic', { classic: async () => ({ default: Scene, ms: 1200 }) })).default, Scene);
+});
+
+const stage = (over = {}) => createElement(OpeningStage, { layoutKey: 'classic', card, scheme, style: {}, greeting: 'Tita Lorna', mode: 'tap', onOpen() {}, onDone() {}, ...over });
+
+test('the stage renders a dialog with Skip, the headline and the greeting (Default while the scene loads)', () => {
+  const html = renderToStaticMarkup(stage());
+  for (const s of ['role="dialog"', 'aria-modal="true"', '>Skip</button>', 'Maria &amp; Juan', 'Dear Tita Lorna,', 'Open invitation', 'M&amp;J']) assert.ok(html.includes(s), s);
+  const auto = renderToStaticMarkup(stage({ mode: 'auto', greeting: undefined }));
+  assert.ok(auto.includes('>Skip</button>') && !auto.includes('Open invitation'));
+});
+
+test('onOpen (music) fires once on the opening tap in tap mode, never in auto; Skip ends at once and onDone fires once', () => {
+  const calls = [];
+  const c = openingControl('tap', () => calls.push('open'), () => calls.push('done'), () => calls.push('play'));
+  c.open(); c.open();
+  assert.deepEqual(calls, ['open', 'play']);
+  c.skip(); c.finish(); c.skip();
+  assert.deepEqual(calls, ['open', 'play', 'done']);
+
+  const a = [];
+  const auto = openingControl('auto', () => a.push('open'), () => a.push('done'), () => a.push('play'));
+  auto.open(); auto.skip(); auto.finish();
+  assert.deepEqual(a, ['done']);
+
+  // Skipping before opening is still the tap that gets the guest in, so it starts the music once
+  const s = [];
+  const early = openingControl('tap', () => s.push('open'), () => s.push('done'), () => s.push('play'));
+  early.skip(); early.open();
+  assert.deepEqual(s, ['open', 'done']);
+});

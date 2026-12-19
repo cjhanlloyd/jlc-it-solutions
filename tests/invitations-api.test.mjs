@@ -698,3 +698,25 @@ test('a debut typed in the studio checks out and saves once its draft is checked
   assert.equal(m.status, 200, JSON.stringify(await m.clone().json()));
   assert.deepEqual(JSON.parse(inv().details).roses, ['Carla']);
 });
+
+// --- Who gets an opening: invitations only on Premium; promo pages on both tiers; style.intro === false turns either off ---
+test('intro: Premium invitations and promo pages of either tier, unless style.intro is false', async () => {
+  const intro = async (tier, promo, style = {}) => {
+    sql('DELETE FROM invitations'); sql('DELETE FROM orders');
+    live();
+    if (promo) {
+      sql("INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type) VALUES (9, 'promo', 'Promo', 'noel', 49900, '[]', 1, 0, 'promo_page') ON CONFLICT DO NOTHING");
+      sql(`UPDATE invitations SET design_id = 9, details = '{"businessName":"Tita Cakes","headline":"Merry Christmas","eventDate":"2027-06-12"}' WHERE id = 1`);
+    }
+    sql('UPDATE invitations SET tier = ?, style = ? WHERE id = 1', tier, JSON.stringify(style));
+    const body = await (await get('/api/invitations/i/maria-and-juan-abc123')).json();
+    assert.equal(body.state, 'live');
+    return body.intro;
+  };
+  assert.equal(await intro('standard', true), true);
+  assert.equal(await intro('standard', false), false);
+  assert.equal(await intro('premium', false), true);
+  assert.equal(await intro('premium', false, { intro: false }), false);
+  assert.equal(await intro('standard', true, { intro: false }), false);
+  assert.equal(await intro('premium', true, { intro: false }), false);
+});
