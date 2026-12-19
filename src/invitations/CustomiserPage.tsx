@@ -11,7 +11,8 @@ import { formOf } from './forms';
 import { restoreDraft } from './forms/restore';
 import { effectiveScheme } from './style-render';
 import type { InvitationStyle } from '../../shared/invitation-style';
-import { draftEntries, parseDraft } from './studio/draft';
+import { draftEntries, parseDraft, serializeDraft } from './studio/draft';
+import { clearSlug, loadMedia, saveMedia, tagOrder } from './studio/media-store';
 import { reviewRows, switchTo } from './studio/review';
 import StudioTabs, { type StudioTab } from './studio/StudioTabs';
 import DesignTab from './studio/DesignTab';
@@ -67,6 +68,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   const [giftQr, setGiftQr] = React.useState<string | null>(null); // never autosaved, like photos
   const [logo, setLogo] = React.useState<string | null>(null); // promo pages only; never autosaved
   const [awaitPhotos, setAwaitPhotos] = React.useState(!!saved?.hadPhotos);
+  const [mediaNote, setMediaNote] = React.useState(''); // some photos did not fit on this device
+  const [mediaLoaded, setMediaLoaded] = React.useState(false); // saving waits until the stored media was read, so it is not overwritten
   const [email, setEmail] = React.useState(saved?.email ?? '');
   const [name, setName] = React.useState(saved?.name ?? '');
   const [phone, setPhone] = React.useState(saved?.phone ?? '');
@@ -92,15 +95,23 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
 
   React.useEffect(() => {
     let alive = true;
-    fetchDesigns()
-      .then((all) => {
+    // Photos, cover, gift QR and logo come back from this device; a tagged order's text draft too when the session one is gone.
+    Promise.all([fetchDesigns(), loadMedia(slug)])
+      .then(([all, m]) => {
         if (!alive) return;
+        const back = saved ?? (m?.draft ? parseDraft(m.draft, slug) : null);
+        if (m) {
+          setPhotos(m.photos); setGiftQr(m.giftQr); setLogo(m.logo);
+          if (!saved && back) { setEmail(back.email); setName(back.name ?? ''); setPhone(back.phone ?? ''); setAttire(back.attire ?? {}); setGallery(back.gallery ?? 'grid'); setAwaitPhotos(false); }
+          setStyle((c) => ({ ...(!saved && back ? back.style : c), ...(m.cover ? { cover: m.cover } : {}) }));
+        }
+        setMediaLoaded(true);
         setDesigns(all);
         const d = all.find((x) => x.slug === slug);
         if (d) document.title = `Customise ${d.name} | JLC Solutions`;
-        if (d) setDraft((c: any) => c ?? (formOf(d.productType) ? restoreDraft(saved, slug, formOf(d.productType)!) : null));
-        const keep = saved && (d?.colorSchemes.some((s) => s.name === saved.scheme) || (saved.scheme === 'Custom' && saved.style.colors));
-        if (d) setScheme(keep ? saved!.scheme : d.colorSchemes[0]?.name ?? '');
+        if (d) setDraft((c: any) => c ?? (formOf(d.productType) ? restoreDraft(back, slug, formOf(d.productType)!) : null));
+        const keep = back && (d?.colorSchemes.some((s) => s.name === back.scheme) || (back.scheme === 'Custom' && back.style.colors));
+        if (d) setScheme(keep ? back!.scheme : d.colorSchemes[0]?.name ?? '');
       })
       .catch(() => { if (alive) setDesigns('offline'); });
     return () => { alive = false; };
@@ -115,6 +126,24 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
     }, 500);
     return () => clearTimeout(t);
   }, [cur, draft, scheme, style, email, name, phone, photos.length > 0, awaitPhotos, attire, gallery]);
+
+  // Keep the media on this device (not the session) until the order is paid; if it does not all fit, keep what does.
+  React.useEffect(() => {
+    if (!mediaLoaded) return;
+    let alive = true;
+    const t = setTimeout(async () => {
+      if (!photos.length && !giftQr && !logo) return void clearSlug(cur);
+      const cover = style.cover;
+      let n = photos.length;
+      let r = await saveMedia(cur, { photos, cover, giftQr, logo });
+      while (r === 'quota' && n > 0) { // shortcut: drops photos one at a time, fine for the few photos allowed
+        n--;
+        r = await saveMedia(cur, { photos: photos.slice(0, n), cover: cover && cover.photo < n ? cover : undefined, giftQr: null, logo: null });
+      }
+      if (alive) setMediaNote(n < photos.length ? `We could only keep ${n} of your photos on this device. Please re-add the rest.` : '');
+    }, 500);
+    return () => { alive = false; clearTimeout(t); };
+  }, [mediaLoaded, cur, photos, style.cover, giftQr, logo]);
 
   // A discount belongs to one design and package: check it again when either changes, or drop it with a note
   const promoRef = React.useRef(promo);
@@ -228,6 +257,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
           for (const k of Object.keys(sessionStorage)) if (k.startsWith(DRAFT_KEY)) sessionStorage.removeItem(k);
           sessionStorage.setItem(orderKey(data.reference), data.trackingToken);
         } catch { /* private mode: the order email has the tracking link */ }
+        await tagOrder(cur, data.reference, serializeDraft({ slug: cur, draft, scheme: chosen?.name ?? '', style, email, name, phone, photos, attire, gallery }));
         go('/order/' + data.reference);
         return;
       }
@@ -262,6 +292,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
 
           <div hidden={review} className="space-y-6">
             {awaitPhotos && <Alert kind="info">Your details were restored. Please re-add your photos.</Alert>}
+            {mediaNote && <Alert kind="info">{mediaNote}</Alert>}
             <StudioTabs tab={tab} setTab={(t) => { setTab(t); setError(''); }} />
             {!review && error && <Alert>{error}</Alert>}
             <div id="studio-details" tabIndex={-1} role="region" aria-label={TAB_NAMES.details} className="focus:outline-none space-y-6" hidden={tab !== 'details'}>
