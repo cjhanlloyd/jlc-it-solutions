@@ -22,7 +22,7 @@ export type ReviewRow = { label: string; value: string; tab: StudioTab; edit?: s
 type ReviewInput = {
   design: string; pkg: { name: string; kind: Package['kind'] }; price: string; scheme: string; style: InvitationStyle; photos: number;
   title: string; date: string; venue: string; notes: string;
-  tier?: Tier; trackTitle?: string; // trackTitle: the chosen music track's title, when known
+  tier?: Tier; promo?: boolean; trackTitle?: string; // trackTitle: the chosen music track's title, when known
 };
 
 const longDate = (d: string) =>
@@ -43,7 +43,7 @@ export function reviewRows(i: ReviewInput): ReviewRow[] {
         : 'Off',
     },
     { label: 'Photos', value: `${i.photos} of ${photoLimit(tier)}`, tab: 'photos' },
-    ...(tier === 'premium' ? [
+    ...(tier === 'premium' && !i.promo ? [
       { label: 'Opening animation', value: i.style.intro === false ? 'Off' : 'On', tab: 'design' as const },
       { label: 'Music', value: i.style.music === undefined ? 'None' : i.trackTitle ?? 'Selected track', tab: 'design' as const },
     ] : []),

@@ -22,6 +22,8 @@ import GalleryPicker from './features/GalleryPicker';
 import type { GalleryLayout } from '../../shared/extras';
 import { useTracks } from './studio/PremiumExtras';
 import { forTier, photoLimit, tierOf } from '../../shared/tiers';
+import { PROMO_LIMITS, endDateError } from '../../shared/promo-pages';
+import Shop from '../promo/Shop';
 import PreviewFrame from './studio/PreviewFrame';
 
 import { resolveOrderPackage } from '../../shared/packages';
@@ -63,6 +65,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   const [attire, setAttire] = React.useState<Attire>(saved?.attire ?? {}); // attire motif, palette and notes; sent as extras
   const [gallery, setGallery] = React.useState<GalleryLayout>(saved?.gallery ?? 'grid'); // sent as extras.gallery.layout
   const [giftQr, setGiftQr] = React.useState<string | null>(null); // never autosaved, like photos
+  const [logo, setLogo] = React.useState<string | null>(null); // promo pages only; never autosaved
   const [awaitPhotos, setAwaitPhotos] = React.useState(!!saved?.hadPhotos);
   const [email, setEmail] = React.useState(saved?.email ?? '');
   const [name, setName] = React.useState(saved?.name ?? '');
@@ -79,7 +82,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   const turnstile = useTurnstile();
   const pkgNow = Array.isArray(designs) ? resolveOrderPackage(designs.find((x) => x.slug === cur)?.packages ?? [], packageKey) : null;
   const tierNow = tierOf(pkgNow);
-  const tracks = useTracks(tierNow === 'premium'); // lazily, once, only for Premium
+  const isPromoNow = Array.isArray(designs) && designs.find((x) => x.slug === cur)?.productType === 'promo_page';
+  const tracks = useTracks(tierNow === 'premium' && !isPromoNow); // lazily, once, only for Premium
   const visited = React.useRef([slug]); // every design shown here; each keeps the latest draft (state is per occasion)
   const focusNext = React.useRef<string | null>(null); // element to focus after the next render (entering or leaving Review)
   const saveDraft = (state: Parameters<typeof draftEntries>[2]) => {
@@ -152,6 +156,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   const tier = tierOf(pkg);
   const limit = photoLimit(tier);
   const out = forTier(style, tier); // a Standard design never sends Premium extras, even if picked on a Premium one before switching
+  const isPromo = design.productType === 'promo_page';
   const check = form.check(draft);
   const siblings = (designs as Design[]).filter((d) => d.productType === design.productType);
 
@@ -167,7 +172,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
 
   // Details (and designer notes) must be valid before Review; any problem sends the customer to the Details tab.
   const detailsProblem = () =>
-    check.ok === false ? `Please fix this first: ${check.error}.` : pkg.kind === 'custom' && !notes.trim() ? 'Please add notes for the designer.' : '';
+    check.ok === false ? `Please fix this first: ${check.error}.`
+      : isPromo && check.ok && endDateError(check.details.eventDate, new Date().toISOString().slice(0, 10), tier) ? `Please fix this first: ${endDateError(check.details.eventDate, new Date().toISOString().slice(0, 10), tier)}` : pkg.kind === 'custom' && !notes.trim() ? 'Please add notes for the designer.' : '';
   const photosProblem = () => (photos.length > limit ? `Standard designs take up to ${limit} photos: remove ${photos.length - limit} to continue.` : '');
   const toPhotos = (msg: string) => { focusNext.current = 'studio-photos'; setReview(false); setTab('photos'); setView('edit'); setError(msg); window.scrollTo({ top: 0 }); };
   const toDetails = (msg: string) => { focusNext.current = 'studio-details'; setReview(false); setTab('details'); setView('edit'); setError(msg); window.scrollTo({ top: 0 }); };
@@ -214,7 +220,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
       const res = await fetch('/api/invitations/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ designSlug: cur, packageKey: pkg!.key, colorScheme: chosen?.name, style: out, details: check.ok ? check.details : draft, photos, ...(giftQr ? { giftQr } : {}), ...(cleanAttire(attire) || gallery !== 'grid' ? { extras: { ...(cleanAttire(attire) ? { attire: cleanAttire(attire) } : {}), ...(gallery !== 'grid' ? { gallery: { layout: gallery } } : {}) } } : {}), email, name, phone, ...(pkg!.kind === 'custom' ? { designerNotes: notes.trim() } : {}), ...(promo ? { promoCode: promo.code } : {}), termsAccepted: true, turnstileToken: turnstile.token }),
+        body: JSON.stringify({ designSlug: cur, packageKey: pkg!.key, colorScheme: chosen?.name, style: out, details: check.ok ? check.details : draft, photos, ...(giftQr ? { giftQr } : {}), ...(isPromo && logo ? { logo } : {}), ...(cleanAttire(attire) || gallery !== 'grid' ? { extras: { ...(cleanAttire(attire) ? { attire: cleanAttire(attire) } : {}), ...(gallery !== 'grid' ? { gallery: { layout: gallery } } : {}) } } : {}), email, name, phone, ...(pkg!.kind === 'custom' ? { designerNotes: notes.trim() } : {}), ...(promo ? { promoCode: promo.code } : {}), termsAccepted: true, turnstileToken: turnstile.token }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.reference) {
@@ -236,7 +242,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
 
   const details = check.ok ? check.details : null;
   const rows = details ? reviewRows({
-    design: design.name, pkg, price: peso(pkg.priceCentavos), scheme: chosen?.name ?? '', style: out, photos: photos.length, tier, trackTitle: Array.isArray(tracks) ? tracks.find((t) => t.id === out.music)?.title : undefined,
+    design: design.name, pkg, price: peso(pkg.priceCentavos), scheme: chosen?.name ?? '', style: out, photos: photos.length, tier, promo: isPromo, trackTitle: Array.isArray(tracks) ? tracks.find((t) => t.id === out.music)?.title : undefined,
     title: occasionOf(design.productType)?.title(details) ?? '', date: details.eventDate ?? '', venue: (details.ceremony ?? details.venue)?.name ?? '', notes: notes.trim(),
   }) : [];
   const submitCls = `w-full inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer disabled:opacity-60 ${btn}`;
@@ -251,7 +257,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
               <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design
             </Link>
             <h1 className="text-2xl font-extrabold text-slate-900 font-display">{design.name}</h1>
-            <p className="text-sm text-slate-600">Package: {pkg.name} — <PriceTag price={pkg.priceCentavos} list={pkg.listPriceCentavos} /> · one-time payment · your invitation stays online until {tier === 'premium' ? '12 months' : '6 months'} after the event</p>
+            <p className="text-sm text-slate-600">Package: {pkg.name} — {isPromo && 'Launch price '}<PriceTag price={pkg.priceCentavos} list={pkg.listPriceCentavos} /> · one-time payment · {isPromo ? `your promo page stays online until ${PROMO_LIMITS.purgeDays} days after it ends` : `your invitation stays online until ${tier === 'premium' ? '12 months' : '6 months'} after the event`}</p>
           </div>
 
           <div hidden={review} className="space-y-6">
@@ -259,17 +265,17 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
             <StudioTabs tab={tab} setTab={(t) => { setTab(t); setError(''); }} />
             {!review && error && <Alert>{error}</Alert>}
             <div id="studio-details" tabIndex={-1} role="region" aria-label={TAB_NAMES.details} className="focus:outline-none space-y-6" hidden={tab !== 'details'}>
-              <form.Form draft={draft} onChange={setDraft} />
-              <section aria-labelledby="studio-attire-h" className="space-y-3 border-t border-slate-200 pt-6">
+              <form.Form draft={draft} onChange={setDraft} logo={logo} onLogo={setLogo} qr={giftQr} onQr={setGiftQr} maxDays={PROMO_LIMITS.endDays[tier]} />
+              {!isPromo && <section aria-labelledby="studio-attire-h" className="space-y-3 border-t border-slate-200 pt-6">
                 <h3 id="studio-attire-h" className="text-sm font-extrabold text-slate-900 font-display">Attire &amp; motif (optional)</h3>
                 <p className="text-xs text-slate-600">Tell guests what to wear. You can add sample photos after your invitation is live.</p>
                 <AttireFields value={attire} onChange={setAttire} dressCode={draft.dressCode ?? ''} onDressCode={(v) => setDraft({ ...draft, dressCode: v })} idPrefix="studio-attire" />
-              </section>
-              <section aria-labelledby="studio-gifts-h" className="space-y-3 border-t border-slate-200 pt-6">
+              </section>}
+              {!isPromo && <section aria-labelledby="studio-gifts-h" className="space-y-3 border-t border-slate-200 pt-6">
                 <h3 id="studio-gifts-h" className="text-sm font-extrabold text-slate-900 font-display">Gifts (optional)</h3>
                 <p className="text-xs text-slate-600">You can add a wish list and cash gift accounts after your invitation is live.</p>
                 <GiftsFields note={draft.giftsNote ?? ''} onNote={(v) => setDraft({ ...draft, giftsNote: v })} qr={giftQr} onQr={setGiftQr} idPrefix="studio-gifts" />
-              </section>
+              </section>}
               {pkg.kind === 'custom' && (
                 <div className="space-y-1 border-t border-slate-200 pt-6">
                   <label htmlFor="designer-notes" className="block text-sm font-extrabold text-slate-900 font-display">Notes for the designer *</label>
@@ -282,8 +288,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
             </div>
             <div id="studio-design" tabIndex={-1} role="region" aria-label={TAB_NAMES.design} className="focus:outline-none space-y-6" hidden={tab !== 'design'}>
               <DesignTab designs={siblings} slug={cur} packageKey={pkg.key} onSwitch={switchDesign}
-                schemes={design.colorSchemes} scheme={chosen?.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={tier} tracks={tracks} />
-              <GalleryPicker value={gallery} onChange={setGallery} name="studio-gallery" />
+                schemes={design.colorSchemes} scheme={chosen?.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks} />
+              {!isPromo && <GalleryPicker value={gallery} onChange={setGallery} name="studio-gallery" />}
             </div>
             <div id="studio-photos" tabIndex={-1} role="region" aria-label={TAB_NAMES.photos} className="focus:outline-none" hidden={tab !== 'photos'}>
               {chosen && <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={effectiveScheme(chosen, style).primary} />}
@@ -300,6 +306,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
                 <h2 id="review-heading" tabIndex={-1} className="focus:outline-none text-lg font-extrabold text-slate-900 font-display">Review &amp; checkout</h2>
                 <button type="button" onClick={() => edit(tab)} className="text-xs font-bold text-slate-700 underline cursor-pointer">Back to editing</button>
               </div>
+              {isPromo && <p className="text-sm text-slate-700">Add your products right after checkout on your manage page.</p>}
               <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
                 {rows.map((r) => (
                   <div key={r.label} className="flex items-start gap-3 px-4 py-3">
@@ -360,7 +367,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
                 <button type="submit" disabled={paying} className={submitCls}>
                   {paying ? 'Placing order…' : `Place order · ${peso(total)}`}
                 </button>
-                <p className="text-[11px] text-slate-600 text-center">Next you'll see our payment QR code. Scan it with GCash, Maya or any bank app that supports QR Ph, then upload your receipt; we confirm your payment before starting your invitation.</p>
+                <p className="text-[11px] text-slate-600 text-center">Next you'll see our payment QR code. Scan it with GCash, Maya or any bank app that supports QR Ph, then upload your receipt; we confirm your payment before starting your {isPromo ? 'promo page' : 'invitation'}.</p>
               </fieldset>
             </div>
           )}
@@ -369,7 +376,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
         <section aria-label={review ? 'Preview of your invitation' : 'Live preview'} className={`${view === 'preview' ? 'block' : 'hidden'} lg:block min-w-0`}>
           <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 lg:shadow-sm bg-white">
             <PreviewFrame cover={style.cover} onFocus={review || tab !== 'photos' ? undefined : (f) => setStyle((s) => (s.cover ? { ...s, cover: { ...s.cover, ...f } } : s))}>
-              {chosen && <InvitationView layoutKey={design.layoutKey} scheme={chosen} details={form.preview(draft, form.toDraft(design.sampleDetails))} photos={photos} style={out} giftQr={giftQr ?? undefined} events={{ attire, galleryLayout: gallery }} />}
+              {chosen && <InvitationView layoutKey={design.layoutKey} scheme={chosen} details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false } : form.preview(draft, form.toDraft(design.sampleDetails))} photos={photos} style={out} giftQr={giftQr ?? undefined} events={{ attire, galleryLayout: gallery }}
+                rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, form.toDraft(design.sampleDetails))} orderingOpen hasPromoCode={false} preview /> : undefined} />}
             </PreviewFrame>
           </div>
         </section>
