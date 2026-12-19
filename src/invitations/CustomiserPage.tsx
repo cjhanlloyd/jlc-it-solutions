@@ -267,7 +267,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
           for (const k of Object.keys(sessionStorage)) if (k.startsWith(DRAFT_KEY)) sessionStorage.removeItem(k);
           sessionStorage.setItem(orderKey(data.reference), data.trackingToken);
         } catch { /* private mode: the order email has the tracking link */ }
-        await tagOrder(cur, data.reference, serializeDraft({ slug: cur, draft, scheme: chosen?.name ?? '', style, email, name, phone, photos, attire, gallery }));
+        await withTimeout(tagOrder(cur, data.reference, serializeDraft({ slug: cur, draft, scheme: chosen?.name ?? '', style, email, name, phone, photos, attire, gallery })), 1500); // a hung device store must not stop the redirect
         go('/order/' + data.reference);
         return;
       }
