@@ -93,6 +93,7 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
       db.prepare('DELETE FROM campaign_items WHERE invitation_id = ?').bind(i.id),
       db.prepare('DELETE FROM campaign_orders WHERE invitation_id = ?').bind(i.id),
       db.prepare('DELETE FROM campaign_stats WHERE invitation_id = ?').bind(i.id),
+      db.prepare('DELETE FROM campaign_code_fails WHERE invitation_id = ?').bind(i.id),
     ]);
     purgedInvitations++;
   }

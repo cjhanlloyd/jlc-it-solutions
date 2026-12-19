@@ -49,3 +49,10 @@ CREATE TABLE campaign_stats (
 CREATE INDEX idx_campaign_stats_invitation ON campaign_stats(invitation_id);
 
 ALTER TABLE invitations ADD COLUMN logo_key TEXT;
+
+-- Wrong promo-code tries per page, so the code cannot be guessed by repeated checks.
+CREATE TABLE campaign_code_fails (
+  invitation_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_campaign_code_fails_invitation ON campaign_code_fails(invitation_id, created_at);

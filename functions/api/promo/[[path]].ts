@@ -33,7 +33,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const inv = slug === null ? null : await findGuestInvitation(env.DB, slug);
       if (!inv || inv.product_type !== 'promo_page') return NOT_FOUND();
       const body: any = await request.json().catch(() => ({}));
-      if (g[2] === 'code') return code(inv, body);
+      if (g[2] === 'code') return await code(env, inv, body);
       if (g[2] === 'tap') return await tap(env, inv, body);
       return await order(request, env, inv, body);
     }
@@ -112,9 +112,15 @@ async function reorder(env: Env, inv: any, body: any): Promise<Response> {
   return json({ ok: true });
 }
 
-function code(inv: any, body: any): Response {
+const CODE_TRIES_PER_HOUR = 20;
+async function code(env: Env, inv: any, body: any): Promise<Response> {
   const promo = parse(inv.details, {}).promoCode;
-  return codeMatches(promo, body.code) ? json({ percentOff: promo.percentOff }) : json({ error: CODE_ERROR }, 400);
+  if (codeMatches(promo, body.code)) return json({ percentOff: promo.percentOff });
+  // Wrong tries are counted per page (the order form checks the code again behind Turnstile)
+  const ins = await env.DB.prepare(
+    "INSERT INTO campaign_code_fails (invitation_id) SELECT ? WHERE (SELECT COUNT(*) FROM campaign_code_fails WHERE invitation_id = ? AND created_at >= datetime('now', '-1 hour')) < ?",
+  ).bind(inv.id, inv.id, CODE_TRIES_PER_HOUR).run();
+  return ins.meta.changes ? json({ error: CODE_ERROR }, 400) : json({ error: 'Too many tries. Please wait a few minutes.' }, 429);
 }
 
 const bump = (env: Env, invId: number, itemId: number) => env.DB.prepare(
@@ -138,8 +144,10 @@ async function order(request: Request, env: Env, inv: any, body: any): Promise<R
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name || name.length > PROMO_LIMITS.name) return bad(`Please enter your name (up to ${PROMO_LIMITS.name} characters).`);
   const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
-  if (!/^[0-9+\- ]{7,20}$/.test(rawPhone)) return bad('Please enter a valid phone number.');
-  const phone = rawPhone.replace(/[ -]/g, '');
+  const digits = rawPhone.replace(/\D/g, '');
+  if (!/^\+?\d[\d -]*$/.test(rawPhone) || digits.length < 7 || digits.length > 15) return bad('Please enter a valid phone number.');
+  // Digits only; 09XXXXXXXXX, 9XXXXXXXXX, 639XXXXXXXXX and +639XXXXXXXXX are one Philippine number
+  const phone = digits.replace(/^(?:0|63)?(9\d{9})$/, '63$1');
 
   const { results } = await env.DB.prepare('SELECT * FROM campaign_items WHERE invitation_id = ?').bind(inv.id).all<any>();
   const priced = priceOrder((results || []).map(itemOf), body.lines, details.promoCode, body.code);

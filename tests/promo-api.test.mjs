@@ -155,7 +155,7 @@ test('order: the server prices it, ignoring anything the client sends', async ()
   assert.match(o.reference, /^P-[a-z0-9]{6}$/);
   assert.equal(o.total, 21600); assert.deepEqual(o.pay, details().pay); assert.equal(o.payQr, null);
   const row = q('SELECT * FROM campaign_orders')[0];
-  assert.deepEqual([row.subtotal_centavos, row.discount_centavos, row.total_centavos, row.promo_code, row.phone], [24000, 2400, 21600, 'XMAS10', '09171234567']);
+  assert.deepEqual([row.subtotal_centavos, row.discount_centavos, row.total_centavos, row.promo_code, row.phone], [24000, 2400, 21600, 'XMAS10', '639171234567']);
   assert.equal(JSON.parse(row.items)[0].unitCentavos, 8000);
 });
 
@@ -218,4 +218,30 @@ test('guest endpoints 404 for unknown and non-promo pages', async () => {
   page(2, 'wed', { eventDate: inDays(5) }, 'standard', 'wed-token', 2);
   assert.equal((await call(promo, 'POST', '/api/promo/i/wed/code', { code: 'x' })).status, 404);
   assert.equal((await call(promo, 'POST', '/api/promo/i/none/tap', { itemId: 1 })).status, 404);
+});
+
+test('reformatted phone numbers count as one number for the hourly limit', async () => {
+  const a = await add();
+  for (const p of ['0917 123 4567', '9171234567', '639171234567', '+63 917-123-4567', '+639171234567']) assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: p }))).status, 200, p);
+  assert.deepEqual([...new Set(q('SELECT phone FROM campaign_orders').map((r) => r.phone))], ['639171234567']);
+  assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: '09171234567' }))).status, 400);
+});
+
+test('phones: junk, a plus in the middle and bad lengths are refused; other countries keep their digits', async () => {
+  const a = await add();
+  for (const p of ['-------', '0917123456+7', '+', '123456', '1234567890123456']) assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: p }))).status, 400, p);
+  assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: '+1 (415) 555-0100' }))).status, 400);
+  assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: '+1 415 555 0100' }))).status, 200);
+  assert.equal(q('SELECT phone FROM campaign_orders')[0].phone, '14155550100');
+});
+
+test('the 21st wrong code within an hour is throttled, the right code still orders', async () => {
+  const a = await add();
+  for (let i = 0; i < 20; i++) assert.equal((await guest('/code', { code: 'bad' + i })).status, 400);
+  const r = await guest('/code', { code: 'bad21' });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).error, 'Too many tries. Please wait a few minutes.');
+  assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { code: 'xmas10' }))).status, 200);
+  db.exec.exec("UPDATE campaign_code_fails SET created_at = datetime('now', '-2 hours')");
+  assert.equal((await guest('/code', { code: 'bad' })).status, 400);
 });

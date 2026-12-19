@@ -109,7 +109,7 @@ function exec(sql, a) {
     if (i) Object.assign(i, { status: i.status === 'refunded' ? 'refunded' : 'expired', photos: '[]', details: a[0] });
     return { meta: { changes: i ? 1 : 0 } };
   }
-  if (/^DELETE FROM (invitation_guests WHERE invitation_id =|invitation_media WHERE invitation_id =|gift_items WHERE invitation_id =|campaign_items WHERE invitation_id =|campaign_orders WHERE invitation_id =|campaign_stats WHERE invitation_id =|audit_logs WHERE log_type IN \('guest_photo', 'gift_reserve'\) AND timestamp <|customer_sessions WHERE expires_at <|customer_login_codes WHERE expires_at <) \?$/.test(sql)) return { meta: { changes: 0 } };
+  if (/^DELETE FROM (invitation_guests WHERE invitation_id =|invitation_media WHERE invitation_id =|gift_items WHERE invitation_id =|campaign_items WHERE invitation_id =|campaign_orders WHERE invitation_id =|campaign_stats WHERE invitation_id =|campaign_code_fails WHERE invitation_id =|audit_logs WHERE log_type IN \('guest_photo', 'gift_reserve'\) AND timestamp <|customer_sessions WHERE expires_at <|customer_login_codes WHERE expires_at <) \?$/.test(sql)) return { meta: { changes: 0 } };
   if (/^DELETE FROM rsvps WHERE invitation_id = \?$/.test(sql)) { db.rsvps = db.rsvps.filter(r => r.invitation_id !== a[0]); return { meta: { changes: 1 } }; }
   if (/smtp_settings/.test(sql)) return { enabled: smtpEnabled ? 1 : 0, host: 'h', port: 587, senderName: 'JLC', senderEmail: 'co@x.com' };
   if (/FROM (branding|content)/.test(sql)) return null;
