@@ -2,7 +2,7 @@
 import type { PolicyKind } from '../invitations/PolicyPage.tsx';
 
 export type Route =
-  | { page: 'home' } | { page: 'designs' } | { page: 'design'; slug: string } | { page: 'customise'; slug: string }
+  | { page: 'home' } | { page: 'designs' } | { page: 'promoPages' } | { page: 'design'; slug: string } | { page: 'customise'; slug: string }
   | { page: 'services' } | { page: 'about' } | { page: 'contact' }
   | { page: 'order'; ref: string } | { page: 'track' } | { page: 'manage' } | { page: 'account' } | { page: 'reviews' } | { page: 'policy'; kind: PolicyKind }
   | { page: 'checkin' } | { page: 'pass'; code: string }
@@ -12,6 +12,7 @@ const SITE = ' | JLC Solutions';
 export const PAGE_META: Record<Route['page'], { title: string; description: string }> = {
   home: { title: 'Digital Invitations' + SITE, description: 'Beautiful digital invitations you personalise, pay for with your preferred payment app and share with one link.' },
   designs: { title: 'Invitation Designs' + SITE, description: 'Browse our digital invitation designs for weddings, birthdays, debuts and more.' },
+  promoPages: { title: 'Promo Pages' + SITE, description: 'A seasonal greeting page for your business with your products, promo code and an order form. Share one link; customers order or reserve from their phone.' },
   design: { title: 'Invitation Design' + SITE, description: 'See this digital invitation design and personalise it with your event details.' },
   customise: { title: 'Customise Your Invitation' + SITE, description: 'Add your event details, preview your invitation live and place your order.' },
   services: { title: 'IT Services' + SITE, description: 'IT consulting, custom software and networks from JLC Solutions, with clear pricing.' },
@@ -34,7 +35,7 @@ const LEGACY_TABS: Record<string, string> = {
   about: '/about', contact: '/contact', inquiry: '/contact',
 };
 const STATIC: Record<string, Route> = {
-  designs: { page: 'designs' }, services: { page: 'services' }, about: { page: 'about' }, contact: { page: 'contact' },
+  designs: { page: 'designs' }, 'promo-pages': { page: 'promoPages' }, services: { page: 'services' }, about: { page: 'about' }, contact: { page: 'contact' },
   track: { page: 'track' }, checkin: { page: 'checkin' }, manage: { page: 'manage' }, account: { page: 'account' }, reviews: { page: 'reviews' },
   terms: { page: 'policy', kind: 'terms' }, 'refund-policy': { page: 'policy', kind: 'refund-policy' }, privacy: { page: 'policy', kind: 'privacy' },
 };

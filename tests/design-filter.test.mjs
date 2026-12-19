@@ -42,3 +42,8 @@ test('toQuery omits defaults and round-trips', () => {
   const s = { q: 'a b', occasion: 'debut_invitation', sort: 'price-asc' };
   assert.deepEqual(parseQuery(toQuery(s)), s);
 });
+
+test('invitationDesigns drops promo designs', async () => {
+  const { invitationDesigns } = await import('../src/site/design-filter.ts');
+  assert.deepEqual(slugs(invitationDesigns([...L, d('p', 'Noel', 'promo_page', 49900)])), ['a', 'b', 'c', 'e']);
+});

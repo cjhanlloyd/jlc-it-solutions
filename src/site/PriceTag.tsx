@@ -4,11 +4,11 @@ import { saleOf } from '../../shared/packages.ts';
 
 const SIZES = { sm: 'text-base', md: 'text-xl', lg: 'font-serif text-4xl' } as const;
 
-export default function PriceTag({ price, list, from = false, size = 'sm' }: { price: number; list?: number | null; from?: boolean; size?: keyof typeof SIZES }) {
+export default function PriceTag({ price, list, from = false, launch = false, size = 'sm' }: { price: number; list?: number | null; from?: boolean; launch?: boolean; size?: keyof typeof SIZES }) {
   const sale = saleOf({ priceCentavos: price, listPriceCentavos: list ?? undefined });
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <span className={`font-semibold text-ink ${SIZES[size]}`}>{from && 'From '}{peso(price)}</span>
+      <span className={`font-semibold text-ink ${SIZES[size]}`}>{launch ? 'Launch price ' : from && 'From '}{peso(price)}</span>
       {sale && (
         <>
           <s className="text-sm text-ink/80"><span className="sr-only">, was </span>{peso(sale.list)}</s>

@@ -4,7 +4,7 @@ import React from 'react';
 
 export type PolicyKind = 'terms' | 'refund-policy' | 'privacy';
 
-const UPDATED = 'November 18, 2026';
+const UPDATED = 'December 19, 2026';
 
 function pages(company: string, email: string): Record<PolicyKind, { title: string; lead: string; body: React.ReactNode }> {
   const mail = <a href={`mailto:${email}`}>{email}</a>;
@@ -26,6 +26,14 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
         <p>You are responsible for the names, text and photos you add, and you confirm you have the right to use them, including permission from the people shown. Do not upload anything unlawful, offensive, or that infringes someone else's rights. We may take down an invitation that breaks these rules.</p>
         <p>If you switch on guest photo uploads, you decide what appears: nothing a guest uploads is shown publicly until you approve it, so you are responsible for approving only photos you are comfortable sharing, and for removing any that should not be there. Guests who upload confirm they have the right to share the photos and permission from the people shown. You are also responsible for the gift details you publish (such as GCash, Maya or bank account names and numbers): check them carefully, because we do not verify them and cannot recover a gift sent to the wrong account.</p>
         <p>If you upload your own song (a Premium feature), you are responsible for having the right to use that music. We may remove music from an invitation after a valid complaint from a rights holder.</p>
+        <h2>Promo Pages</h2>
+        <p>A Promo Page is a page for your business, with your products and an order or reservation form. You are the seller. You are responsible for your products, prices, offers and promo codes, and for filling the orders and reservations you receive.</p>
+        <p>Customers pay you directly. We do not take payment for your products and we are not a party to the sale. Any refund or complaint about a product is between you and your customer.</p>
+        <p>The orders and reservations are personal information of your customers. You are responsible for it. Use it only to fill the order, and keep it safe.</p>
+        <p>Do not offer anything unlawful or unsafe, such as illegal goods, weapons, drugs, counterfeit items, adult content, or anything that infringes someone else's rights. Do not use a Promo Page to mislead people.</p>
+        <p>We may take a Promo Page offline if it breaks these terms or if we receive a valid complaint.</p>
+        <p>Your page stays online until the promo end date you choose. You can still see and download your orders for 30 days after that date. Then we delete the page, its products, orders and counts.</p>
+
         <h2>Availability</h2>
         <p>We work to keep invitations online and working, but we cannot promise uninterrupted service. If your invitation is unavailable because of a problem on our side, contact us and we will fix it or, if we cannot, refund you as described in our Refund Policy.</p>
         <h2>Liability</h2>

@@ -76,7 +76,7 @@ test('plain anchors and unknown hashes keep the page', () => {
 });
 
 test('every page has a title and description', () => {
-  const pages = ['home', 'designs', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
+  const pages = ['home', 'designs', 'promoPages', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
   assert.deepEqual(Object.keys(PAGE_META).sort(), [...pages].sort());
   for (const p of pages) {
     assert.match(PAGE_META[p].title, / \| JLC Solutions$/, p);
@@ -89,4 +89,9 @@ test('withSearch keeps the query string on redirects', () => {
   assert.equal(withSearch('/services#pricing', '?utm_source=fb'), '/services?utm_source=fb#pricing');
   assert.equal(withSearch('/designs', ''), '/designs');
   assert.equal(withSearch('/x?a=1', '?b=2'), '/x?a=1');
+});
+
+test('/promo-pages is its own page', () => {
+  assert.deepEqual(route('/promo-pages'), { page: 'promoPages' });
+  assert.ok(PAGE_META.promoPages.title.startsWith('Promo Pages'));
 });

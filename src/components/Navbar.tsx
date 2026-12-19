@@ -44,6 +44,7 @@ export default function Navbar({ branding, page, onAdminClick }: NavbarProps) {
 
   const items: { href: string; label: string; active: boolean }[] = [
     { href: '/designs', label: 'Designs', active: ['designs', 'design', 'customise'].includes(page) },
+    { href: '/promo-pages', label: 'Promo Pages', active: page === 'promoPages' },
     { href: '/#how', label: 'How it works', active: false },
     { href: '/track', label: 'Track order', active: page === 'track' || page === 'order' },
     { href: '/services', label: 'Other services', active: page === 'services' },

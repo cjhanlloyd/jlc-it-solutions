@@ -51,12 +51,12 @@ function PhoneFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function PackageBody({ p }: { p: Package }) {
+function PackageBody({ p, launch }: { p: Package; launch: boolean }) {
   return (
     <>
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-serif text-xl font-semibold">{p.name}</span>
-        <PriceTag price={p.priceCentavos} list={p.listPriceCentavos} />
+        <PriceTag launch={launch} price={p.priceCentavos} list={p.listPriceCentavos} />
       </span>
       {p.kind === 'custom' && <span className="mt-1 inline-block rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-ink">Made to order</span>}
       {p.inclusions.length > 0 && (
@@ -152,13 +152,13 @@ export default function DesignPage({ slug }: { slug: string }) {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:px-8">
         <div className="lg:col-start-1 lg:row-start-1">
           <BackLink />
-          <p className={`mt-8 flex items-center gap-3 ${eyebrow}`}>{occasionLabel(design.productType)} invitation{isPremium(design) && <PremiumBadge />}</p>
+          <p className={`mt-8 flex items-center gap-3 ${eyebrow}`}>{occasionLabel(design.productType)} {design.productType === 'promo_page' ? 'page' : 'invitation'}{isPremium(design) && <PremiumBadge />}</p>
           <h1 className="mt-3 font-serif text-5xl font-semibold leading-tight sm:text-6xl">{design.name}</h1>
           <div className="mt-5 h-px w-16 bg-gold" aria-hidden="true" />
           {design.description.trim() && <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-ink/80">{design.description}</p>}
 
           <div className="mt-8 flex items-baseline gap-3">
-            <PriceTag size="lg" price={pkg?.priceCentavos ?? design.priceCentavos} list={pkg?.listPriceCentavos} />
+            <PriceTag launch={design.productType === 'promo_page'} size="lg" price={pkg?.priceCentavos ?? design.priceCentavos} list={pkg?.listPriceCentavos} />
             <span className="text-sm text-ink/80">{custom ? 'Made to order — our designer creates it after your payment is verified' : "one-time payment · scan to pay with your preferred app"}</span>
           </div>
 
@@ -186,13 +186,13 @@ export default function DesignPage({ slug }: { slug: string }) {
                   {design.packages.map((p) => (
                     <label key={p.key} className={`block cursor-pointer rounded-card border bg-white p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${p.key === pkg.key ? 'border-brand-700 ring-1 ring-brand-700' : 'border-gold-light hover:border-gold'}`}>
                       <input type="radio" name="package" value={p.key} checked={p.key === pkg.key} onChange={() => setPkgKey(p.key)} className="sr-only" />
-                      <PackageBody p={p} />
+                      <PackageBody p={p} launch={design.productType === 'promo_page'} />
                     </label>
                   ))}
                 </div>
               </fieldset>
             )
-            : <div className="mt-8 rounded-card border border-gold-light bg-white p-4"><PackageBody p={pkg} /></div>)}
+            : <div className="mt-8 rounded-card border border-gold-light bg-white p-4"><PackageBody p={pkg} launch={design.productType === 'promo_page'} /></div>)}
 
           <div className="mt-10">
             {orderable && pkg ? (

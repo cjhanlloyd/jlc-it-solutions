@@ -82,7 +82,7 @@ export default function DesignCard({ design, heading: Heading = 'h3' }: { design
           <NavLink href={href} className="after:absolute after:inset-0 focus-visible:outline-none">{design.name}</NavLink>
         </Heading>
         <div className="mt-auto flex items-center justify-between pt-3">
-          <PriceTag from={hasFrom(design)} price={design.fromPriceCentavos} list={fromList(design.packages)} />
+          <PriceTag launch={design.productType === 'promo_page'} from={hasFrom(design)} price={design.fromPriceCentavos} list={fromList(design.packages)} />
           <span className="inline-flex items-center gap-1 text-sm font-medium text-brand-700" aria-hidden="true">
             View design <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
           </span>

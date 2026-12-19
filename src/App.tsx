@@ -24,6 +24,7 @@ import {
 import Navbar from './components/Navbar.tsx';
 import Footer from './components/Footer.tsx';
 import DesignsPage from './site/DesignsPage.tsx';
+import PromoPagesPage from './site/PromoPagesPage.tsx';
 import ServicesPage from './site/ServicesPage';
 import AboutPage from './site/AboutPage';
 import ContactPage from './site/ContactPage';
@@ -202,6 +203,8 @@ export default function App() {
         return <HomePage />;
       case 'designs':
         return <DesignsPage />;
+      case 'promoPages':
+        return <PromoPagesPage />;
       case 'design':
         return <React.Fragment key={r.slug}><DesignPage slug={r.slug} /></React.Fragment>;
       case 'customise':

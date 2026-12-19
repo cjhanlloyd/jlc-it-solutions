@@ -5,6 +5,7 @@ import DesignCard from './DesignCard';
 import DesignShowcase from './DesignShowcase';
 import { NavLink } from './NavLink';
 import { fetchDesigns, type Design } from './designs-api';
+import { invitationDesigns } from './design-filter';
 import { fetchSite, type SiteContent } from './site-api';
 import { splitAnswer } from './faq-text';
 import { FAQS, HERO, HOW_STEPS, INCLUDES, featuredDesigns } from './home-content';
@@ -33,7 +34,7 @@ function SectionHead({ id, kicker, title }: { id: string; kicker: string; title:
 
 export default function HomePage() {
   const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
-  React.useEffect(() => { fetchDesigns().then(setDesigns, () => setDesigns('offline')); }, []);
+  React.useEffect(() => { fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
 
   // Arriving on /#how: the designs above change the page height, so scroll again once they have rendered.
   React.useEffect(() => {

@@ -9,6 +9,7 @@ import { BrandingSettings, ContentSettings } from '../types.js';
 import { NavLink } from '../site/NavLink';
 import { occasionLabel } from '../invitations/occasions';
 import { fetchDesigns } from '../site/designs-api';
+import { invitationDesigns } from '../site/design-filter';
 import { OPEN_CONSENT } from '../site/ConsentBanner';
 
 interface FooterProps {
@@ -33,7 +34,7 @@ export default function Footer({ branding, content }: FooterProps) {
   const year = new Date().getFullYear();
   // Occasions with active designs, first-seen order; none if the request fails.
   const [occasions, setOccasions] = React.useState<string[]>([]);
-  React.useEffect(() => { fetchDesigns().then((d) => setOccasions([...new Set(d.map((x) => x.productType))]), () => {}); }, []);
+  React.useEffect(() => { fetchDesigns().then((d) => setOccasions([...new Set(invitationDesigns(d).map((x) => x.productType))]), () => {}); }, []);
   const link = 'text-sm text-ivory/85 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light';
   const heading = 'mb-5 font-serif text-xl font-semibold text-white';
   const social = 'flex h-9 w-9 items-center justify-center rounded-full border border-gold/60 text-ivory hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light';

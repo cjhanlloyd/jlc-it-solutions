@@ -2,6 +2,7 @@
 export type SiteContent = {
   home: { eyebrow?: string; headline?: string; subheadline?: string } | null;
   faqs: { q: string; a: string }[];
+  promoFaqs: { q: string; a: string }[];
   testimonials: { name: string; occasion: string; quote: string; photoUrl: string | null }[];
   banner: { message: string; link: string | null } | null;
 };
@@ -16,6 +17,7 @@ export function fetchSite(): Promise<SiteContent> {
       return {
         home: d?.home ?? null,
         faqs: Array.isArray(d?.faqs) ? d.faqs : [],
+        promoFaqs: Array.isArray(d?.promoFaqs) ? d.promoFaqs : [],
         testimonials: Array.isArray(d?.testimonials) ? d.testimonials : [],
         banner: d?.banner ?? null,
       } as SiteContent;

@@ -5,6 +5,10 @@ import { occasionLabel } from '../invitations/occasions.ts';
 export type Sort = 'featured' | 'price-asc';
 export type FilterState = { q: string; occasion: string; sort: Sort };
 
+// Promo designs live on /promo-pages; the invitation marketplace and home page never list them.
+export const isPromo = (d: { productType: string }) => d.productType === 'promo_page';
+export const invitationDesigns = (list: Design[]) => list.filter((d) => !isPromo(d));
+
 export function filterDesigns(designs: Design[], { q, occasion, sort }: FilterState): Design[] {
   const needle = q.trim().toLowerCase();
   const out = designs.filter((d) =>

@@ -3,7 +3,7 @@ import React from 'react';
 import DesignCard from './DesignCard';
 import PricingCompare from './PricingCompare';
 import { fetchDesigns, type Design } from './designs-api';
-import { filterDesigns, parseQuery, toQuery, type FilterState } from './design-filter';
+import { filterDesigns, invitationDesigns, parseQuery, toQuery, type FilterState } from './design-filter';
 import { occasionLabel } from '../invitations/occasions';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
@@ -12,7 +12,7 @@ const DEFAULTS: FilterState = { q: '', occasion: 'all', sort: 'featured' };
 export default function DesignsPage() {
   const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
   const [state, setState] = React.useState<FilterState>(() => parseQuery(window.location.search));
-  React.useEffect(() => { fetchDesigns().then(setDesigns, () => setDesigns('offline')); }, []);
+  React.useEffect(() => { fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
   React.useEffect(() => {
     const onPop = () => setState(parseQuery(window.location.search));
     window.addEventListener('popstate', onPop);
