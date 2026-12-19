@@ -9,7 +9,7 @@ import { LIMITS } from '../../shared/invitation-fields';
 import { Alert, peso } from './kit';
 import { timeLeft } from './countdown';
 import { LookupForm, orderKey } from './TrackPage';
-import { clearOrder } from './studio/media-store';
+import { clearOrder, paidForStudio } from './studio/media-store';
 
 type Order = {
   reference: string; status: string; statusLabel: string; message: string; title: string; designName: string;
@@ -61,7 +61,7 @@ export default function OrderPage({ reference }: { reference: string }) {
 
   const pending = typeof order === 'object' && order?.status === 'pending_payment' ? order : null;
   const status = typeof order === 'object' ? order?.status : undefined;
-  React.useEffect(() => { if (status && status !== 'pending_payment' && status !== 'cancelled') void clearOrder(reference); }, [status, reference]);
+  React.useEffect(() => { if (status && paidForStudio(status)) void clearOrder(reference); }, [status, reference]);
   React.useEffect(() => {
     if (!pending?.deadline) return;
     const id = setInterval(() => {

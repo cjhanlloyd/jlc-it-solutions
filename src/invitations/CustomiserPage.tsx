@@ -12,7 +12,7 @@ import { restoreDraft } from './forms/restore';
 import { effectiveScheme } from './style-render';
 import type { InvitationStyle } from '../../shared/invitation-style';
 import { draftEntries, parseDraft, serializeDraft } from './studio/draft';
-import { clearSlug, loadMedia, saveMedia, tagOrder } from './studio/media-store';
+import { clearSlug, loadMedia, withTimeout, saveMedia, tagOrder } from './studio/media-store';
 import { reviewRows, switchTo } from './studio/review';
 import StudioTabs, { type StudioTab } from './studio/StudioTabs';
 import DesignTab from './studio/DesignTab';
@@ -96,7 +96,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   React.useEffect(() => {
     let alive = true;
     // Photos, cover, gift QR and logo come back from this device; a tagged order's text draft too when the session one is gone.
-    Promise.all([fetchDesigns(), loadMedia(slug)])
+    Promise.all([fetchDesigns(), withTimeout(loadMedia(slug), 1500)])
       .then(([all, m]) => {
         if (!alive) return;
         const back = saved ?? (m?.draft ? parseDraft(m.draft, slug) : null);

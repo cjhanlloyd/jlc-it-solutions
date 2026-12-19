@@ -9,6 +9,12 @@ const MAX_AGE = 7 * DAY;
 const slugKey = (s: string) => 'slug:' + s;
 const refKey = (r: string) => 'ref:' + r;
 
+// Photos stay on the device until the order is actually paid: a rejected receipt returns it to pending_payment.
+export const paidForStudio = (status: string) => !['pending_payment', 'payment_verification', 'cancelled'].includes(status);
+
+// Resolves null if p has not settled in ms (some browsers never answer indexedDB.open).
+export const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
 function open(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {

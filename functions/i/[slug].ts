@@ -31,7 +31,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     if (shownKey) {
       image = `${url.origin}/photos/${shownKey}`;
       // A failed read only drops the size tags
-      try { const o = await env.PHOTOS.get(shownKey, { range: { offset: 0, length: 65536 } }); if (o) size = imageSize(new Uint8Array(await o.arrayBuffer())); } catch { /* no size tags */ }
+      try {
+        // a range past the end of a small object (a logo) can fail on R2: read it whole then
+        const o = await env.PHOTOS.get(shownKey, { range: { offset: 0, length: 65536 } }).catch(() => null) ?? await env.PHOTOS.get(shownKey);
+        if (o) size = imageSize(new Uint8Array(await o.arrayBuffer()));
+      } catch { /* no size tags */ }
     }
   } else if (occasion) {
     const promo = inv.product_type === 'promo_page';

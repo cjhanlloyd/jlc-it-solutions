@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './helpers/bundle.mjs';
 
-const { saveMedia, loadMedia, tagOrder, clearOrder, clearSlug } = await bundle('src/invitations/studio/media-store.ts');
+const { saveMedia, loadMedia, tagOrder, clearOrder, clearSlug, paidForStudio, withTimeout } = await bundle('src/invitations/studio/media-store.ts');
 
 let data, failPut;
 const later = (f) => queueMicrotask(f);
@@ -125,4 +125,14 @@ test('loading sweeps every record older than 7 days, other slugs and order point
   assert.equal(data.has('slug:old'), false);
   assert.equal(data.has('ref:JLC-OLD'), false);
   assert.equal(data.has('slug:new'), true);
+});
+
+test('paidForStudio is true only once payment is confirmed', () => {
+  for (const s of ['pending_payment', 'payment_verification', 'cancelled']) assert.equal(paidForStudio(s), false, s);
+  for (const s of ['payment_confirmed', 'in_production', 'for_review', 'revision_requested', 'completed', 'delivered', 'refunded']) assert.equal(paidForStudio(s), true, s);
+});
+
+test('withTimeout resolves null when the promise never settles, else its value', async () => {
+  assert.equal(await withTimeout(new Promise(() => {}), 20), null);
+  assert.equal(await withTimeout(Promise.resolve(5), 20), 5);
 });

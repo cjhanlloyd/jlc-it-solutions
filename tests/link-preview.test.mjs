@@ -51,3 +51,14 @@ test('a missing or unreadable object keeps og:image and drops the size tags', as
   assert.equal(og(html, 'image:type'), undefined);
   assert.equal(og(html, 'image:height'), undefined);
 });
+
+test('a ranged read that throws or returns null still gets the size tags from a plain read', async () => {
+  await r2.put('inv/2/logo.png', PNG);
+  for (const bad of [() => { throw new Error('range past end'); }, () => null]) {
+    const real = r2.get.bind(r2);
+    const fake = { ...r2, get: async (k, o) => (o ? bad() : real(k)) };
+    const html = (await page({ request: new Request('https://shop.test/i/shop'), env: { DB: db, PHOTOS: fake, ASSETS: { fetch: async () => new Response(SHELL) } }, params: { slug: 'shop' }, waitUntil() {} })).text();
+    const t = await html;
+    assert.equal(og(t, 'image:width'), '256');
+  }
+});
