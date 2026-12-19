@@ -3,9 +3,10 @@
 import { escapeHtml } from '../../server/email';
 import { decodeSegment, findGuestInvitation } from '../../server/guest-invitation';
 import { occasionOf } from '../../shared/occasions';
+import { imageSize } from '../../server/image-size';
 import { SECURITY_HEADERS } from '../../server/security-headers';
 
-interface Env { DB: D1Database; ASSETS: Fetcher }
+interface Env { DB: D1Database; PHOTOS: R2Bucket; ASSETS: Fetcher }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
@@ -14,7 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const occasion = inv ? occasionOf(inv.product_type) : null;
   const name = occasion ? occasion.title(JSON.parse(inv.details)) : '';
 
-  let title = 'Invitation not available', description = 'This invitation is not available.', image = '';
+  let title = 'Invitation not available', description = 'This invitation is not available.', image = '', size: ReturnType<typeof imageSize> = null;
   if (occasion && inv?.status === 'live') {
     // UTC so the date cannot shift a day; e.g. "June 12, 2027"
     const when = new Date(`${inv.event_date}T00:00:00Z`);
@@ -27,7 +28,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const cover = JSON.parse(inv.style || '{}').cover?.photo;
     const shown = keys.includes(cover) ? cover : keys[0];
     const shownKey = shown || inv.logo_key; // promo pages with no photo preview with their logo
-    if (shownKey) image = `${url.origin}/photos/${shownKey}`;
+    if (shownKey) {
+      image = `${url.origin}/photos/${shownKey}`;
+      // A failed read only drops the size tags
+      try { const o = await env.PHOTOS.get(shownKey, { range: { offset: 0, length: 65536 } }); if (o) size = imageSize(new Uint8Array(await o.arrayBuffer())); } catch { /* no size tags */ }
+    }
   } else if (occasion) {
     const promo = inv.product_type === 'promo_page';
     title = `${name} — ${promo ? 'promo has ended' : 'celebration has passed'}`;
@@ -40,6 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
     ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`] : []),
+    ...(image && size ? [`<meta property="og:image:type" content="${size.type}">`, `<meta property="og:image:width" content="${size.width}">`, `<meta property="og:image:height" content="${size.height}">`] : []),
   ].join('\n    ');
   // Pages answers /invitation.html with a 308 to /invitation, so ask for the final path
   const asset = await env.ASSETS.fetch(new URL('/invitation', request.url));

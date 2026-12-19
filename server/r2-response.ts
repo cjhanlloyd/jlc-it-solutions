@@ -7,7 +7,8 @@ export async function r2Response(bucket: R2Bucket, key: string, request: Request
   if (!obj) return null;
   const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
   let slice: { start: number; len: number } | null = null;
-  if (r && obj.size > 0) {
+  // R2 always reports a range, so only a request that sent Range gets a 206 (crawlers reject 206 images)
+  if (r && obj.size > 0 && request.headers.has('Range')) {
     if (r.suffix !== undefined) { const len = Math.min(r.suffix, obj.size); slice = { start: obj.size - len, len }; }
     else slice = { start: r.offset ?? 0, len: r.length ?? obj.size - (r.offset ?? 0) };
   }
