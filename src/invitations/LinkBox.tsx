@@ -1,6 +1,6 @@
 // "Your invitation link": the guest link with Copy, Open and Share, plus Messenger and Viber on phones. Used on the account dashboard and the manage page.
 import React from 'react';
-import { Check, Copy, ExternalLink, MessageCircle, Phone, Share2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Facebook, MessageCircle, Phone, Share2 } from 'lucide-react';
 
 export const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
 export const primaryBtn = `inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60 cursor-pointer ${focusRing}`;
@@ -41,6 +41,12 @@ export default function LinkBox({ url, title, label = 'Your invitation link' }: 
             <Share2 className="h-4 w-4" aria-hidden="true" /> Share
           </button>
         )}
+        <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noopener" className={secondaryBtn}>
+          <Facebook className="h-4 w-4" aria-hidden="true" /> Share on Facebook<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        <a href={`https://wa.me/?text=${encodeURIComponent(`${title || 'Our invitation'} ${url}`)}`} target="_blank" rel="noopener" className={secondaryBtn}>
+          <MessageCircle className="h-4 w-4" aria-hidden="true" /> Share on WhatsApp<span className="sr-only"> (opens in a new tab)</span>
+        </a>
         {/* App links do nothing on desktop, so phones only. */}
         <a href={`fb-messenger://share/?link=${encodeURIComponent(url)}`} className={`${secondaryBtn} sm:hidden`}>
           <MessageCircle className="h-4 w-4" aria-hidden="true" /> Share via Messenger

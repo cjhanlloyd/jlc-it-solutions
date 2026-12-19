@@ -108,3 +108,29 @@ export async function notify(db: D1Database, request: Request, orderId: number, 
     console.error(`Order email '${kind}' for order ${orderId} failed:`, e instanceof Error ? e.message : e);
   }
 }
+
+// Tells a business about a new Promo Page order. Goes to the page's buyer email; never carries the manage link.
+export async function notifyPromoOrder(db: D1Database, request: Request, invitationId: number, o: { reference: string; name: string; phone: string; lines: { name: string; qty: number; unitCentavos: number }[]; total: number; fulfilment: string; address: string; date: string | null; party: number | null }): Promise<void> {
+  try {
+    const smtp: any = await db.prepare("SELECT * FROM smtp_settings WHERE id = 'default'").first();
+    if (!smtp?.enabled) return;
+    const to = (await db.prepare('SELECT customer_email FROM orders WHERE product_id = ? ORDER BY id LIMIT 1').bind(invitationId).first<any>())?.customer_email;
+    if (!to) return;
+    const peso = (c: number) => `₱${(c / 100).toLocaleString('en-PH', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+    const body = [
+      'You have a new order on your Promo Page. Open your manage page to confirm it or update its status.', '',
+      `Reference: ${o.reference}`,
+      `Customer: ${o.name}`,
+      `Phone: ${o.phone}`,
+      `Fulfilment: ${o.fulfilment}`,
+      o.address && `Address: ${o.address}`,
+      o.date && `Preferred date: ${o.date}`,
+      o.party && `Party size: ${o.party}`,
+      ...o.lines.map((l) => `Item: ${l.qty} x ${l.name} (${peso(l.unitCentavos)} each)`),
+      `Total: ${peso(o.total)}`,
+    ].filter(Boolean).join('\n');
+    await sendSmtpEmail(db, smtp, { to, subject: `New order ${o.reference} · ${peso(o.total)}`, body }, request);
+  } catch (e) {
+    console.error(`Promo order email ${o.reference} failed:`, e instanceof Error ? e.message : e);
+  }
+}

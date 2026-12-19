@@ -3,8 +3,9 @@
 import { findManagedInvitation } from '../../../server/customer-session';
 import { photoError, putPhoto, rand6 } from '../../../server/event-features';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
+import { notifyPromoOrder } from '../../../server/order-emails';
 import { turnstileError } from '../../../server/turnstile';
-import { CODE_ERROR, codeMatches, itemOf, itemView, priceOrder, PROMO_LIMITS, validateItem } from '../../../shared/promo-pages';
+import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, priceOrder, PROMO_LIMITS, validateItem } from '../../../shared/promo-pages';
 import { tierOf } from '../../../shared/tiers';
 
 interface Env { DB: D1Database; PHOTOS: R2Bucket; TURNSTILE_SECRET_KEY?: string }
@@ -14,7 +15,7 @@ const parse = (s: string, fallback: unknown) => { try { return JSON.parse(s); } 
 const NOT_FOUND = () => json({ error: 'Promo page not found.' }, 404);
 const DATE_RE = /^\d{4}-\d\d-\d\d$/;
 
-export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const route = `${request.method} ${new URL(request.url).pathname.replace(/\/+$/, '')}`;
   try {
     const m = route.match(/^POST \/api\/promo\/manage\/items(?:\/(order|\d+)(\/delete)?)?$/);
@@ -27,6 +28,15 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (m[1] === 'order') return await reorder(env, inv, body);
       return m[2] ? await deleteItem(env, inv, Number(m[1])) : await updateItem(env, inv, Number(m[1]), body);
     }
+    const o = route.match(/^(?:GET \/api\/promo\/manage\/(orders|orders\.csv|insights)|POST \/api\/promo\/manage\/orders\/(\d+)\/status)$/);
+    if (o) {
+      const inv = await findManagedInvitation(env.DB, request);
+      if (!inv || inv.product_type !== 'promo_page') return NOT_FOUND();
+      if (o[2]) return await setStatus(env, inv, Number(o[2]), await request.json().catch(() => ({})));
+      if (o[1] === 'insights') return await insights(env, inv);
+      const rows = await ordersOf(env, inv);
+      return o[1] === 'orders' ? json({ orders: rows.map(orderView) }) : ordersCsv(rows, inv.slug);
+    }
     const g = route.match(/^POST \/api\/promo\/i\/([^/]+)\/(code|tap|order)$/);
     if (g) {
       const slug = decodeSegment(g[1]);
@@ -35,7 +45,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const body: any = await request.json().catch(() => ({}));
       if (g[2] === 'code') return await code(env, inv, body);
       if (g[2] === 'tap') return await tap(env, inv, body);
-      return await order(request, env, inv, body);
+      return await order(request, env, inv, body, waitUntil);
     }
     return json({ error: 'Not found.' }, 404);
   } catch (e) {
@@ -134,7 +144,7 @@ async function tap(env: Env, inv: any, body: any): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
-async function order(request: Request, env: Env, inv: any, body: any): Promise<Response> {
+async function order(request: Request, env: Env, inv: any, body: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const spam = await turnstileError(request, env.TURNSTILE_SECRET_KEY, body.turnstileToken);
   if (spam) return spam;
   const details = parse(inv.details, {});
@@ -179,5 +189,40 @@ async function order(request: Request, env: Env, inv: any, body: any): Promise<R
     fulfilment, fulfilment === 'delivery' ? address : '', date, time, party, text(body.notes, PROMO_LIMITS.notes),
     inv.id, PROMO_LIMITS.ordersPerPage, inv.id, phone, PROMO_LIMITS.ordersPerPhoneHour).run();
   if (!ins.meta.changes) return bad('Too many orders from this number or for this page right now. Please try again later or contact the business.');
+  waitUntil(notifyPromoOrder(env.DB, request, inv.id, { reference, name, phone, lines: priced.lines, total: priced.total, fulfilment, address: fulfilment === 'delivery' ? address : '', date, party }));
   return json({ reference, total: priced.total, pay: details.pay ?? [], payQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null });
+}
+
+const ordersOf = async (env: Env, inv: any) => ((await env.DB.prepare('SELECT * FROM campaign_orders WHERE invitation_id = ? ORDER BY id DESC').bind(inv.id).all<any>()).results || []);
+const orderView = (r: any) => ({
+  id: r.id, reference: r.reference, name: r.customer_name, phone: r.phone, items: parse(r.items, []), subtotal: r.subtotal_centavos, discount: r.discount_centavos, total: r.total_centavos,
+  promoCode: r.promo_code, fulfilment: r.fulfilment, address: r.address, date: r.preferred_date, time: r.preferred_time, party: r.party_size, notes: r.notes, status: r.status, created: r.created_at,
+});
+
+async function setStatus(env: Env, inv: any, id: number, body: any): Promise<Response> {
+  if (!(ORDER_STATUSES as readonly unknown[]).includes(body.status)) return json({ error: 'That status is not valid.' }, 400);
+  const r = await env.DB.prepare("UPDATE campaign_orders SET status = ?, updated_at = datetime('now') WHERE id = ? AND invitation_id = ?").bind(body.status, id, inv.id).run();
+  return r.meta.changes ? json({ ok: true }) : json({ error: 'Order not found.' }, 404);
+}
+
+// Quotes every cell; a leading = + - @ gets a ' so spreadsheets do not run it as a formula.
+function ordersCsv(rows: any[], slug: string): Response {
+  const cell = (v: unknown) => { const s = String(v ?? ''); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+  const pesos = (c: number) => (c / 100).toFixed(2);
+  const lines = ['Reference,Date,Name,Phone,Items,Fulfilment,Address,Preferred date,Party size,Notes,Subtotal,Discount,Total,Status',
+    ...rows.map((r) => [r.reference, r.created_at, r.customer_name, r.phone, parse(r.items, []).map((l: any) => `${l.qty} x ${l.name}`).join('; '), r.fulfilment, r.address,
+      r.preferred_date, r.party_size, r.notes, pesos(r.subtotal_centavos), pesos(r.discount_centavos), pesos(r.total_centavos), r.status].map(cell).join(','))];
+  return new Response(lines.join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="orders-${slug}.csv"` } });
+}
+
+async function insights(env: Env, inv: any): Promise<Response> {
+  const [stats, orders, items] = await Promise.all([
+    env.DB.prepare('SELECT day, item_id, views, taps FROM campaign_stats WHERE invitation_id = ?').bind(inv.id).all<any>(),
+    ordersOf(env, inv),
+    env.DB.prepare('SELECT id, name FROM campaign_items WHERE invitation_id = ?').bind(inv.id).all<any>(),
+  ]);
+  const names: Record<number, string> = {};
+  for (const i of items.results || []) names[i.id] = i.name;
+  return json(insightsOf((stats.results || []).map((s) => ({ day: s.day, itemId: s.item_id, views: s.views, taps: s.taps })),
+    orders.map((o) => ({ day: String(o.created_at).slice(0, 10), status: o.status, lines: parse(o.items, []) })), names, tierOf(inv) === 'premium', todayUtc()));
 }

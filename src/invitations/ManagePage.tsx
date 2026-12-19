@@ -5,7 +5,11 @@ import { ArrowLeft, Download, KeyRound } from 'lucide-react';
 import InvitationView from './InvitationView';
 import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, useInvitationFonts, useTurnstile } from './kit';
 import LinkBox, { primaryBtn } from './LinkBox';
+import QrCode from './QrCode';
 import GuestLinks from './GuestLinks';
+import ProductsTab from '../promo/ProductsTab';
+import OrdersTab from '../promo/OrdersTab';
+import InsightsTab from '../promo/InsightsTab';
 import EventFeatures from './features/EventFeatures';
 import { readSession } from './customer-ui';
 import { formOf } from './forms';
@@ -104,6 +108,8 @@ export default function ManagePage({ btn }: { btn: string }) {
   const tracks = useTracks(typeof data === 'object' && data?.tier === 'premium');
   const api = React.useCallback((path: string, init?: RequestInit) => fetch(`/api/invitations/manage${path}`, { ...init, headers: { ...init?.headers, ...auth } }), [auth]);
 
+  const promoApi = React.useCallback((path: string, init?: RequestInit) => fetch(`/api/promo/manage${path}`, { ...init, headers: { ...init?.headers, ...auth } }), [auth]);
+
   React.useEffect(() => {
     if (!auth) return;
     api('').then(async (res) => {
@@ -155,7 +161,8 @@ export default function ManagePage({ btn }: { btn: string }) {
 
   const form = formOf(data.productType);
   if (!form || !draft) return <p className="py-24 px-4 text-center text-sm text-slate-600">This invitation type can't be edited online yet. Please contact us.</p>;
-  const guestUrl = `${window.location.origin}/i/${data.slug}`;
+  const isPromo = data.productType === 'promo_page';
+  const guestUrl = `${window.location.origin}/${isPromo ? 'c' : 'i'}/${data.slug}`;
   const check = form.check(draft);
   const kids = data.askKids;
   const yes = data.rsvps.filter((r) => r.attending);
@@ -218,15 +225,23 @@ export default function ManagePage({ btn }: { btn: string }) {
             </Link>
           )}
           <div>
-            <p className="text-[10px] uppercase font-extrabold tracking-widest text-slate-600 font-mono">Manage your invitation · {data.design.name}</p>
+            <p className="text-[10px] uppercase font-extrabold tracking-widest text-slate-600 font-mono">Manage your {isPromo ? 'promo page' : 'invitation'} · {data.design.name}</p>
             <h1 className="text-2xl font-extrabold text-slate-900 font-display">{data.title}</h1>
           </div>
-          <LinkBox url={guestUrl} title={data.title} />
-          <p className="text-xs text-slate-600">{invId ? 'Share this link with all your guests, or give each guest their own link in Guests & RSVPs.' : "Share the guest link. Keep this manage page's link private: anyone with it can edit your invitation."}</p>
+          <LinkBox url={guestUrl} title={data.title} label={isPromo ? 'Your promo page link' : undefined} />
+          {isPromo && <QrCode text={guestUrl} label="QR code for your promo page link" download="promo-page-qr.png" />}
+          <p className="text-xs text-slate-600">{isPromo ? "Share this link with your customers. Keep this manage page's link private: anyone with it can edit your page." : invId ? 'Share this link with all your guests, or give each guest their own link in Guests & RSVPs.' : "Share the guest link. Keep this manage page's link private: anyone with it can edit your invitation."}</p>
         </div>
 
-        <SectionTabs section={section} setSection={setSection} />
+        <SectionTabs sections={isPromo ? PROMO_SECTIONS : SECTIONS} section={section} setSection={setSection} />
 
+        {isPromo ? (
+          <>
+            <div id="mp-panel-products" role="tabpanel" aria-labelledby="mp-tab-products" hidden={section !== 'products'}><ProductsTab api={promoApi} tier={data.tier === 'premium' ? 'premium' : 'standard'} /></div>
+            <div id="mp-panel-orders" role="tabpanel" aria-labelledby="mp-tab-orders" hidden={section !== 'orders'}><OrdersTab api={promoApi} slug={data.slug} /></div>
+            <div id="mp-panel-insights" role="tabpanel" aria-labelledby="mp-tab-insights" hidden={section !== 'insights'}><InsightsTab api={promoApi} premium={data.tier === 'premium'} /></div>
+          </>
+        ) : (
         <div id="mp-panel-guests" role="tabpanel" aria-labelledby="mp-tab-guests" hidden={section !== 'guests'} className="space-y-6">
         <GuestLinks api={api} slug={data.slug} />
 
@@ -266,17 +281,18 @@ export default function ManagePage({ btn }: { btn: string }) {
           )}
         </section>
         </div>
+        )}
       </div>
 
       {/* Edit invitation and Event features share the live preview; panels stay mounted so unsaved typing survives a tab switch */}
-      <div hidden={section === 'guests'}>
+      <div hidden={isPromo ? section !== 'edit' : section === 'guests'}>
       <PaneToggle view={view} setView={setView} />
       <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:px-8 lg:pb-8">
         <div className={`${view === 'edit' ? 'block' : 'hidden'} lg:block`}>
-        <div id="mp-panel-features" role="tabpanel" aria-labelledby="mp-tab-features" hidden={section !== 'features'}>
+        {!isPromo && <div id="mp-panel-features" role="tabpanel" aria-labelledby="mp-tab-features" hidden={section !== 'features'}>
           <EventFeatures api={api} initial={data} extras={extras} onExtras={setExtras} attirePhotos={attirePhotos} onAttirePhotos={setAttirePhotos} giftItems={giftItems} onGiftItems={setGiftItems}
             details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: () => saveEdits(true) }} />
-        </div>
+        </div>}
         <div id="mp-panel-edit" role="tabpanel" aria-labelledby="mp-tab-edit" hidden={section !== 'edit'}>
         <form onSubmit={save} noValidate className="bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
           <h2 className="text-lg font-extrabold text-slate-900 font-display">Edit details</h2>
@@ -320,20 +336,21 @@ export default function ManagePage({ btn }: { btn: string }) {
 }
 
 const SECTIONS = [{ id: 'edit', label: 'Edit invitation' }, { id: 'features', label: 'Event features' }, { id: 'guests', label: 'Guests & RSVPs' }] as const;
-type SectionId = (typeof SECTIONS)[number]['id'];
+const PROMO_SECTIONS = [{ id: 'edit', label: 'Edit page' }, { id: 'products', label: 'Products' }, { id: 'orders', label: 'Orders' }, { id: 'insights', label: 'Insights' }] as const;
+type SectionId = (typeof SECTIONS | typeof PROMO_SECTIONS)[number]['id'];
 
 // The manage page's three areas as one tablist (arrow keys move between tabs)
-function SectionTabs({ section, setSection }: { section: SectionId; setSection: (s: SectionId) => void }) {
+function SectionTabs({ sections, section, setSection }: { sections: readonly { id: SectionId; label: string }[]; section: SectionId; setSection: (s: SectionId) => void }) {
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
-    const next = SECTIONS[(SECTIONS.findIndex((t) => t.id === section) + d + SECTIONS.length) % SECTIONS.length].id;
+    const next = sections[(sections.findIndex((t) => t.id === section) + d + sections.length) % sections.length].id;
     setSection(next);
     document.getElementById(`mp-tab-${next}`)?.focus();
   };
   return (
     <div role="tablist" aria-label="Manage your invitation" onKeyDown={onKey} className="flex flex-wrap gap-2">
-      {SECTIONS.map((t) => (
+      {sections.map((t) => (
         <button key={t.id} id={`mp-tab-${t.id}`} role="tab" type="button" aria-selected={section === t.id} aria-controls={`mp-panel-${t.id}`} tabIndex={section === t.id ? 0 : -1} onClick={() => setSection(t.id)}
           className={`min-h-11 rounded-full px-5 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${section === t.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}`}>{t.label}</button>
       ))}
