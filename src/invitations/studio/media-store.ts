@@ -27,36 +27,48 @@ async function run(fn: (st: IDBObjectStore) => IDBRequest | void): Promise<{ r: 
   if (!db) return { r: 'unavailable' };
   return new Promise((resolve) => {
     let value: any;
-    const fail = (e: any) => resolve({ r: e?.name === 'QuotaExceededError' ? 'quota' : 'unavailable' });
+    let quota = false;
+    const fail = (e: any) => resolve({ r: quota || e?.name === 'QuotaExceededError' ? 'quota' : 'unavailable' });
     try {
       const tx = db.transaction('media', 'readwrite');
       const req = fn(tx.objectStore('media'));
       if (req) req.onsuccess = () => { value = req.result; };
       tx.oncomplete = () => { db.close(); resolve({ r: 'ok', value }); };
       tx.onabort = () => { const e = tx.error; db.close(); fail(e); };
-      tx.onerror = () => fail(tx.error);
+      // Browsers report the quota error on the failing request (bubbled here) before the abort, when tx.error is still null.
+      tx.onerror = (ev) => { if ((ev?.target as IDBRequest | null)?.error?.name === 'QuotaExceededError') quota = true; };
     } catch (e) { fail(e); }
   });
 }
 
 const get = (st: IDBObjectStore, k: string) => st.get(k);
 
-export const saveMedia = async (slug: string, m: Omit<StudioMedia, 'savedAt'>, now = Date.now()) =>
-  (await run((st) => st.put({ ...m, savedAt: now }, slugKey(slug)))).r;
+// An existing record's draft and reference survive, so autosaving after a restore does not lose the tagged order's details.
+export async function saveMedia(slug: string, m: Omit<StudioMedia, 'savedAt'>, now = Date.now()) {
+  const old = (await run((st) => get(st, slugKey(slug)))).value;
+  return (await run((st) => st.put({ ...(old?.draft ? { draft: old.draft, reference: old.reference } : {}), ...m, savedAt: now }, slugKey(slug)))).r;
+}
 
+// Every record (any design, any order pointer) older than 7 days goes first.
 export async function loadMedia(slug: string, now = Date.now()): Promise<StudioMedia | null> {
+  await run((st) => {
+    const c = st.openCursor();
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (!cur) return;
+      if (!(now - cur.value.savedAt <= MAX_AGE)) cur.delete();
+      cur.continue();
+    };
+  });
   const { r, value } = await run((st) => get(st, slugKey(slug)));
-  if (r !== 'ok' || !value) return null;
-  if (now - value.savedAt <= MAX_AGE) return value;
-  await run((st) => st.delete(slugKey(slug)));
-  return null;
+  return r === 'ok' && value ? value : null;
 }
 
 // At checkout success: the media and text draft now belong to this order until it is paid.
 export async function tagOrder(slug: string, reference: string, draftJson: string): Promise<void> {
-  const m = await loadMedia(slug);
+  const m = (await run((st) => get(st, slugKey(slug)))).value;
   if (!m) return;
-  await run((st) => { st.put({ slug }, refKey(reference)); return st.put({ ...m, draft: draftJson, reference }, slugKey(slug)); });
+  await run((st) => { st.put({ slug, savedAt: Date.now() }, refKey(reference)); return st.put({ ...m, draft: draftJson, reference }, slugKey(slug)); });
 }
 
 export async function clearOrder(reference: string): Promise<void> {

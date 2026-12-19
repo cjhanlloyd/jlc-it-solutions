@@ -21,12 +21,28 @@ function makeIdb() {
           const op = (fn, isWrite) => {
             const r = {}; pending++;
             later(() => {
-              if (isWrite && failPut) { tx.error = { name: 'QuotaExceededError' }; done = true; return tx.onabort?.(); }
+              if (isWrite && failPut) { // as browsers do: request error, bubbled to the transaction, then abort with tx.error set
+                r.error = { name: 'QuotaExceededError' }; done = true;
+                r.onerror?.({ target: r }); tx.onerror?.({ target: r });
+                tx.error = r.error; return tx.onabort?.();
+              }
               r.result = fn(); pending--; r.onsuccess?.(); finish();
             });
             return r;
           };
           const st = {
+            openCursor: () => {
+              const r = {}; pending++;
+              const keys = [...data.keys()];
+              const step = (i) => later(() => {
+                if (i >= keys.length) { r.result = null; pending--; r.onsuccess?.(); return finish(); }
+                const k = keys[i];
+                r.result = { value: structuredClone(data.get(k)), delete() { data.delete(k); }, continue: () => step(i + 1) };
+                r.onsuccess?.();
+              });
+              step(0);
+              return r;
+            },
             get: (k) => op(() => data.get(k), false),
             put: (v, k) => op(() => { data.set(k, structuredClone(v)); return k; }, true),
             delete: (k) => op(() => { data.delete(k); }, true),
@@ -87,4 +103,26 @@ test('without indexedDB every call resolves without throwing', async () => {
 test('a write rejected with QuotaExceededError returns quota', async () => {
   failPut = true;
   assert.equal(await saveMedia('wed', media), 'quota');
+});
+
+test('saving again keeps the draft of the order and reference', async () => {
+  await saveMedia('wed', media);
+  await tagOrder('wed', 'JLC-1', '{"x":1}');
+  await saveMedia('wed', { ...media, photos: ['data:a'] });
+  const m = await loadMedia('wed');
+  assert.equal(m.draft, '{"x":1}');
+  assert.equal(m.reference, 'JLC-1');
+  assert.equal(m.photos.length, 1);
+});
+
+test('loading sweeps every record older than 7 days, other slugs and order pointers included', async () => {
+  const D = 86_400_000;
+  await saveMedia('old', media, 0);
+  await saveMedia('new', media, 6 * D);
+  await tagOrder('old', 'JLC-OLD', '{}'); // pointer stamped with the real clock, so age it by hand
+  data.get('ref:JLC-OLD').savedAt = 0;
+  await loadMedia('new', 7 * D + 1);
+  assert.equal(data.has('slug:old'), false);
+  assert.equal(data.has('ref:JLC-OLD'), false);
+  assert.equal(data.has('slug:new'), true);
 });
