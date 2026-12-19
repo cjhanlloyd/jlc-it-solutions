@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './helpers/bundle.mjs';
 
-const { saveMedia, loadMedia, tagOrder, clearOrder, clearSlug, paidForStudio, withTimeout } = await bundle('src/invitations/studio/media-store.ts');
+const { saveMedia, loadMedia, tagOrder, clearOrder, clearSlug, paidForStudio, withTimeout, lateRestore } = await bundle('src/invitations/studio/media-store.ts');
 
 let data, failPut;
 const later = (f) => queueMicrotask(f);
@@ -135,4 +135,11 @@ test('paidForStudio is true only once payment is confirmed', () => {
 test('withTimeout resolves null when the promise never settles, else its value', async () => {
   assert.equal(await withTimeout(new Promise(() => {}), 20), null);
   assert.equal(await withTimeout(Promise.resolve(5), 20), 5);
+});
+
+test('lateRestore uses stored media only if the customer has added no photos meanwhile', () => {
+  const m = { photos: ['a'], giftQr: null, logo: null, savedAt: 1 };
+  assert.equal(lateRestore(m, []), m);
+  assert.equal(lateRestore(m, ['mine']), null);
+  assert.equal(lateRestore(null, []), null);
 });

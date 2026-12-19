@@ -15,6 +15,9 @@ export const paidForStudio = (status: string) => !['pending_payment', 'payment_v
 // Resolves null if p has not settled in ms (some browsers never answer indexedDB.open).
 export const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
+// Media that arrived after the studio was already showing: restored only if the customer has added no photos meanwhile.
+export const lateRestore = (m: StudioMedia | null, photosNow: string[]) => (m && !photosNow.length ? m : null);
+
 function open(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {

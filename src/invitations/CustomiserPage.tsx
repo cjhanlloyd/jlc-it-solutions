@@ -12,7 +12,7 @@ import { restoreDraft } from './forms/restore';
 import { effectiveScheme } from './style-render';
 import type { InvitationStyle } from '../../shared/invitation-style';
 import { draftEntries, parseDraft, serializeDraft } from './studio/draft';
-import { clearSlug, loadMedia, withTimeout, saveMedia, tagOrder } from './studio/media-store';
+import { clearSlug, loadMedia, withTimeout, lateRestore, saveMedia, tagOrder } from './studio/media-store';
 import { reviewRows, switchTo } from './studio/review';
 import StudioTabs, { type StudioTab } from './studio/StudioTabs';
 import DesignTab from './studio/DesignTab';
@@ -63,6 +63,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   const [review, setReview] = React.useState(false);
   const [reviewed, setReviewed] = React.useState(false); // the review step stays mounted once shown, so Turnstile keeps its token
   const [photos, setPhotos] = React.useState<string[]>([]);
+  const photosRef = React.useRef(photos); photosRef.current = photos; // latest photos, for a late media restore
   const [attire, setAttire] = React.useState<Attire>(saved?.attire ?? {}); // attire motif, palette and notes; sent as extras
   const [gallery, setGallery] = React.useState<GalleryLayout>(saved?.gallery ?? 'grid'); // sent as extras.gallery.layout
   const [giftQr, setGiftQr] = React.useState<string | null>(null); // never autosaved, like photos
@@ -96,16 +97,25 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
   React.useEffect(() => {
     let alive = true;
     // Photos, cover, gift QR and logo come back from this device; a tagged order's text draft too when the session one is gone.
-    Promise.all([fetchDesigns(), withTimeout(loadMedia(slug), 1500)])
+    // The studio does not wait on a slow device store, but saving stays off until the real load settles (never on the timeout).
+    const stored = loadMedia(slug);
+    let applied = false;
+    stored.then((m) => {
+      if (!alive) return;
+      const late = applied ? null : lateRestore(m, photosRef.current);
+      if (late) { setPhotos(late.photos); setGiftQr(late.giftQr); setLogo(late.logo); if (late.cover) setStyle((c) => ({ ...c, cover: late.cover })); }
+      setMediaLoaded(true);
+    }, () => {});
+    Promise.all([fetchDesigns(), withTimeout(stored, 1500)])
       .then(([all, m]) => {
         if (!alive) return;
         const back = saved ?? (m?.draft ? parseDraft(m.draft, slug) : null);
         if (m) {
+          applied = true;
           setPhotos(m.photos); setGiftQr(m.giftQr); setLogo(m.logo);
           if (!saved && back) { setEmail(back.email); setName(back.name ?? ''); setPhone(back.phone ?? ''); setAttire(back.attire ?? {}); setGallery(back.gallery ?? 'grid'); setAwaitPhotos(false); }
           setStyle((c) => ({ ...(!saved && back ? back.style : c), ...(m.cover ? { cover: m.cover } : {}) }));
         }
-        setMediaLoaded(true);
         setDesigns(all);
         const d = all.find((x) => x.slug === slug);
         if (d) document.title = `Customise ${d.name} | JLC Solutions`;
