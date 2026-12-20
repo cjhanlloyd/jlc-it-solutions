@@ -17,3 +17,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const res = await r2Response(env.PHOTOS, 'media/' + rest, request, { ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=31536000, immutable' });
   return res ?? NOT_FOUND();
 };
+
+// Link-preview crawlers (Facebook, Messenger) check an image with HEAD first; without this, HEAD falls through to the site's HTML
+export const onRequestHead: PagesFunction<Env> = async (ctx) => {
+  const res = await onRequestGet(ctx);
+  await res.body?.cancel();
+  return new Response(null, { status: res.status, headers: res.headers });
+};

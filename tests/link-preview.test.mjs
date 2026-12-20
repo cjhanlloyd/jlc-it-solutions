@@ -62,3 +62,28 @@ test('a ranged read that throws or returns null still gets the size tags from a 
     assert.equal(og(t, 'image:width'), '256');
   }
 });
+
+test('share previews carry the page URL, site name and a large-image card', async () => {
+  await r2.put('inv/1/0.jpg', JPEG);
+  const html = await (await page({ request: new Request('https://shop.test/i/wed?fbclid=abc'), env: { DB: db, PHOTOS: r2, ASSETS: { fetch: async () => new Response(SHELL) } }, params: { slug: 'wed' } })).text();
+  assert.equal(og(html, 'url'), 'https://shop.test/i/wed');
+  assert.equal(og(html, 'site_name'), 'JLC Solutions');
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+});
+
+// Facebook/Messenger check an image with HEAD before fetching it: HEAD must answer as the image, not the site's HTML
+const { onRequestHead: photoHead } = await bundle('functions/photos/[[key]].ts');
+const { onRequestHead: mediaHead } = await bundle('functions/media/[[key]].ts');
+test('HEAD on a cover photo answers 200 image/jpeg with no body; an unlisted key is 404', async () => {
+  await r2.put('inv/1/0.jpg', JPEG, { httpMetadata: { contentType: 'image/jpeg' } });
+  const env = { DB: db, PHOTOS: r2 };
+  const res = await photoHead({ request: new Request('https://shop.test/photos/inv/1/0.jpg', { method: 'HEAD' }), env });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(res.body, null);
+  assert.equal((await photoHead({ request: new Request('https://shop.test/photos/inv/1/9.jpg', { method: 'HEAD' }), env })).status, 404);
+  await r2.put('media/designs/1700000000000-abcdefgh.jpg', JPEG, { httpMetadata: { contentType: 'image/jpeg' } });
+  const m = await mediaHead({ request: new Request('https://shop.test/media/designs/1700000000000-abcdefgh.jpg', { method: 'HEAD' }), env });
+  assert.equal(m.status, 200);
+  assert.equal(m.body, null);
+});

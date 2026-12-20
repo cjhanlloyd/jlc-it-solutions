@@ -46,9 +46,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const tags = [
     `<meta name="description" content="${escapeHtml(description)}">`,
     `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="JLC Solutions">`,
+    `<meta property="og:url" content="${escapeHtml(url.origin + url.pathname)}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
-    ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`] : []),
+    ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`, `<meta property="og:image:alt" content="${escapeHtml(title)}">`, `<meta name="twitter:card" content="summary_large_image">`] : []),
     ...(image && size ? [`<meta property="og:image:type" content="${size.type}">`, `<meta property="og:image:width" content="${size.width}">`, `<meta property="og:image:height" content="${size.height}">`] : []),
   ].join('\n    ');
   // Pages answers /invitation.html with a 308 to /invitation, so ask for the final path

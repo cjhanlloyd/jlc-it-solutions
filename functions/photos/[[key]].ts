@@ -28,3 +28,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   // Short so a refunded or expired invitation's photos stop being served within minutes
   return (await r2Response(env.PHOTOS, key, request, { ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=300' })) ?? NOT_FOUND();
 };
+
+// Link-preview crawlers (Facebook, Messenger) check an image with HEAD first; without this, HEAD falls through to the site's HTML
+export const onRequestHead: PagesFunction<Env> = async (ctx) => {
+  const res = await onRequestGet(ctx);
+  await res.body?.cancel();
+  return new Response(null, { status: res.status, headers: res.headers });
+};
