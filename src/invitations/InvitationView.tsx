@@ -6,6 +6,7 @@ import { LAYOUTS, type LayoutKey } from './layouts';
 import { useStyleFonts, type Scheme } from './parts';
 import { effectiveScheme } from './style-render';
 import './invitations.css';
+import './motion.css';
 
 // style.cover.photo must already be an index into photos (see resolveCoverIndex for stored keys).
 type Props = { layoutKey: string; scheme: Scheme; details: any; photos: string[]; style?: InvitationStyle | null; rsvpSlot?: ReactNode; giftQr?: string; events?: EventData };

@@ -9,6 +9,7 @@ import MusicToggle, { type Music } from './MusicToggle';
 import { Ornament, schemeVars, type Scheme } from './parts';
 import { coverFor, effectiveScheme } from './style-render';
 import OpeningStage from './openings/Stage';
+import { useReveal } from './motion';
 import type { LayoutKey } from './layouts';
 import { seatOptions } from './customer-ui';
 import { useTurnstile } from './turnstile';
@@ -237,6 +238,9 @@ function Guest() {
   const audio = useRef<HTMLAudioElement>(null);
   const [opened, setOpened] = useState(false);
   const onDone = useCallback(() => setOpened(true), []);
+  const page = useRef<HTMLDivElement>(null);
+  // Sections rise in once the opening is gone (at once when there is none)
+  useReveal(page, data.state === 'live' && (opened || !data.intro));
   const [reserving, setReserving] = useState<WishItem | null>(null);
   const [booth, setBooth] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -314,7 +318,7 @@ function Guest() {
             age={typeof data.details?.age === 'number' ? data.details.age : undefined} greeting={data.guest?.name} mode={promo ? 'auto' : 'tap'}
             onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
-          <div inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
+          <div ref={page} inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
           <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
             rsvpSlot={promo
               ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} />

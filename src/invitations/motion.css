@@ -1,0 +1,64 @@
+/* Page motion kit. Only transform and opacity move, and only when the guest allows motion.
+   Sections are hidden only after JS adds data-reveal (see motion.ts), so nothing stays hidden if scripts fail. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not([data-in]) { opacity: 0; transform: translateY(18px); }
+  [data-reveal] { transition: opacity .6s ease-out, transform .6s ease-out; }
+
+  /* Buttons respond to taps */
+  .inv .btn { transition: background-color .2s, color .2s, transform .12s; }
+  .inv .btn:not(:disabled):active, .pr-step button:not(:disabled):active { transform: scale(.96); }
+  .pr-step button { transition: transform .12s; }
+
+  /* One gentle ambient layer per design, behind the content and never tappable. It starts above the page and slides down one tile. */
+  .inv.bl, .inv.fp, .inv.st, .inv.gl, .inv.dc, .inv.cf, .inv.nl, .inv.ny { position: relative; isolation: isolate; overflow: clip; }
+  .inv.bl::after, .inv.fp::after, .inv.st::after, .inv.gl::after, .inv.dc::after, .inv.cf::after, .inv.nl::after, .inv.ny::after {
+    content: ''; position: absolute; inset: -120px 0 0; z-index: -1; pointer-events: none; opacity: .5;
+    background-size: 120px 120px; animation: inv-fall 28s linear infinite;
+  }
+  [data-paused] .inv::after { animation-play-state: paused; }
+
+  /* Petals (Blush, Filipiniana) */
+  .inv.bl::after, .inv.fp::after {
+    background-image: radial-gradient(ellipse 5px 3px at 20px 30px, var(--a), transparent), radial-gradient(ellipse 4px 2.5px at 85px 78px, var(--p), transparent), radial-gradient(ellipse 5px 3px at 55px 110px, var(--a), transparent);
+  }
+  /* Twinkle (Starlight) */
+  .inv.st::after {
+    background-image: radial-gradient(circle 1.5px at 18px 24px, var(--fg), transparent), radial-gradient(circle 1px at 70px 60px, var(--fg), transparent), radial-gradient(circle 1.5px at 100px 105px, var(--fg), transparent);
+    animation: inv-twinkle 5s ease-in-out infinite alternate;
+  }
+  /* Gold shimmer (Golden, Art Deco): a faint band sweeps across */
+  .inv.gl::after, .inv.dc::after {
+    inset: 0 -50%; opacity: .5; background-size: auto;
+    background-image: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--gold, var(--a)) 22%, transparent) 50%, transparent 58%);
+    animation: inv-shimmer 9s ease-in-out infinite alternate;
+  }
+  /* Drifting confetti (Confetti) */
+  .inv.cf::after {
+    background-image: radial-gradient(circle 3px at 15px 20px, var(--p), transparent), radial-gradient(circle 2.5px at 75px 50px, var(--a), transparent), radial-gradient(circle 3px at 45px 100px, var(--p), transparent);
+    animation-duration: 22s;
+  }
+  /* Snow (Noel) */
+  .inv.nl::after {
+    background-image: radial-gradient(circle 2px at 20px 25px, var(--a), transparent), radial-gradient(circle 1.5px at 80px 70px, var(--a), transparent), radial-gradient(circle 2px at 50px 110px, var(--a), transparent);
+    animation-duration: 34s;
+  }
+  /* Sparkle (New Year) */
+  .inv.ny::after {
+    background-image: radial-gradient(circle 2px at 25px 35px, var(--a), transparent), radial-gradient(circle 1.5px at 90px 65px, var(--a), transparent), radial-gradient(circle 2px at 60px 105px, var(--a), transparent);
+    animation: inv-twinkle 3.5s ease-in-out infinite alternate;
+  }
+
+  /* A short celebration on the RSVP and promo order success screens */
+  .rsvp-done, .pr-done { position: relative; animation: inv-pop .5s ease-out both; }
+  .rsvp-done::before, .pr-done::before {
+    content: ''; position: absolute; left: 50%; top: 0; width: 64px; height: 64px; margin: -8px 0 0 -32px; border: 2px solid var(--a, var(--fg)); border-radius: 50%; pointer-events: none;
+    animation: inv-burst .9s ease-out both;
+  }
+
+  @keyframes inv-fall { to { transform: translateY(120px); } }
+  @keyframes inv-twinkle { from { opacity: .15; } to { opacity: .7; } }
+  @keyframes inv-shimmer { from { transform: translateX(-20%); } to { transform: translateX(20%); } }
+  @keyframes inv-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+  @keyframes inv-burst { from { opacity: .8; transform: scale(.3); } to { opacity: 0; transform: scale(2.2); } }
+}
+@media print { [data-reveal] { opacity: 1 !important; transform: none !important; } .inv::after { display: none !important; } }
