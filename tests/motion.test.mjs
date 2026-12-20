@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bundle } from './helpers/bundle.mjs';
 
-const { revealPlan } = await bundle('src/invitations/motion.ts');
+const { revealPlan, inReveal } = await bundle('src/invitations/motion.ts');
 const css = readFileSync(new URL('../src/invitations/motion.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 // Top-level blocks as { head, body }; nested blocks stay inside body.
@@ -51,4 +51,12 @@ test('animations, hidden reveal states and the transitions that move sections si
 test('ambient layers never take taps and printing shows everything', () => {
   assert.match(css, /pointer-events:\s*none/);
   assert.ok(top.some((b) => b.head.startsWith('@media print') && /opacity:\s*1/.test(b.body)));
+});
+
+test('a section ten screens tall is revealed as soon as 200 px of it is on screen', () => {
+  const vh = 800;
+  assert.ok(inReveal({ top: vh - 200 }, vh));
+  assert.ok(inReveal({ top: -3000 }, vh), 'already scrolled into');
+  assert.ok(!inReveal({ top: vh - 50 }, vh), 'a sliver at the bottom edge waits');
+  assert.deepEqual(revealPlan([{ top: vh - 200 }], { reducedMotion: false, hasObserver: true }, (s) => inReveal(s, vh)), [true]);
 });
