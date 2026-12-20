@@ -1,0 +1,22 @@
+/* Blush scene (blush.tsx): eight petals in the primary and accent round a bud; the name copy appears (--fg on --bg) as the rose opens. */
+.op-bl { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 14%, var(--bg)), var(--bg) 75%); }
+.op-bl-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 128px; height: 128px; margin: auto; pointer-events: none; }
+.op-bl-petal { position: absolute; left: 50%; top: 50%; width: 46px; height: 62px; margin: -62px 0 0 -23px; transform-origin: 50% 100%;
+  border-radius: 50% 50% 46% 46% / 72% 72% 28% 28%; border: 1px solid var(--a);
+  background: color-mix(in srgb, var(--p) 55%, var(--bg)); transform: rotate(var(--r)) scale(.4); }
+.op-bl-petal:nth-child(even) { background: color-mix(in srgb, var(--a) 45%, var(--bg)); height: 52px; margin-top: -52px; }
+.op-bl-name { position: absolute; left: 50%; top: 50%; width: 220px; margin: 0; padding: 6px 10px; transform: translate(-50%, -50%); text-align: center;
+  font-family: var(--serif); font-size: 1.5rem; font-style: italic; line-height: 1.15; color: var(--fg); opacity: 0;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--bg) 92%, transparent) 55%, transparent 100%); }
+
+/* Petals open one by one (0-1.5 s); the name replaces the heading above it (0.9 s on) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-bl-petal { transition: transform .6s calc(var(--i) * .11s) ease-out; }
+  .op-bl-name { transition: opacity .5s .9s; }
+  [data-phase="opening"] .op-bl-petal { transform: rotate(var(--r)) scale(1.1); }
+  [data-phase="opening"] .op-bl-name { opacity: 1; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-bl-art { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

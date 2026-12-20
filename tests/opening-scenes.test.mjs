@@ -21,7 +21,8 @@ const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', t
 const card = { kicker: 'Together with their families', headline: 'Maria & Juan', subline: '', dateLine: 'Saturday, June 12, 2027', venueLine: '' };
 // Spec cap is the total incl. the stage's 300 ms fade: 2200 on tap, 1800 on auto
 const MODES = { classic: 1900, filipiniana: 1900, starlight: 1900, noel: 1500,
-  garden: 1900, modern: 1900, portrait: 1900, editorial: 1900, minimal: 1900 };
+  garden: 1900, modern: 1900, portrait: 1900, editorial: 1900, minimal: 1900,
+  monogram: 1900, artdeco: 1900, blush: 1900, confetti: 1900 };
 
 for (const [key, cap] of Object.entries(MODES)) {
   test(`${key}: registered, within ${cap} ms, card text in the closed frame, under 6 KB gzipped`, async () => {
@@ -71,7 +72,7 @@ test('short screens tighten the text and every scene shrinks its centrepiece; sc
   assert.match(readFileSync(src('noel.css'), 'utf8'), /\.op-nl-snow \{[^}]*pointer-events: none/);
 });
 
-const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal'];
+const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal', 'monogram', 'artdeco', 'blush', 'confetti'];
 const html = async (key, props) => renderToStaticMarkup(createElement((await SCENES[key]()).default, { card, scheme, style: {}, initials: 'M&J', phase: 'closed', ...props }));
 
 test('portrait: the cover photo, or a primary-colour block when there is none; minimal: initials, or an ornament', async () => {
@@ -94,7 +95,8 @@ test('new scenes animate only transform and opacity', () => {
 });
 
 test('new centrepieces end 16 px above the Open button (50% + 60px), tall and short', () => {
-  const ART = { garden: 'op-gd-gate', modern: 'op-md-band', portrait: 'op-pt-card', editorial: 'op-ed-mag', minimal: 'op-mn-art' };
+  const ART = { garden: 'op-gd-gate', modern: 'op-md-band', portrait: 'op-pt-card', editorial: 'op-ed-mag', minimal: 'op-mn-art',
+    monogram: 'op-mo-art', artdeco: 'op-ad-art', blush: 'op-bl-art', confetti: 'op-cf-art' };
   const rule = (css, sel) => css.match(new RegExp(`\\.${sel} \\{([^}]*)\\}`, 'g')).map((r) => r.replace(/^[^{]*\{|\}$/g, ''));
   for (const [key, sel] of Object.entries(ART)) {
     const css = readFileSync(src(`${key}.css`), 'utf8');
@@ -110,4 +112,35 @@ test('new centrepieces end 16 px above the Open button (50% + 60px), tall and sh
     const s = bottom(rule(short, sel)[0], t);
     assert.ok(s.end <= 44, `${key} short ends ${s.end}px below centre`);
   }
+});
+
+test('monogram: stamp letters unlace from the initials, or an ornament when there are none; the page is a folded sheet', async () => {
+  const letters = (initials) => html('monogram', { initials }).then((h) => [...h.matchAll(/op-mo-l[ "][^>]*>([^<]*)</g)].map((m) => m[1]));
+  assert.deepEqual(await letters('M&J'), ['M', '&amp;', 'J']);
+  assert.deepEqual(await letters(''), ['❦']);
+  const h = await html('monogram', {});
+  assert.ok(h.includes('op-mo-stamp') && h.includes('op-mo-pt') && h.includes('op-mo-pb'), 'stamp and two page folds');
+  assert.match(readFileSync(src('monogram.css'), 'utf8'), /@keyframes op-mo-press/);
+});
+
+test('artdeco: two doors and a sunburst fan', async () => {
+  const h = await html('artdeco', {});
+  assert.equal((h.match(/op-ad-door/g) ?? []).length, 2);
+  assert.ok(h.includes('op-ad-fan'));
+});
+
+test('blush: eight petals, and the name copy is decorative and hidden until the rose opens (the original text fades then)', async () => {
+  const h = await html('blush', {});
+  assert.equal((h.match(/<i class="op-bl-petal"/g) ?? []).length, 8);
+  assert.match(h, /<p class="op-bl-name" aria-hidden="true">Maria &amp; Juan<\/p>/);
+  assert.match(h, /op-words op-fade/);
+  const css = readFileSync(src('blush.css'), 'utf8');
+  assert.match(css, /\.op-bl-name \{[^}]*opacity: 0/);
+  assert.match(css, /prefers-reduced-motion: no-preference\) \{[^@]*\[data-phase="opening"\] \.op-bl-name \{ opacity: 1/);
+});
+
+test('confetti: a popper and enough pieces to settle round the headline', async () => {
+  const h = await html('confetti', {});
+  assert.ok(h.includes('op-cf-popper'));
+  assert.ok((h.match(/op-cf-pc"/g) ?? []).length >= 14);
 });

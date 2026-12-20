@@ -25,4 +25,8 @@ export const SCENES: Partial<Record<LayoutKey, () => Promise<SceneModule>>> = {
   portrait: () => import('./portrait'),
   editorial: () => import('./editorial'),
   minimal: () => import('./minimal'),
+  monogram: () => import('./monogram'),
+  artdeco: () => import('./artdeco'),
+  blush: () => import('./blush'),
+  confetti: () => import('./confetti'),
 };
