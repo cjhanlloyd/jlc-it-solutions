@@ -1,7 +1,8 @@
 // Generic products shown in a promo page's customiser preview and in render tests.
 import type { StoredItem } from './promo-pages.ts';
 
-export type ShopItem = StoredItem & { photo: string | null };
+// `photos` = photo 1 then the extras (the server sends it; absent on sample products).
+export type ShopItem = StoredItem & { photo: string | null; photos?: string[] };
 
 const item = (id: number, name: string, description: string, priceCentavos: number, extra: Partial<ShopItem> = {}): ShopItem =>
   ({ id, name, description, priceCentavos, salePriceCentavos: null, tag: null, availability: 'available', mode: 'order', photo: null, ...extra });

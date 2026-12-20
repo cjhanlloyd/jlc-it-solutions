@@ -5,10 +5,10 @@ import { OFFLINE, btnCls, ghostBtn, postJson, type Api, type Msg } from '../invi
 import { resizePhoto } from '../invitations/studio/resize';
 import { ITEM_AVAILABILITY, ITEM_MODES, ITEM_TAGS, PROMO_LIMITS } from '../../shared/promo-pages.ts';
 
-type Item = { id: number; name: string; description: string; priceCentavos: number; salePriceCentavos: number | null; tag: string | null; availability: string; mode: string; photo: string | null };
-type Draft = { name: string; description: string; price: string; sale: string; tag: string; availability: string; mode: string; photo: string | null | undefined };
-const EMPTY: Draft = { name: '', description: '', price: '', sale: '', tag: '', availability: 'available', mode: 'order', photo: undefined };
-const draftOf = (i: Item): Draft => ({ name: i.name, description: i.description, price: String(i.priceCentavos / 100), sale: i.salePriceCentavos === null ? '' : String(i.salePriceCentavos / 100), tag: i.tag ?? '', availability: i.availability, mode: i.mode, photo: undefined });
+type Item = { id: number; name: string; description: string; priceCentavos: number; salePriceCentavos: number | null; tag: string | null; availability: string; mode: string; photo: string | null; extraPhotos?: string[] };
+type Draft = { name: string; description: string; price: string; sale: string; tag: string; availability: string; mode: string; photo: string | null | undefined; extras: string[] | undefined };
+const EMPTY: Draft = { name: '', description: '', price: '', sale: '', tag: '', availability: 'available', mode: 'order', photo: undefined, extras: undefined };
+const draftOf = (i: Item): Draft => ({ name: i.name, description: i.description, price: String(i.priceCentavos / 100), sale: i.salePriceCentavos === null ? '' : String(i.salePriceCentavos / 100), tag: i.tag ?? '', availability: i.availability, mode: i.mode, photo: undefined, extras: undefined });
 const centavos = (s: string) => Math.round(Number(s) * 100);
 const LABEL: Record<string, string> = { new: 'New', bestseller: 'Bestseller', limited: 'Limited', available: 'Available', soldout: 'Sold out', hidden: 'Hidden', order: 'Order', reserve: 'Reserve' };
 
@@ -41,7 +41,7 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
     e.preventDefault();
     const price = centavos(draft.price);
     if (!draft.name.trim() || draft.price === '' || !(price >= 0)) return setMsg({ kind: 'error', text: 'Enter a product name and a price.' });
-    const body = { name: draft.name, description: draft.description, priceCentavos: price, salePriceCentavos: draft.sale === '' ? null : centavos(draft.sale), tag: draft.tag || null, availability: draft.availability, mode: draft.mode, ...(draft.photo !== undefined ? { photo: draft.photo } : {}) };
+    const body = { name: draft.name, description: draft.description, priceCentavos: price, salePriceCentavos: draft.sale === '' ? null : centavos(draft.sale), tag: draft.tag || null, availability: draft.availability, mode: draft.mode, ...(draft.photo !== undefined ? { photo: draft.photo } : {}), ...(draft.extras !== undefined ? { photos: draft.extras } : {}) };
     run(() => postJson(api, editing === 'new' ? '/items' : `/items/${editing}`, body), ({ item }) => {
       setItems((l) => editing === 'new' ? [...l!, item] : l!.map((x) => (x.id === item.id ? item : x)));
       setEditing(null); setMsg({ kind: 'success', text: 'Product saved. Customers see it right away.' });
@@ -53,7 +53,10 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
     run(() => postJson(api, '/items/order', { ids: next.map((x) => x.id) }), () => setItems(next));
   };
   const pick = async (f: File | undefined) => { if (f) try { set({ photo: await resizePhoto(f) }); } catch { setMsg({ kind: 'error', text: 'That photo could not be read. Try another one.' }); } };
+  const extras = (list: string[]) => set({ extras: list });
+  const addExtra = async (f: File | undefined, cur: string[]) => { if (f) try { extras([...cur, await resizePhoto(f)]); } catch { setMsg({ kind: 'error', text: 'That photo could not be read. Try another one.' }); } };
   const editingItem = typeof editing === 'number' ? items.find((x) => x.id === editing) : undefined;
+  const extraList = draft.extras ?? editingItem?.extraPhotos ?? [];
   const shown = draft.photo === undefined ? editingItem?.photo ?? null : draft.photo;
 
   return (
@@ -81,6 +84,7 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
             <Field label="Photo (optional)"><input className={inputCls} type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} /></Field>
             {shown && <div className="flex items-center gap-3"><img src={shown} alt="Product preview" className="h-16 w-16 rounded-lg object-cover" /><button type="button" className={ghostBtn} onClick={() => set({ photo: null })}>Remove photo</button></div>}
           </div>
+          <ExtraPhotos premium={tier === 'premium'} photos={extraList} onAdd={(f) => addExtra(f, extraList)} onChange={extras} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={btnCls} disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button>
             <button type="button" className={ghostBtn} onClick={() => setEditing(null)}>Cancel</button>
@@ -108,5 +112,27 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
         </ul>
       )}
     </section>
+  );
+}
+
+// Photos 2-4 of a product (Premium). `photos` is the full ordered list of extras; sent as-is, so remove = leave out, reorder = new order.
+export function ExtraPhotos({ premium, photos, onAdd, onChange }: { premium: boolean; photos: string[]; onAdd: (f: File | undefined) => void; onChange: (list: string[]) => void }) {
+  if (!premium) return <p className="text-sm text-slate-700">Extra product photos (up to 3 more) come with the Premium package.</p>;
+  const swap = (i: number, d: number) => { const next = [...photos]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next); };
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-semibold text-slate-900">More photos (optional, up to 3)</legend>
+      <ul className="space-y-2">
+        {photos.map((src, i) => (
+          <li key={src.slice(-40) + i} className="flex flex-wrap items-center gap-2">
+            <img src={src} alt={`Product photo ${i + 2}`} className="h-16 w-16 rounded-lg object-cover" />
+            <button type="button" className={ghostBtn} disabled={i === 0} onClick={() => swap(i, -1)} aria-label={`Move photo ${i + 2} earlier`}>Earlier</button>
+            <button type="button" className={ghostBtn} disabled={i === photos.length - 1} onClick={() => swap(i, 1)} aria-label={`Move photo ${i + 2} later`}>Later</button>
+            <button type="button" className={ghostBtn} onClick={() => onChange(photos.filter((_, n) => n !== i))} aria-label={`Remove photo ${i + 2}`}>Remove</button>
+          </li>
+        ))}
+      </ul>
+      {photos.length < 3 && <Field label={`Photo ${photos.length + 2}`}><input className={inputCls} type="file" accept="image/*" onChange={(e) => { onAdd(e.target.files?.[0]); e.target.value = ''; }} /></Field>}
+    </fieldset>
   );
 }

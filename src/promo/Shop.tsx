@@ -6,6 +6,7 @@ import { peso } from '../invitations/event-view';
 import { useTurnstile } from '../invitations/turnstile';
 import { addLine, cartTotals, qtyOf, setQty, type Line } from './cart';
 import type { PromoView } from './PromoParts';
+import ProductSheet from './ProductSheet';
 
 type Props = { slug: string; items: ShopItem[]; details: PromoView; orderingOpen: boolean; hasPromoCode: boolean; preview?: boolean };
 type Sent = { reference: string; total: number; discount: number; pay: { label: string; accountName?: string; accountNumber: string }[]; payQr: string | null };
@@ -17,34 +18,18 @@ type FormValues = { name: string; phone: string; fulfilment: string; address: st
 const TAG = { new: 'New', bestseller: 'Bestseller', limited: 'Limited' } as const;
 const OFFLINE = 'We could not reach the server. Please check your connection and try again.';
 
-const Price = ({ item }: { item: ShopItem }) => item.salePriceCentavos === null
+export const Price = ({ item }: { item: ShopItem }) => item.salePriceCentavos === null
   ? <span className="pr-price">{peso(item.priceCentavos)}</span>
   : <span className="pr-price"><s><span className="inv-sr">Was </span>{peso(item.priceCentavos)}</s> <strong><span className="inv-sr">Now </span>{peso(item.salePriceCentavos)}</strong></span>;
 
 // A group named "Quantity of <product>", so the identical Add one / Remove one buttons are announced in context.
-function Stepper({ item, qty, onSet }: { item: ShopItem; qty: number; onSet: (qty: number) => void }) {
+export function Stepper({ item, qty, onSet }: { item: ShopItem; qty: number; onSet: (qty: number) => void }) {
   return (
     <div role="group" aria-label={`Quantity of ${item.name}`} className="pr-step">
       <button type="button" aria-label="Remove one" disabled={qty === 0} onClick={() => onSet(qty - 1)}>−</button>
       <output>{qty}</output>
       <button type="button" aria-label="Add one" disabled={qty >= PROMO_LIMITS.qty} onClick={() => onSet(qty + 1)}>+</button>
     </div>
-  );
-}
-
-function Detail({ item, qty, onSet, onClose }: { item: ShopItem; qty: number; onSet: (qty: number) => void; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  return (
-    <dialog ref={dialog} className="inv inv-dialog pr-detail" aria-labelledby="pr-detail-h" onClose={onClose}>
-      {item.photo && <img src={item.photo} alt="" />}
-      <h2 id="pr-detail-h">{item.name}</h2>
-      <p><Price item={item} /></p>
-      {item.mode === 'reserve' && <p className="pr-note">Reservation: you choose a date when you order.</p>}
-      {item.description && <p className="pr-desc">{item.description}</p>}
-      {item.availability === 'soldout' ? <p className="pr-soldout">Sold out</p> : <Stepper item={item} qty={qty} onSet={onSet} />}
-      <div className="inv-dialog-actions"><button type="button" className="btn btn-solid" onClick={() => dialog.current?.close()}>Done</button></div>
-    </dialog>
   );
 }
 
@@ -104,7 +89,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
       </ul>
       {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
       {count > 0 && <button type="button" className="btn btn-solid pr-bar" onClick={() => setStage('form')}>{count} {count === 1 ? 'item' : 'items'} · {peso(subtotal)} · Review order</button>}
-      {open && <Detail item={open} qty={qtyOf(lines, open.id)} onSet={(q) => set(open.id, q)} onClose={() => setOpen(null)} />}
+      {open && <ProductSheet item={{ ...open, photos: open.photos ?? (open.photo ? [open.photo] : []) }} qty={qtyOf(lines, open.id)} onQty={(q) => set(open.id, q)} onClose={() => setOpen(null)} orderingOpen={orderingOpen} />}
     </div>
   );
 }

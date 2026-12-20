@@ -14,11 +14,12 @@ const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
-  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx')],
+  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('promo/ProductSheet.tsx')],
   bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
 });
 const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' ? 'promo' : 'invitations/layouts'}/${n}.mjs`).href)).default;
 const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
+const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
 const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
@@ -100,4 +101,34 @@ test('the order form shows the values the customer already typed, including an u
   const html = renderToStaticMarkup(createElement(OrderForm, { slug: 's', items: SAMPLE_ITEMS, lines: [{ itemId: 3, qty: 2 }], set() {}, form, setForm() {}, details: D, hasPromoCode: true, preview: false, heading: { current: null }, onBack() {}, onSent() {} }));
   for (const v of ['value="Ana Reyes"', 'value="0917 555 0000"', '5 Mabini St', 'No nuts', 'value="XMAS10"']) assert.ok(html.includes(v), v);
   assert.ok(html.includes('Total ₱900'));
+});
+
+const sheetItem = { ...SAMPLE_ITEMS[1], name: 'Holiday bundle', tag: 'bestseller', description: 'Three favourites.\nAll wrapped.', photos: ['/photos/a.jpg', '/photos/b.jpg', '/photos/c.jpg'] };
+const sheet = (over = {}, item = sheetItem) => renderToStaticMarkup(createElement(Sheet, { item, qty: 2, onQty() {}, onClose() {}, orderingOpen: true, ...over }));
+
+test('product sheet: dialog, every photo with its alt text, description, prices, tag, stepper and Close', () => {
+  const html = sheet();
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /aria-modal="true"/);
+  assert.match(html, /aria-labelledby="pr-sheet-h"/);
+  assert.match(html, /<h2 id="pr-sheet-h">Holiday bundle<\/h2>/);
+  for (const i of [1, 2, 3]) assert.ok(html.includes(`alt="Holiday bundle, photo ${i} of 3"`), `photo ${i}`);
+  assert.equal((html.match(/aria-label="Show photo \d of 3"/g) || []).length, 3);
+  assert.ok(html.includes('Three favourites.\nAll wrapped.') && html.includes('Bestseller'));
+  assert.ok(html.includes('₱1,499') && html.includes('₱1,199'));
+  assert.ok(html.includes('aria-label="Quantity of Holiday bundle"') && html.includes('>Close<'));
+});
+
+test('product sheet: no stepper when ordering is closed, "Sold out" for a sold-out product, no dots for one photo', () => {
+  assert.ok(!sheet({ orderingOpen: false }).includes('Quantity of'));
+  const out = sheet({}, { ...sheetItem, availability: 'soldout' });
+  assert.ok(out.includes('Sold out') && !out.includes('Quantity of'));
+  const one = sheet({}, { ...sheetItem, photos: ['/photos/a.jpg'] });
+  assert.ok(one.includes('alt="Holiday bundle, photo 1 of 1"') && !one.includes('Show photo'));
+});
+
+test('a product card still has its own stepper, and the card opens the sheet only through its button', () => {
+  const html = renderToStaticMarkup(shop({ items: SAMPLE_ITEMS }));
+  assert.ok(html.includes('aria-label="Quantity of Holiday bundle"') && html.includes('class="pr-open"'));
+  assert.ok(!html.includes('pr-sheet'));
 });

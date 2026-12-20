@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { build } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { insightsOf } from '../shared/promo-pages.ts';
 
 const { onRequest: promo } = await bundle('functions/api/promo/[[path]].ts');
@@ -127,4 +131,18 @@ test('the manage GET gives a promo page its purchase day, so the form can show t
   const g = await (await call('GET', '/api/invitations/manage', undefined, TOKEN, invitations)).json();
   assert.equal(g.purchased, inDays(0));
   assert.equal((await (await call('GET', '/api/invitations/manage', undefined, 'wed-token', invitations)).json()).purchased, undefined);
+});
+
+test('Products tab: photo slots 2-4 appear for Premium only, in the order given', async () => {
+  const outfile = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-manage/ProductsTab.mjs', import.meta.url));
+  await build({ entryPoints: [fileURLToPath(new URL('../src/promo/ProductsTab.tsx', import.meta.url))], bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outfile, logLevel: 'warning' });
+  globalThis.window ??= { location: { hostname: 'localhost' } };
+  const { ExtraPhotos } = await import(pathToFileURL(outfile).href);
+  const props = { photos: ['/photos/a', '/photos/b'], onAdd() {}, onChange() {} };
+  const std = renderToStaticMarkup(createElement(ExtraPhotos, { ...props, premium: false }));
+  assert.ok(std.includes('Premium') && !std.includes('type="file"') && !std.includes('/photos/a'));
+  const pre = renderToStaticMarkup(createElement(ExtraPhotos, { ...props, premium: true }));
+  assert.ok(pre.indexOf('/photos/a') < pre.indexOf('/photos/b') && pre.includes('Photo 4') && pre.includes('Remove photo 2'));
+  const full = renderToStaticMarkup(createElement(ExtraPhotos, { ...props, photos: ['/photos/a', '/photos/b', '/photos/c'], premium: true }));
+  assert.ok(!full.includes('type="file"'));
 });
