@@ -1,4 +1,4 @@
-// Opening scenes: one per layout, loaded only for the design being shown. A layout without an entry uses Default.
+// Opening scenes: one per layout, loaded only for the design being shown. A layout without an entry shows the still card text (Stage.tsx).
 import type { ComponentType } from 'react';
 import type { Card } from '../../../shared/occasions/card';
 import type { InvitationStyle } from '../../../shared/invitation-style';

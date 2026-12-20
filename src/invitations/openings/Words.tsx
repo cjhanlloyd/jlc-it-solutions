@@ -1,4 +1,4 @@
-// The card text every scene shows above its centrepiece: real text, styled like Default's (stage.css).
+// The card text every scene shows above its centrepiece: real text, styled in stage.css.
 import type { SceneProps } from '.';
 
 export default function Words({ card, greeting, className = '' }: Pick<SceneProps, 'card' | 'greeting'> & { className?: string }) {

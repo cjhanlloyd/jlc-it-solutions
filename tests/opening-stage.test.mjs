@@ -11,7 +11,7 @@ await build({
   entryPoints: [fileURLToPath(new URL('../src/invitations/openings/Stage.tsx', import.meta.url))],
   bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
 });
-const { default: OpeningStage, Default, openingPlan, loadScene, openingControl } = await import(pathToFileURL(`${outdir}/Stage.mjs`).href);
+const { default: OpeningStage, Fallback, openingPlan, loadScene, openingControl } = await import(pathToFileURL(`${outdir}/Stage.mjs`).href);
 
 const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
 const card = { kicker: 'Together with their families', headline: 'Maria & Juan', subline: '', dateLine: 'Saturday, June 12, 2027', venueLine: '' };
@@ -24,22 +24,34 @@ test('openingPlan: tap waits, auto does not; reduced motion rests; scene length 
   assert.equal(openingPlan({ mode: 'auto', reducedMotion: false, sceneMs: 5000 }).playMs, 1800);
 });
 
-test('a layout with no scene, a rejected import or a module without a component resolves to Default', async () => {
-  assert.equal((await loadScene('classic', {})).default, Default);
-  assert.equal((await loadScene('classic', { classic: () => Promise.reject(new Error('chunk failed')) })).default, Default);
-  assert.equal((await loadScene('classic', { classic: () => { throw new Error('sync'); } })).default, Default);
-  assert.equal((await loadScene('classic', { classic: async () => ({}) })).default, Default);
+test('a layout with no scene, a rejected import or a module without a component resolves to the still text fallback, never the old opening', async () => {
+  assert.equal((await loadScene('classic', {})).default, Fallback);
+  assert.equal((await loadScene('classic', { classic: () => Promise.reject(new Error('chunk failed')) })).default, Fallback);
+  assert.equal((await loadScene('classic', { classic: () => { throw new Error('sync'); } })).default, Fallback);
+  assert.equal((await loadScene('classic', { classic: async () => ({}) })).default, Fallback);
   const Scene = () => null;
   assert.equal((await loadScene('classic', { classic: async () => ({ default: Scene, ms: 1200 }) })).default, Scene);
+  const html = renderToStaticMarkup(createElement(Fallback, { card, scheme, style: {}, initials: 'M&J', greeting: 'Tita Lorna', phase: 'closed' }));
+  assert.ok(html.includes('op-words') && html.includes('Maria &amp; Juan') && html.includes('Dear Tita Lorna,'));
+  assert.doesNotMatch(html, /intro-cover|intro-panel|intro-seal/);
 });
 
 const stage = (over = {}) => createElement(OpeningStage, { layoutKey: 'classic', card, scheme, style: {}, greeting: 'Tita Lorna', mode: 'tap', onOpen() {}, onDone() {}, ...over });
 
-test('the stage renders a dialog with Skip, the headline and the greeting (Default while the scene loads)', () => {
+test('while the design\'s scene loads the stage is a plain backdrop with Skip: no old opening, no Open button yet', () => {
   const html = renderToStaticMarkup(stage());
-  for (const s of ['role="dialog"', 'aria-modal="true"', '>Skip</button>', 'Maria &amp; Juan', 'Dear Tita Lorna,', 'Open invitation', 'M&amp;J']) assert.ok(html.includes(s), s);
+  for (const s of ['role="dialog"', 'aria-modal="true"', 'aria-label="Maria &amp; Juan"', '>Skip</button>']) assert.ok(html.includes(s), s);
+  assert.doesNotMatch(html, /intro-cover|intro-panel|intro-seal|Open invitation/);
   const auto = renderToStaticMarkup(stage({ mode: 'auto', greeting: undefined }));
   assert.ok(auto.includes('>Skip</button>') && !auto.includes('Open invitation'));
+});
+
+test('the old opening is gone: no Default scene file and none of its styles; the stage paints the design background', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  assert.equal(existsSync(new URL('../src/invitations/openings/Default.tsx', import.meta.url)), false);
+  const css = readFileSync(new URL('../src/invitations/openings/stage.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.intro-cover|\.intro-panel|\.intro-top|\.intro-bottom|\.intro-seal|\.is-opening/);
+  assert.match(css, /\.inv\.opening-stage \{[^}]*background: var\(--bg\)/);
 });
 
 test('onOpen (music) fires once on the opening tap in tap mode, never in auto; Skip ends at once and onDone fires once', () => {
