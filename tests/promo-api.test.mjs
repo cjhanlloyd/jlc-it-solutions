@@ -300,14 +300,30 @@ test('gallery: Premium item with 3 extras shows 4 photos in order; slot 3 remove
   const extras = q('SELECT sort, key FROM campaign_item_photos ORDER BY sort');
   assert.deepEqual(extras.map((e) => e.sort), [1, 2, 3]);
   assert.deepEqual((await guestItems())[0].photos.slice(1), extras.map((e) => `/photos/${e.key}`));
-  assert.equal((await manage('POST', `/${a.id}`, { photos: [undefined, null] })).status, 200); // JSON drops undefined to null: slot 2 and 3 cleared
-  assert.equal(r2.map.size, 2);
-  assert.deepEqual(q('SELECT sort FROM campaign_item_photos').map((e) => e.sort), [3]);
-  await manage('POST', `/${a.id}`, { photos: [PNG2, null, PNG3] }); // replace slot 4's old object, add slot 2
+  const list = async () => (await (await manage('GET', '')).json()).items[0].extraPhotos;
+  const [e1, e2, e3] = await list();
+  // clear the middle one by sending the list without it: the rest become slots 1-2
+  assert.equal((await manage('POST', `/${a.id}`, { photos: [e1, e3] })).status, 200);
   assert.equal(r2.map.size, 3);
-  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 2);
+  assert.deepEqual(q('SELECT sort FROM campaign_item_photos ORDER BY sort').map((e) => e.sort), [1, 2]);
+  assert.deepEqual(await list(), [e1, e3]);
+  // sending the read list back changes nothing
+  await manage('POST', `/${a.id}`, { photos: await list() });
+  assert.deepEqual(await list(), [e1, e3]);
+  assert.equal(r2.map.size, 3);
+  // a URL that is not an extra of this item is refused, and nothing changes
+  assert.equal((await manage('POST', `/${a.id}`, { photos: [e1, e2] })).status, 400);
+  assert.equal((await manage('POST', `/${a.id}`, { photos: [e1, e1] })).status, 400);
+  assert.equal((await manage('POST', `/${a.id}`, { photos: [e1, null] })).status, 400);
+  assert.deepEqual(await list(), [e1, e3]);
+  // keep one, add a new one
+  await manage('POST', `/${a.id}`, { photos: [e3, PNG2] });
+  assert.equal((await list()).length, 2);
+  assert.equal((await list())[0], e3);
+  assert.equal(r2.map.size, 3);
   const read = (await (await manage('GET', '')).json()).items[0];
   assert.equal(read.photos.length, 3);
+  assert.equal(read.extraPhotos.length, 2);
   assert.equal((await manage('POST', `/${a.id}/delete`, {})).status, 200);
   assert.equal(r2.map.size, 0);
   assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 0);
@@ -336,7 +352,7 @@ test('gallery: extra photos are served, but not for a hidden product or once rem
   assert.equal((await get(one)).status, 200);
   await manage('POST', `/${a.id}`, { availability: 'hidden' });
   assert.equal((await get(one)).status, 404);
-  await manage('POST', `/${a.id}`, { availability: 'available', photos: [null, null] });
+  await manage('POST', `/${a.id}`, { availability: 'available', photos: [] });
   assert.equal((await get(one)).status, 404);
 });
 
@@ -361,4 +377,16 @@ test('gallery: cleanup removes extra photo rows and objects with the page', asyn
   assert.equal(r2.map.size, 0);
   assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 0);
   assert.equal(q('SELECT COUNT(*) AS n FROM campaign_items')[0].n, 0);
+});
+
+test('gallery: a failed item update leaves the photo rows and objects as they were and removes this request\'s uploads', async () => {
+  premium();
+  const a = await add({ photo: PNG, photos: [PNG2, PNG3] });
+  const before = q('SELECT sort, key FROM campaign_item_photos ORDER BY sort');
+  const keys = [...r2.map.keys()].sort();
+  db.exec.exec("CREATE TRIGGER boom BEFORE UPDATE ON campaign_items BEGIN SELECT RAISE(ABORT, 'boom'); END");
+  const kept = `/photos/${before[1].key}`;
+  assert.equal((await manage('POST', `/${a.id}`, { name: 'X', photo: PNG4, photos: [kept, PNG4] })).status, 500);
+  assert.deepEqual(q('SELECT sort, key FROM campaign_item_photos ORDER BY sort'), before);
+  assert.deepEqual([...r2.map.keys()].sort(), keys);
 });

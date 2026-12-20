@@ -63,14 +63,14 @@ async function createItem(env: Env, inv: any, body: any): Promise<Response> {
   if (v.ok === false) return json({ error: v.error }, 400);
   const photo = body.photo ?? null;
   if (photo !== null) { const err = photoError(photo); if (err) return json({ error: err }, 400); }
-  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError);
+  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError, []);
   if ('error' in extra) return json({ error: extra.error }, 400);
   const name = () => `item-${Date.now()}-${rand6()}`;
   const key = photo ? await putPhoto(env, inv.id, name(), photo) : null;
   const extraKeys: [number, string][] = [];
   const i = v.item as Required<typeof v.item>;
   try {
-    for (const [n, p] of extra.slots.entries()) if (typeof p === 'string') extraKeys.push([n + 1, await putPhoto(env, inv.id, name(), p)]);
+    for (const p of extra.list ?? []) extraKeys.push([extraKeys.length + 1, await putPhoto(env, inv.id, name(), p)]);
     // One statement, so the tier cap holds under concurrent saves
     const ins = await env.DB.prepare(
       `INSERT INTO campaign_items (invitation_id, name, description, price_centavos, sale_price_centavos, tag, availability, mode, photo_key, sort_order)
@@ -106,7 +106,8 @@ async function updateItem(env: Env, inv: any, id: number, body: any): Promise<Re
   // validateItem cannot compare a lone sale price with the stored price, so check the merged result
   const m = { ...itemOf(row), ...v.item };
   if (m.salePriceCentavos !== null && m.salePriceCentavos >= m.priceCentavos) return json({ error: 'The sale price must be lower than the price.' }, 400);
-  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError);
+  const old = body.photos === undefined ? [] : await extrasOf(env.DB, id);
+  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError, old.map((e) => e.key));
   if ('error' in extra) return json({ error: extra.error }, 400);
   let key: string | null = row.photo_key;
   if (body.photo === null) key = null;
@@ -115,24 +116,24 @@ async function updateItem(env: Env, inv: any, id: number, body: any): Promise<Re
     if (err) return json({ error: err }, 400);
     key = await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, body.photo);
   }
-  // Extra slots: a new photo replaces the slot, null clears it; the old objects are deleted once the rows are saved
-  const old = new Map((extra.slots.some((p) => p !== undefined) ? await extrasOf(env.DB, id) : []).map((e) => [e.sort, e.key]));
-  const added: string[] = [], stale: string[] = [], writes: D1PreparedStatement[] = [];
+  // One atomic batch: the extras list is rewritten 1..n with the item. Objects are deleted only after it commits;
+  // if it fails, only this request's uploads go and the database is as it was.
+  const added: string[] = [], writes: D1PreparedStatement[] = [];
+  let stale: string[] = [];
   try {
-    for (const [n, p] of extra.slots.entries()) {
-      const sort = n + 1;
-      if (typeof p === 'string') {
-        const k = await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, p);
-        added.push(k);
-        writes.push(env.DB.prepare('INSERT OR REPLACE INTO campaign_item_photos (item_id, sort, key) VALUES (?, ?, ?)').bind(id, sort, k));
-      } else if (p === null && old.has(sort)) {
-        writes.push(env.DB.prepare('DELETE FROM campaign_item_photos WHERE item_id = ? AND sort = ?').bind(id, sort));
-      } else continue;
-      if (old.has(sort)) stale.push(old.get(sort)!);
+    if (extra.list) {
+      const final: string[] = [];
+      for (const p of extra.list) {
+        if (p.startsWith('/photos/')) final.push(p.slice('/photos/'.length));
+        else { const k = await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, p); added.push(k); final.push(k); }
+      }
+      stale = old.map((e) => e.key).filter((k) => !final.includes(k));
+      writes.push(env.DB.prepare('DELETE FROM campaign_item_photos WHERE item_id = ?').bind(id),
+        ...final.map((k, n) => env.DB.prepare('INSERT INTO campaign_item_photos (item_id, sort, key) VALUES (?, ?, ?)').bind(id, n + 1, k)));
     }
-    if (writes.length) await env.DB.batch(writes);
-    await env.DB.prepare('UPDATE campaign_items SET name = ?, description = ?, price_centavos = ?, sale_price_centavos = ?, tag = ?, availability = ?, mode = ?, photo_key = ? WHERE id = ? AND invitation_id = ?')
-      .bind(m.name, m.description, m.priceCentavos, m.salePriceCentavos, m.tag, m.availability, m.mode, key, id, inv.id).run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE campaign_items SET name = ?, description = ?, price_centavos = ?, sale_price_centavos = ?, tag = ?, availability = ?, mode = ?, photo_key = ? WHERE id = ? AND invitation_id = ?')
+        .bind(m.name, m.description, m.priceCentavos, m.salePriceCentavos, m.tag, m.availability, m.mode, key, id, inv.id), ...writes]);
   } catch (e) {
     if (key && key !== row.photo_key) await env.PHOTOS.delete(key);
     await Promise.all(added.map((k) => env.PHOTOS.delete(k)));
