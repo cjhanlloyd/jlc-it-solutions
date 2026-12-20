@@ -20,4 +20,9 @@ export const SCENES: Partial<Record<LayoutKey, () => Promise<SceneModule>>> = {
   filipiniana: () => import('./filipiniana'),
   starlight: () => import('./starlight'),
   noel: () => import('./noel'),
+  garden: () => import('./garden'),
+  modern: () => import('./modern'),
+  portrait: () => import('./portrait'),
+  editorial: () => import('./editorial'),
+  minimal: () => import('./minimal'),
 };

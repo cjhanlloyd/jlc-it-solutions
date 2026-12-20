@@ -1,0 +1,18 @@
+/* Modern scene (modern.tsx): a band of two slanted panels, primary and accent, over a flat background. */
+.op-md { position: absolute; inset: 0; overflow: hidden; color: var(--fg); background: var(--bg); }
+.op-md-band { position: absolute; left: 0; right: 0; top: calc(50% - 92px); height: 150px; pointer-events: none; }
+.op-md-a, .op-md-b { position: absolute; top: 0; bottom: 0; }
+.op-md-a { left: -10%; width: 70%; background: var(--p); clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%); }
+.op-md-b { right: -10%; width: 70%; background: var(--a); clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%); }
+
+/* Panels slide apart (0-0.9 s); the names snap up as the text clears (0-0.25 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-md-a, .op-md-b { transition: transform .9s cubic-bezier(.7, 0, .3, 1), opacity .3s .8s; }
+  .op-md .op-words { transition: opacity .4s ease-out, transform .25s ease-out; }
+  [data-phase="opening"] .op-md-a { transform: translateX(-120%); opacity: 0; }
+  [data-phase="opening"] .op-md-b { transform: translateX(120%); opacity: 0; }
+  [data-phase="opening"] .op-md .op-words, [data-phase="opening"] > .op-words { transform: translateY(-12px); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-md-band { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

@@ -20,7 +20,8 @@ const { SCENES, monogram } = await import(pathToFileURL(`${outdir}/index.mjs`).h
 const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
 const card = { kicker: 'Together with their families', headline: 'Maria & Juan', subline: '', dateLine: 'Saturday, June 12, 2027', venueLine: '' };
 // Spec cap is the total incl. the stage's 300 ms fade: 2200 on tap, 1800 on auto
-const MODES = { classic: 1900, filipiniana: 1900, starlight: 1900, noel: 1500 };
+const MODES = { classic: 1900, filipiniana: 1900, starlight: 1900, noel: 1500,
+  garden: 1900, modern: 1900, portrait: 1900, editorial: 1900, minimal: 1900 };
 
 for (const [key, cap] of Object.entries(MODES)) {
   test(`${key}: registered, within ${cap} ms, card text in the closed frame, under 6 KB gzipped`, async () => {
@@ -68,4 +69,26 @@ test('short screens tighten the text and every scene shrinks its centrepiece; sc
       if (!/^op-(cl|nl)-(body|rise|front|flap|seal|lid|rib|v|h|bow)$/.test(sel)) assert.ok(Number(z) < 3, `${key} .${sel} z-index ${z}`);
   }
   assert.match(readFileSync(src('noel.css'), 'utf8'), /\.op-nl-snow \{[^}]*pointer-events: none/);
+});
+
+const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal'];
+const html = async (key, props) => renderToStaticMarkup(createElement((await SCENES[key]()).default, { card, scheme, style: {}, initials: 'M&J', phase: 'closed', ...props }));
+
+test('portrait: the cover photo, or a primary-colour block when there is none; minimal: initials, or an ornament', async () => {
+  const withCover = await html('portrait', { cover: '/photo.jpg' });
+  assert.match(withCover, /<img[^>]*src="\/photo.jpg"[^>]*alt=""/);
+  const without = await html('portrait', {});
+  assert.ok(!without.includes('<img') && without.includes('op-pt-block'), 'primary block');
+  const ink = (initials) => html('minimal', { initials }).then((h) => h.match(/op-mn-mark[^>]*>([^<]*)</)[1]);
+  assert.equal(await ink('M&J'), 'M&amp;J');
+  assert.equal(await ink(''), '❦');
+});
+
+test('new scenes animate only transform and opacity', () => {
+  for (const key of NEW) {
+    const css = readFileSync(src(`${key}.css`), 'utf8');
+    const props = [...css.matchAll(/transition: ([^;}]*)/g)].flatMap((m) => m[1].replace(/\([^)]*\)/g, '').split(',').map((t) => t.trim().split(/\s+/)[0]))
+      .concat([...css.matchAll(/@keyframes[^{]*\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)].flatMap((m) => [...m[1].matchAll(/([\w-]+)\s*:/g)].map((x) => x[1])));
+    for (const p of props) assert.ok(['transform', 'opacity', 'none'].includes(p), `${key} animates ${p}`);
+  }
 });

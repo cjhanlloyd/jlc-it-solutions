@@ -1,0 +1,19 @@
+/* Minimal scene (minimal.tsx): ink (--fg) on a flat background. A background-coloured wipe uncovers the mark as the line draws. */
+.op-mn { position: absolute; inset: 0; overflow: hidden; color: var(--fg); background: var(--bg); }
+.op-mn-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: min(240px, 70vw); height: 110px; margin: auto; pointer-events: none; text-align: center; }
+.op-mn-mark { display: block; font-family: var(--serif); font-size: 3.2rem; font-style: italic; line-height: 90px; }
+.op-mn-wipe { position: absolute; left: 0; right: 0; top: 0; height: 90px; background: var(--bg); transform: scaleX(0); transform-origin: right; }
+.op-mn-line { position: absolute; left: 0; right: 0; top: 98px; height: 1px; background: var(--fg); }
+
+/* The line draws left to right (0-1.1 s) as the wipe uncovers the mark, then the art lifts away (1.2-1.7 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-mn-wipe { transform: scaleX(1); transition: transform 1.1s ease-in-out; }
+  .op-mn-line { transform: scaleX(0); transform-origin: left; transition: transform 1.1s ease-in-out; }
+  .op-mn-art { transition: transform .5s 1.2s ease-in, opacity .5s 1.2s ease-in; }
+  [data-phase="opening"] .op-mn-wipe { transform: scaleX(0); }
+  [data-phase="opening"] .op-mn-line { transform: scaleX(1); }
+  [data-phase="opening"] .op-mn-art { transform: translateY(-16px); opacity: 0; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-mn-art { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

@@ -1,0 +1,22 @@
+/* Garden scene (garden.tsx): two vine-covered gate halves in the primary, flowers in the accent. */
+.op-gd { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 12%, var(--bg)), var(--bg) 75%); }
+.op-gd-gate { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: min(260px, 76vw); height: 150px; margin: auto; pointer-events: none; }
+.op-gd-half { position: absolute; top: 0; bottom: 0; width: 50%; border: 2px solid var(--p);
+  background: repeating-linear-gradient(60deg, transparent 0 14px, color-mix(in srgb, var(--p) 30%, transparent) 14px 16px), color-mix(in srgb, var(--p) 10%, var(--bg)); }
+.op-gd-l { left: 0; border-right-width: 1px; border-radius: 80px 0 0 0; transform-origin: left; }
+.op-gd-r { right: 0; border-left-width: 1px; border-radius: 0 80px 0 0; transform-origin: right; }
+.op-gd-flower { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--a);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--a) 40%, transparent), 0 0 0 9px color-mix(in srgb, var(--a) 18%, transparent); }
+
+/* Gate parts (0-0.9 s) as the flowers bloom and drift off (0.3-1.5 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-gd-half { transition: transform .9s ease-in-out, opacity .5s .4s; }
+  .op-gd-flower { transition: transform 1.2s .3s ease-out, opacity .5s 1s; }
+  [data-phase="opening"] .op-gd-l { transform: translateX(-110%) rotateY(70deg); opacity: 0; }
+  [data-phase="opening"] .op-gd-r { transform: translateX(110%) rotateY(-70deg); opacity: 0; }
+  [data-phase="opening"] .op-gd-flower { transform: scale(2.2); opacity: 0; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-gd-gate { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } }

@@ -1,0 +1,21 @@
+/* Portrait scene (portrait.tsx): a white-bordered instant photo over the background; grey overlay fades to reveal the picture. */
+.op-pt { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 14%, var(--bg)), var(--bg) 75%); }
+.op-pt-card { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 160px; height: 192px; margin: auto; padding: 10px 10px 36px; pointer-events: none;
+  background: #fff; transform: rotate(-3deg); box-shadow: 0 10px 24px color-mix(in srgb, var(--fg) 25%, transparent); }
+.op-pt-pic { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.op-pt-photo, .op-pt-block, .op-pt-grey { position: absolute; inset: 0; width: 100%; height: 100%; }
+.op-pt-photo { object-fit: cover; }
+.op-pt-block { background: var(--p); }
+.op-pt-grey { background: color-mix(in srgb, var(--fg) 45%, var(--bg)); opacity: 0; }
+
+/* Develops from grey (0-1 s), then the photo grows into the page (1-1.8 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-pt-grey { opacity: 1; transition: opacity 1s ease-in; }
+  .op-pt-card { transition: transform .8s 1s cubic-bezier(.6, 0, .4, 1), opacity .4s 1.4s; }
+  [data-phase="opening"] .op-pt-grey { opacity: 0; }
+  [data-phase="opening"] .op-pt-card { transform: rotate(0) scale(8, 12); opacity: 0; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-pt-card { top: calc(50% - 60px); margin-top: 0; width: 120px; height: 144px; padding: 8px 8px 26px; } }

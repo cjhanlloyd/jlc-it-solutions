@@ -1,0 +1,23 @@
+/* Editorial scene (editorial.tsx): a primary-colour magazine cover with accent rules, the page beneath in the background colour. */
+.op-ed { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 10%, var(--bg)), var(--bg) 75%); }
+.op-ed-mag { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 150px; height: 200px; margin: auto; perspective: 800px; pointer-events: none; }
+.op-ed-page, .op-ed-cover { position: absolute; inset: 0; }
+.op-ed-page { background: var(--bg); border: 1px solid var(--a); }
+.op-ed-cover { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 14px; transform-origin: left; backface-visibility: hidden;
+  background: var(--p); color: var(--bg); box-shadow: 0 10px 24px color-mix(in srgb, var(--fg) 25%, transparent); }
+.op-ed-title { font-family: var(--serif); font-size: 2.2rem; font-style: italic; line-height: 1.1; margin-bottom: 14px; }
+.op-ed-cover i { display: block; width: 100%; height: 3px; background: var(--a); }
+.op-ed-cover i + i { width: 70%; height: 2px; }
+.op-ed-cover i + i + i { width: 50%; }
+
+/* The cover turns on its spine (0-1 s) and the magazine grows into the page (1-1.7 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-ed-cover { transition: transform 1s ease-in-out; }
+  .op-ed-mag { transition: transform .7s 1s cubic-bezier(.6, 0, .4, 1), opacity .4s 1.3s; }
+  [data-phase="opening"] .op-ed-cover { transform: rotateY(-170deg); }
+  [data-phase="opening"] .op-ed-mag { transform: scale(7, 6); opacity: 0; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-ed-mag { top: calc(50% - 60px); width: 112px; height: 150px; } }
