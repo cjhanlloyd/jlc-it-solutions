@@ -1,0 +1,27 @@
+/* Launch scene (launch.tsx): a ribbon in the primary tied with an accent rosette; a flash marks the cut. */
+.op-ln { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--a) 10%, var(--bg)), var(--bg) 78%); }
+.op-ln-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 100%; height: 128px; pointer-events: none; }
+.op-ln-l, .op-ln-r { position: absolute; top: 50px; width: 50%; height: 28px; background: var(--p); box-shadow: inset 0 3px 0 rgb(255 255 255 / .18), inset 0 -3px 0 rgb(0 0 0 / .15); }
+.op-ln-l { left: 0; transform-origin: 0 50%; }
+.op-ln-r { right: 0; transform-origin: 100% 50%; }
+.op-ln-knot { position: absolute; left: 50%; top: 40px; width: 48px; height: 48px; margin-left: -24px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 5px color-mix(in srgb, var(--a) 40%, transparent); }
+.op-ln-snip { position: absolute; left: 50%; top: 24px; width: 3px; height: 80px; margin-left: -1px; opacity: 0; background: var(--fg); }
+
+/* The snip flashes (0.15-0.4 s), the rosette pops, then the two ends swing down and drop away (0.3-1.3 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-ln-l, .op-ln-r { transition: transform .9s .3s cubic-bezier(.5, 0, 1, .6), opacity .4s .8s; }
+  .op-ln-knot { transition: transform .3s .2s ease-out, opacity .25s .3s; }
+  [data-phase="opening"] .op-ln-l { transform: translateY(70vh) rotate(80deg); opacity: 0; }
+  [data-phase="opening"] .op-ln-r { transform: translateY(70vh) rotate(-80deg); opacity: 0; }
+  [data-phase="opening"] .op-ln-knot { transform: scale(1.8); opacity: 0; }
+  [data-phase="opening"] .op-ln-snip { animation: op-ln-flash .3s .15s ease-out both; }
+}
+@keyframes op-ln-flash {
+  0% { opacity: 0; transform: scaleY(.1) rotate(25deg); }
+  40% { opacity: 1; transform: scaleY(1) rotate(25deg); }
+  100% { opacity: 0; transform: scaleY(1.2) rotate(25deg); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-ln-art { top: calc(50% - 60px); height: 96px; } }

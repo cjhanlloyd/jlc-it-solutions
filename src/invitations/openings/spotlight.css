@@ -1,0 +1,20 @@
+/* Spotlight scene (spotlight.tsx): a dark stage with its own light text, whatever the page's colours; the pool takes the accent. */
+.op-sp { position: absolute; inset: 0; overflow: hidden; color: #f6f1e7; background: #0c0c11; }
+.op-sp .op-sp-words { color: #f6f1e7; }
+.op-sp-beam { position: absolute; left: 50%; top: 0; z-index: 1; width: 300px; height: calc(50% + 20px); margin-left: -150px; pointer-events: none;
+  transform-origin: 50% 0; clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(color-mix(in srgb, var(--a) 55%, #fff) -20%, transparent 100%); opacity: .4; }
+.op-sp-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 240px; height: 128px; margin: auto; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--a) 38%, transparent), transparent 70%); }
+
+/* The beam swings in from the left (0-1 s) and the name lights as it lands (0.8-1.2 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-sp-beam { transform: rotate(-42deg); transition: transform 1s cubic-bezier(.3, 0, .2, 1); }
+  .op-sp-art { opacity: 0; transition: opacity .4s .8s; }
+  .op-sp .op-sp-words { opacity: .18; transition: opacity .4s .8s; }
+  [data-phase="opening"] .op-sp-beam { transform: rotate(0); }
+  [data-phase="opening"] .op-sp-art, [data-phase="opening"] .op-sp .op-sp-words { opacity: 1; }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-sp-art { top: calc(50% - 60px); transform: scale(.75); transform-origin: top; } .op-sp-beam { height: calc(50% - 30px); } }

@@ -22,7 +22,8 @@ const card = { kicker: 'Together with their families', headline: 'Maria & Juan',
 // Spec cap is the total incl. the stage's 300 ms fade: 2200 on tap, 1800 on auto
 const MODES = { classic: 1900, filipiniana: 1900, starlight: 1900, noel: 1500,
   garden: 1900, modern: 1900, portrait: 1900, editorial: 1900, minimal: 1900,
-  monogram: 1900, artdeco: 1900, blush: 1900, confetti: 1900 };
+  monogram: 1900, artdeco: 1900, blush: 1900, confetti: 1900,
+  pastel: 1900, golden: 1900, newyear: 1500, launch: 1500, spotlight: 1500 };
 
 for (const [key, cap] of Object.entries(MODES)) {
   test(`${key}: registered, within ${cap} ms, card text in the closed frame, under 6 KB gzipped`, async () => {
@@ -72,7 +73,7 @@ test('short screens tighten the text and every scene shrinks its centrepiece; sc
   assert.match(readFileSync(src('noel.css'), 'utf8'), /\.op-nl-snow \{[^}]*pointer-events: none/);
 });
 
-const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal', 'monogram', 'artdeco', 'blush', 'confetti'];
+const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal', 'monogram', 'artdeco', 'blush', 'confetti', 'pastel', 'golden', 'newyear', 'launch', 'spotlight'];
 const html = async (key, props) => renderToStaticMarkup(createElement((await SCENES[key]()).default, { card, scheme, style: {}, initials: 'M&J', phase: 'closed', ...props }));
 
 test('portrait: the cover photo, or a primary-colour block when there is none; minimal: initials, or an ornament', async () => {
@@ -96,7 +97,8 @@ test('new scenes animate only transform and opacity', () => {
 
 test('new centrepieces end 16 px above the Open button (50% + 60px), tall and short', () => {
   const ART = { garden: 'op-gd-gate', modern: 'op-md-band', portrait: 'op-pt-card', editorial: 'op-ed-mag', minimal: 'op-mn-art',
-    monogram: 'op-mo-art', artdeco: 'op-ad-art', blush: 'op-bl-art', confetti: 'op-cf-art' };
+    monogram: 'op-mo-art', artdeco: 'op-ad-art', blush: 'op-bl-art', confetti: 'op-cf-art',
+    pastel: 'op-ps-art', golden: 'op-gd-art', newyear: 'op-ny-art', launch: 'op-ln-art', spotlight: 'op-sp-art' };
   const rule = (css, sel) => css.match(new RegExp(`\\.${sel} \\{([^}]*)\\}`, 'g')).map((r) => r.replace(/^[^{]*\{|\}$/g, ''));
   for (const [key, sel] of Object.entries(ART)) {
     const css = readFileSync(src(`${key}.css`), 'utf8');
@@ -143,4 +145,29 @@ test('confetti: a popper and enough pieces to settle round the headline', async 
   const h = await html('confetti', {});
   assert.ok(h.includes('op-cf-popper'));
   assert.ok((h.match(/op-cf-pc"/g) ?? []).length >= 14);
+});
+
+test('pastel: three balloons carry the cover photo, or a primary-colour block when there is none', async () => {
+  const h = await html('pastel', { cover: '/photo.jpg' });
+  assert.match(h, /<img[^>]*src="\/photo.jpg"[^>]*alt=""/);
+  assert.equal((h.match(/<i class="op-ps-b"/g) ?? []).length, 3);
+  const without = await html('pastel', {});
+  assert.ok(!without.includes('<img') && without.includes('op-ps-block'), 'primary block');
+});
+
+test('golden: the medallion shows the age when given, a star when not', async () => {
+  const med = (age) => html('golden', { age }).then((h) => h.match(/op-gd-mark[^>]*>([^<]*)</)[1]);
+  assert.equal(await med(18), '18');
+  assert.equal(await med(undefined), '★');
+  assert.equal(await med(0), '0');
+});
+
+test('promo scenes: a 3-2-1 countdown, a ribbon cut in two, and a spotlight that lands on the name', async () => {
+  const ny = await html('newyear', {});
+  assert.deepEqual([...ny.matchAll(/op-ny-n"[^>]*>([^<]*)</g)].map((m) => m[1]), ['3', '2', '1']);
+  assert.ok((ny.match(/op-ny-sp"/g) ?? []).length >= 12, 'sparks');
+  const ln = await html('launch', {});
+  assert.ok(ln.includes('op-ln-l') && ln.includes('op-ln-r'), 'two ribbon halves');
+  const sp = await html('spotlight', {});
+  assert.ok(sp.includes('op-sp-beam') && sp.includes('op-sp-art'));
 });

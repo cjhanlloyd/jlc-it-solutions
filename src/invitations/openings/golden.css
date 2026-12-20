@@ -1,0 +1,34 @@
+/* Golden scene (golden.tsx): a foil ring (the accent) round a dark disc with the age in the background colour; a sheen sweeps it. */
+.op-gd { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--a) 14%, var(--bg)), var(--bg) 75%); }
+.op-gd-art { position: absolute; left: 0; right: 0; top: calc(50% - 72px); width: 112px; height: 112px; margin: auto; pointer-events: none; }
+.op-gd-disc { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
+  background: var(--fg); color: var(--bg); font-family: var(--serif); font-size: 2.6rem; font-style: italic; line-height: 1;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--a) 70%, #fff), 0 0 0 6px var(--a), 0 6px 16px color-mix(in srgb, var(--fg) 25%, transparent); }
+/* the sheen: a bright slanted band, clipped to the medallion's round by its own wrapper's radius */
+.op-gd-sheen { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.op-gd-sheen::before { content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; opacity: 0; transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--a) 60%, #fff), transparent); }
+.op-gd-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--a); opacity: 0; }
+
+/* The sheen sweeps across (0-0.7 s), a ring expands off the rim (0.5-1.3 s), then the medallion swells and fades (0.8-1.5 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-gd-art { transition: transform .7s .8s ease-in, opacity .6s .9s; }
+  [data-phase="opening"] .op-gd-art { transform: scale(1.7); opacity: 0; }
+  [data-phase="opening"] .op-gd-sheen::before { animation: op-gd-sweep .7s ease-in-out forwards; }
+  [data-phase="opening"] .op-gd-ring { animation: op-gd-ring .8s .5s ease-out forwards; }
+}
+@keyframes op-gd-sweep {
+  0% { opacity: 1; transform: translateX(-120%) skewX(-20deg); }
+  100% { opacity: 1; transform: translateX(300%) skewX(-20deg); }
+}
+@keyframes op-gd-ring {
+  0% { opacity: .9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) {
+  .op-gd-art { top: calc(50% - 50px); transform: scale(.75); transform-origin: top; }
+  @media (prefers-reduced-motion: no-preference) { [data-phase="opening"] .op-gd-art { transform: scale(1.3); } }
+}
