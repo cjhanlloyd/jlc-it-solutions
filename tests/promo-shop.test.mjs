@@ -171,3 +171,21 @@ test('the order form always renders its Send button, in a stage that animates op
   const reduced = motion.slice(motion.indexOf('prefers-reduced-motion: no-preference'));
   for (const k of ['pr-bar-in', 'pr-bump', 'pr-stage-in']) assert.ok(reduced.includes(k), k);
 });
+
+test('hero plus banner show exactly one countdown', () => {
+  const html = renderToStaticMarkup(createElement(L.Noel, { details: { ...D, hasPromoCode: true, promoPercent: 10 }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.equal((html.match(/class="cd /g) || []).length, 1);
+  assert.equal((banner({ countdown: false }).match(/class="cd /g) || []).length, 0);
+});
+
+test('CTA press state and banner shine are transform/opacity only, under no-preference only', () => {
+  const motion = readFileSync(fileURLToPath(new URL('../src/invitations/motion.css', import.meta.url)), 'utf8');
+  const i = motion.indexOf('prefers-reduced-motion: no-preference');
+  assert.ok(i >= 0 && !motion.slice(0, i).match(/pr-cta|pr-shine/));
+  const block = motion.slice(i);
+  assert.match(block, /\.pr-cta:active[^{]*\{ transform: scale\(\.97\)/);
+  assert.match(block, /\.pr-cta[^{]*\{ transition: transform/);
+  assert.match(block, /@keyframes pr-shine \{ to \{ transform: translateX\(100%\); \} \}/);
+  assert.match(block, /\.pr-offer::after \{[^}]*pointer-events: none/);
+  assert.doesNotMatch(block.match(/@keyframes pr-(lift|shine)[^\n]*/g).join(''), /width|height|margin|top|left/);
+});

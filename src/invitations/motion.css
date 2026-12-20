@@ -60,6 +60,12 @@
   .pr-bump { display: inline-block; animation: pr-bump .3s ease-out; }
   .pr-stage { animation: pr-stage-in .25s ease-out both; }
   .pr-offer { animation: pr-stage-in .5s ease-out both; }
+  .pr-cta, .pr-bar { transition: transform .15s ease-out; }
+  .pr-cta:active, .pr-bar:active { transform: scale(.97); }
+  .pr-cta { animation: pr-lift 1.2s ease-in-out .8s 1 both; }
+  .pr-offer::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .35) 50%, transparent 65%); transform: translateX(-100%); animation: pr-shine 1.6s ease-out 1s 1 forwards; }
+  @keyframes pr-lift { 50% { transform: translateY(-4px); } }
+  @keyframes pr-shine { to { transform: translateX(100%); } }
   .pr-done.pr-stage { animation-name: inv-pop; }
   @keyframes pr-bar-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
   @keyframes pr-bump { 40% { transform: scale(1.25); } }
