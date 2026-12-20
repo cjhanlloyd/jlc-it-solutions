@@ -70,7 +70,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
   if (stage === 'form') return <OrderForm slug={slug} items={items} lines={lines} set={set} form={form} setForm={setForm} details={d} hasPromoCode={hasPromoCode} preview={!!preview} heading={heading} onBack={() => setStage('shop')} onSent={(s) => { setSent(s); setLines([]); setStage('shop'); }} />;
 
   return (
-    <div className="pr-shopbox">
+    <div className="pr-shopbox pr-stage">
       <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
       {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
       {!items.length && <p>No products are listed yet. Please check back soon.</p>}
@@ -88,15 +88,24 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
         ))}
       </ul>
       {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
-      {count > 0 && <button type="button" className="btn btn-solid pr-bar" onClick={() => setStage('form')}>{count} {count === 1 ? 'item' : 'items'} · {peso(subtotal)} · Review order</button>}
+      {count > 0 && <CartBar count={count} subtotal={subtotal} onOpen={() => setStage('form')} />}
       {open && <ProductSheet item={{ ...open, photos: open.photos ?? (open.photo ? [open.photo] : []) }} qty={qtyOf(lines, open.id)} onQty={(q) => set(open.id, q)} onClose={() => setOpen(null)} orderingOpen={orderingOpen} />}
     </div>
   );
 }
 
+// The count sits in a polite live region; the inner span remounts per count so it bumps without re-announcing twice.
+export function CartBar({ count, subtotal, onOpen }: { count: number; subtotal: number; onOpen: () => void }) {
+  return (
+    <button type="button" className="btn btn-solid pr-bar" onClick={onOpen}>
+      <span aria-live="polite" aria-atomic="true"><span className="pr-bump" key={count}>{count} {count === 1 ? 'item' : 'items'}</span></span> · {peso(subtotal)} · Review order
+    </button>
+  );
+}
+
 function Done({ sent, business }: { sent: Sent; business: string }) {
   return (
-    <div className="pr-done" role="status">
+    <div className="pr-done pr-stage" role="status">
       <h2 className="pr-h" tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>Order sent to {business}</h2>
       <p>Your reference: <strong>{sent.reference}</strong></p>
       {sent.discount > 0 && <p>Promo code discount: <strong>−{peso(sent.discount)}</strong></p>}
@@ -169,7 +178,7 @@ export function OrderForm({ slug, items, lines, set, form, setForm, details: d, 
 
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <form className="rsvp pr-form" onSubmit={submit}>
+    <form className="rsvp pr-form pr-stage" onSubmit={submit}>
       <h2 className="pr-h" ref={heading} tabIndex={-1}>Your order</h2>
       <ul className="pr-lines">
         {lines.map((l) => { const it = items.find((i) => i.id === l.itemId)!; return (

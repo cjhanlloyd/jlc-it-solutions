@@ -583,7 +583,7 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
     photos: keys.map((k) => `/photos/${k}`),
     giftQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null,
     ...(inv.logo_key ? { logo: `/photos/${inv.logo_key}` } : {}),
-    ...(promoPage ? { items, orderingOpen: promoOpen(details, new Date()), hasPromoCode: !!promoCode } : {}),
+    ...(promoPage ? { items, orderingOpen: promoOpen(details, new Date()), hasPromoCode: !!promoCode, ...(promoCode ? { promoPercent: promoCode.percentOff } : {}) } : {}),
     style: coverIndex < 0 ? style : { ...style, cover: { ...cover, photo: coverIndex } },
     // Same rule as the RSVP route below: open through the deadline day (UTC)
     rsvpOpen: !details.rsvpDeadline || todayUtc() <= details.rsvpDeadline,

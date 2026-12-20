@@ -117,6 +117,7 @@ test('guest API: visible items, orderingOpen, hasPromoCode, never the code, coun
   assert.deepEqual(g.items.map((i) => i.name), ['Latte', 'Gone']);
   assert.equal(g.items[0].tag, 'new'); assert.equal(g.orderingOpen, true); assert.equal(g.hasPromoCode, true);
   assert.equal(JSON.stringify(g).includes('XMAS10'), false);
+  assert.equal(g.promoPercent, 10); assert.equal('promoCode' in g.details, false);
   await call(invitations, 'GET', '/api/invitations/i/kape');
   assert.equal(q('SELECT views FROM campaign_stats WHERE item_id = 0')[0].views, 2);
   assert.equal(a.id, g.items[0].id);

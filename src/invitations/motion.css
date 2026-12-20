@@ -55,6 +55,16 @@
     animation: inv-burst .9s ease-out both;
   }
 
+  /* Promo shop: cart bar slides in, its count bumps, and the shop, order form and success steps ease in */
+  .pr-bar { animation: pr-bar-in .3s ease-out both; }
+  .pr-bump { display: inline-block; animation: pr-bump .3s ease-out; }
+  .pr-stage { animation: pr-stage-in .25s ease-out both; }
+  .pr-offer { animation: pr-stage-in .5s ease-out both; }
+  .pr-done.pr-stage { animation-name: inv-pop; }
+  @keyframes pr-bar-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  @keyframes pr-bump { 40% { transform: scale(1.25); } }
+  @keyframes pr-stage-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
   @keyframes inv-fall { to { transform: translateY(120px); } }
   @keyframes inv-twinkle { from { opacity: .15; } to { opacity: .7; } }
   @keyframes inv-shimmer { from { transform: translateX(-20%); } to { transform: translateX(20%); } }

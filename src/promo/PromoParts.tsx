@@ -3,9 +3,10 @@ import type { ReactNode } from 'react';
 import type { PromoDetails } from '../../shared/occasions/promo';
 import { Countdown, Cover, heroAttrs, longDate } from '../invitations/parts';
 import type { CoverShown } from '../invitations/style-render';
+import OfferBanner from './OfferBanner';
 
 // The guest page adds the logo URL to the details so layouts need no extra prop.
-export type PromoView = PromoDetails & { logo?: string; ended?: boolean };
+export type PromoView = PromoDetails & { logo?: string; ended?: boolean; hasPromoCode?: boolean; promoPercent?: number; saleCount?: number };
 
 const CTA_LABEL = { order: 'Order now', reserve: 'Reserve now', shop: 'Shop now', inquire: 'Inquire now', contact: 'Contact us' } as const;
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
@@ -19,6 +20,7 @@ export function CtaButton({ d }: { d: PromoView }) {
 
 export function PromoHeader({ d, cover, primary, eyebrow, deco }: { d: PromoView; cover: CoverShown | null; primary: string; eyebrow: string; deco?: ReactNode }) {
   return (
+    <>
     <header {...heroAttrs('pr-hero', cover, primary)}>
       {cover && <Cover {...cover} />}
       {deco}
@@ -32,6 +34,8 @@ export function PromoHeader({ d, cover, primary, eyebrow, deco }: { d: PromoView
       <Countdown details={{ eventDate: d.eventDate, eventTime: d.eventTime || '23:59' }} className="pr-countdown" />
       <CtaButton d={d} />
     </header>
+    <OfferBanner hasPromoCode={!!d.hasPromoCode} promoPercent={d.promoPercent} saleCount={d.saleCount ?? 0} endsAt={d} orderingOpen={!d.ended} />
+    </>
   );
 }
 

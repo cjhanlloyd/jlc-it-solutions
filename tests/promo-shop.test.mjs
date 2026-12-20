@@ -14,12 +14,13 @@ const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
-  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('promo/ProductSheet.tsx')],
+  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('promo/ProductSheet.tsx'), src('promo/OfferBanner.tsx')],
   bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
 });
 const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' ? 'promo' : 'invitations/layouts'}/${n}.mjs`).href)).default;
 const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
 const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
+const Banner = (await import(pathToFileURL(`${outdir}/promo/OfferBanner.mjs`).href)).default;
 const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
@@ -131,4 +132,42 @@ test('a product card still has its own stepper, and the card opens the sheet onl
   const html = renderToStaticMarkup(shop({ items: SAMPLE_ITEMS }));
   assert.ok(html.includes('aria-label="Quantity of Holiday bundle"') && html.includes('class="pr-open"'));
   assert.ok(!html.includes('pr-sheet'));
+});
+
+const ENDS = { eventDate: '2099-12-25' };
+const banner = (over = {}) => renderToStaticMarkup(createElement(Banner, { hasPromoCode: true, promoPercent: 15, saleCount: 0, endsAt: ENDS, orderingOpen: true, ...over }));
+
+test('offer banner: nothing without an offer or once ordering is closed', () => {
+  assert.equal(banner({ hasPromoCode: false, promoPercent: undefined }), '');
+  assert.equal(banner({ orderingOpen: false, saleCount: 3 }), '');
+});
+
+test('offer banner: says to enter the code at checkout with the discount, shows the countdown, never a code', () => {
+  const html = banner();
+  assert.ok(html.includes('Have a promo code? Enter it at checkout') && html.includes('15% off') && html.includes('cd-num'));
+  assert.ok(!banner({ promoPercent: undefined }).includes('% off'));
+  const sale = banner({ hasPromoCode: false, saleCount: 2 });
+  assert.ok(sale.includes('2 items on sale') && !sale.includes('promo code'));
+});
+
+test('the promo hero shows the banner under it from the guest data', () => {
+  const html = renderToStaticMarkup(createElement(L.Noel, { details: { ...D, hasPromoCode: true, promoPercent: 10 }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.ok(html.includes('Enter it at checkout'));
+  assert.ok(!renderToStaticMarkup(createElement(L.Noel, { details: { ...D, hasPromoCode: true, ended: true }, scheme, photos: [], style: {}, rsvpSlot: null })).includes('Enter it at checkout'));
+});
+
+test('cart bar announces its count politely and bumps on change', () => {
+  const html = renderToStaticMarkup(createElement(ShopModule.CartBar, { count: 2, subtotal: 5000, onOpen() {} }));
+  assert.match(html, /aria-live="polite"[^>]*>.*2 items/);
+  assert.ok(html.includes('Review order') && html.includes('pr-bar'));
+});
+
+test('the order form always renders its Send button, in a stage that animates opacity/transform only', () => {
+  const form = { name: '', phone: '', fulfilment: 'pickup', address: '', date: '', time: '', party: '2', notes: '', code: '', applied: null, codeMsg: '' };
+  const html = renderToStaticMarkup(createElement(OrderForm, { slug: 's', items: SAMPLE_ITEMS, lines: [{ itemId: 3, qty: 1 }], set() {}, form, setForm() {}, details: D, hasPromoCode: false, preview: false, heading: { current: null }, onBack() {}, onSent() {} }));
+  assert.match(html, /<button type="submit"[^>]*>Send order<\/button>/);
+  assert.doesNotMatch(html, /hidden|display:\s*none/);
+  const motion = readFileSync(fileURLToPath(new URL('../src/invitations/motion.css', import.meta.url)), 'utf8');
+  const reduced = motion.slice(motion.indexOf('prefers-reduced-motion: no-preference'));
+  for (const k of ['pr-bar-in', 'pr-bump', 'pr-stage-in']) assert.ok(reduced.includes(k), k);
 });
