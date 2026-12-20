@@ -56,7 +56,7 @@
   }
 
   /* Promo shop: cart bar slides in, its count bumps, and the shop, order form and success steps ease in */
-  .pr-bar { animation: pr-bar-in .3s ease-out both; }
+  .pr-bar { animation: pr-bar-in .3s ease-out backwards; }
   .pr-bump { display: inline-block; animation: pr-bump .3s ease-out; }
   .pr-stage { animation: pr-stage-in .25s ease-out both; }
   .pr-offer { animation: pr-stage-in .5s ease-out both; }
@@ -67,7 +67,7 @@
   @keyframes pr-lift { 50% { transform: translateY(-4px); } }
   @keyframes pr-shine { to { transform: translateX(100%); } }
   .pr-done.pr-stage { animation-name: inv-pop; }
-  @keyframes pr-bar-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  @keyframes pr-bar-in { from { opacity: 0; transform: translateY(24px); } }
   @keyframes pr-bump { 40% { transform: scale(1.25); } }
   @keyframes pr-stage-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 

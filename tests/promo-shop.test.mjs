@@ -189,3 +189,10 @@ test('CTA press state and banner shine are transform/opacity only, under no-pref
   assert.match(block, /\.pr-offer::after \{[^}]*pointer-events: none/);
   assert.doesNotMatch(block.match(/@keyframes pr-(lift|shine)[^\n]*/g).join(''), /width|height|margin|top|left/);
 });
+
+test('the cart bar entrance does not hold a transform over its :active press state', () => {
+  const motion = readFileSync(fileURLToPath(new URL('../src/invitations/motion.css', import.meta.url)), 'utf8');
+  const bar = motion.match(/\.pr-bar \{ animation: pr-bar-in [^;]*;/)[0];
+  assert.doesNotMatch(bar, /\b(both|forwards)\b/);
+  assert.doesNotMatch(motion.match(/@keyframes pr-bar-in \{[^\n]*/)[0], /\bto\b/);
+});
