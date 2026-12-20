@@ -1,22 +1,22 @@
 /* Art Deco scene (artdeco.tsx): gold (--a) lines on primary (--p) doors; the fan's rays are gold on the background. */
 .op-ad { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
   background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 12%, var(--bg)), var(--bg) 75%); }
-.op-ad-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 160px; height: 128px; margin: auto; pointer-events: none; }
+.op-ad-art { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 160px; height: 128px; margin: auto; pointer-events: none; perspective: 420px; }
 /* Half the fan shows above the doors; the rest waits behind them */
 .op-ad-fan { position: absolute; left: 40px; top: 0; width: 80px; height: 80px; border-radius: 50%; border: 2px solid var(--a);
   background: repeating-conic-gradient(var(--a) 0 6deg, color-mix(in srgb, var(--a) 15%, var(--bg)) 6deg 12deg); }
 .op-ad-door { position: absolute; top: 40px; bottom: 0; width: 50%; background: var(--p);
   border: 2px solid var(--a); box-shadow: inset 0 0 0 4px var(--p), inset 0 0 0 5px var(--a);
   background-image: repeating-linear-gradient(90deg, transparent 0 10px, color-mix(in srgb, var(--a) 45%, transparent) 10px 11px); }
-.op-ad-l { left: 0; border-right-width: 1px; }
-.op-ad-r { right: 0; border-left-width: 1px; }
+.op-ad-l { left: 0; border-right-width: 1px; transform-origin: left center; }
+.op-ad-r { right: 0; border-left-width: 1px; transform-origin: right center; }
 
-/* The doors slide apart (0-0.9 s) as the fan swells from the centre (0.2-1.5 s) and fades */
+/* The doors swing open on their outer hinges (0-1 s) as the fan swells from the centre (0.2-1.5 s) and fades */
 @media (prefers-reduced-motion: no-preference) {
-  .op-ad-door { transition: transform .9s ease-in-out, opacity .4s .6s; }
+  .op-ad-door { transition: transform 1s ease-in-out, opacity .3s .7s; }
   .op-ad-fan { transition: transform 1.3s .2s ease-out, opacity .5s 1s; }
-  [data-phase="opening"] .op-ad-l { transform: translateX(-105%); opacity: 0; }
-  [data-phase="opening"] .op-ad-r { transform: translateX(105%); opacity: 0; }
+  [data-phase="opening"] .op-ad-l { transform: rotateY(100deg); opacity: 0; }
+  [data-phase="opening"] .op-ad-r { transform: rotateY(-100deg); opacity: 0; }
   [data-phase="opening"] .op-ad-fan { transform: translateY(40px) scale(3); opacity: 0; }
 }
 

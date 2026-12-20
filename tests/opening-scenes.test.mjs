@@ -129,6 +129,11 @@ test('artdeco: two doors and a sunburst fan', async () => {
   const h = await html('artdeco', {});
   assert.equal((h.match(/op-ad-door/g) ?? []).length, 2);
   assert.ok(h.includes('op-ad-fan'));
+  const css = readFileSync(src('artdeco.css'), 'utf8');
+  assert.match(css, /\.op-ad-art \{[^}]*perspective:/, 'the container gives the doors depth');
+  assert.match(css, /\.op-ad-l \{[^}]*transform-origin: left/);
+  assert.match(css, /\.op-ad-r \{[^}]*transform-origin: right/);
+  assert.match(css, /op-ad-l \{[^}]*rotateY\(/, "doors swing on a hinge, unlike garden's sliding gate");
 });
 
 test('blush: eight petals, and the name copy is decorative and hidden until the rose opens (the original text fades then)', async () => {
