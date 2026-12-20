@@ -60,3 +60,9 @@ test('a section ten screens tall is revealed as soon as 200 px of it is on scree
   assert.ok(!inReveal({ top: vh - 50 }, vh), 'a sliver at the bottom edge waits');
   assert.deepEqual(revealPlan([{ top: vh - 200 }], { reducedMotion: false, hasObserver: true }, (s) => inReveal(s, vh)), [true]);
 });
+
+test('a short closing section fully on a tall screen is revealed even though its top is below the 85% line', () => {
+  const vh = 1366;
+  assert.ok(inReveal({ top: vh - 200, bottom: vh - 0 }, vh), 'fully on screen');
+  assert.ok(!inReveal({ top: vh - 50, bottom: vh + 150 }, vh), 'a sliver still waits');
+});
