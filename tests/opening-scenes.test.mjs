@@ -92,3 +92,22 @@ test('new scenes animate only transform and opacity', () => {
     for (const p of props) assert.ok(['transform', 'opacity', 'none'].includes(p), `${key} animates ${p}`);
   }
 });
+
+test('new centrepieces end 16 px above the Open button (50% + 60px), tall and short', () => {
+  const ART = { garden: 'op-gd-gate', modern: 'op-md-band', portrait: 'op-pt-card', editorial: 'op-ed-mag', minimal: 'op-mn-art' };
+  const rule = (css, sel) => css.match(new RegExp(`\\.${sel} \\{([^}]*)\\}`, 'g')).map((r) => r.replace(/^[^{]*\{|\}$/g, ''));
+  for (const [key, sel] of Object.entries(ART)) {
+    const css = readFileSync(src(`${key}.css`), 'utf8');
+    const [tall, short] = [css.split('@media (max-height: 640px)')[0], css.split('@media (max-height: 640px)')[1]];
+    const bottom = (decl, base) => {
+      const top = Number(decl.match(/top: calc\(50% - (\d+)px\)/)?.[1] ?? base.top);
+      const h = Number(decl.match(/[^-]height: (\d+)px/)?.[1] ?? base.h);
+      const k = Number(decl.match(/scale\(([\d.]+)\)/)?.[1] ?? 1);
+      return { top, h, end: -top + h * k };
+    };
+    const t = bottom(rule(tall, sel)[0], {});
+    assert.ok(t.end <= 44, `${key} tall ends ${t.end}px below centre`);
+    const s = bottom(rule(short, sel)[0], t);
+    assert.ok(s.end <= 44, `${key} short ends ${s.end}px below centre`);
+  }
+});

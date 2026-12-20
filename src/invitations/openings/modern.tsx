@@ -13,6 +13,7 @@ export default function Modern({ card, scheme, style, greeting, phase }: ScenePr
       <div className="op-md-band" aria-hidden="true">
         <div className="op-md-a" />
         <div className="op-md-b" />
+        <span className="op-md-name">{card.headline}</span>
       </div>
     </div>
   );

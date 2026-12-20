@@ -1,7 +1,7 @@
 /* Portrait scene (portrait.tsx): a white-bordered instant photo over the background; grey overlay fades to reveal the picture. */
 .op-pt { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
   background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--a) 14%, var(--bg)), var(--bg) 75%); }
-.op-pt-card { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 160px; height: 192px; margin: auto; padding: 10px 10px 36px; pointer-events: none;
+.op-pt-card { position: absolute; left: 0; right: 0; top: calc(50% - 92px); width: 106px; height: 128px; margin: auto; padding: 8px 8px 28px; pointer-events: none;
   background: #fff; transform: rotate(-3deg); box-shadow: 0 10px 24px color-mix(in srgb, var(--fg) 25%, transparent); }
 .op-pt-pic { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .op-pt-photo, .op-pt-block, .op-pt-grey { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -18,4 +18,4 @@
 }
 
 /* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
-@media (max-height: 640px) { .op-pt-card { top: calc(50% - 60px); margin-top: 0; width: 120px; height: 144px; padding: 8px 8px 26px; } }
+@media (max-height: 640px) { .op-pt-card { top: calc(50% - 60px); margin-top: 0; width: 82px; height: 100px; padding: 6px 6px 22px; } }
