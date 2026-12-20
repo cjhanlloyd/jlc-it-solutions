@@ -171,3 +171,14 @@ test('promo scenes: a 3-2-1 countdown, a ribbon cut in two, and a spotlight that
   const sp = await html('spotlight', {});
   assert.ok(sp.includes('op-sp-beam') && sp.includes('op-sp-art'));
 });
+
+test('an animation that fills backwards starts from a hidden frame (no sparks showing during their delay)', () => {
+  for (const key of NEW) {
+    const css = readFileSync(src(`${key}.css`), 'utf8');
+    for (const [, name] of css.matchAll(/animation: ([\w-]+) [^;}]*\b(?:both|backwards)\b/g)) {
+      const first = css.match(new RegExp(`@keyframes ${name} \\{\\s*(?:0%|from) \\{([^}]*)\\}`))[1];
+      assert.match(first, /opacity: 0\b/, `${key} ${name} starts visible`);
+    }
+  }
+  assert.doesNotMatch(readFileSync(src('newyear.css'), 'utf8'), /op-ny-burst[^;}]*\b(?:both|backwards)\b/);
+});
