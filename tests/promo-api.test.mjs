@@ -8,6 +8,7 @@ import { dialOf, priceOrder } from '../shared/promo-pages.ts';
 
 const { onRequest: promo } = await bundle('functions/api/promo/[[path]].ts');
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
+const { runCleanup } = await bundle('server/cleanup.ts');
 const { onRequestGet: photoRoute } = await bundle('functions/photos/[[key]].ts');
 
 globalThis.fetch = async (url, init) => {
@@ -281,4 +282,83 @@ test('dialOf: Philippine mobiles and other country codes get a plus, local numbe
   assert.equal(dialOf('639171234567'), '+639171234567');
   assert.equal(dialOf('14155550100'), '+14155550100');
   assert.equal(dialOf('0281234567'), '0281234567');
+});
+
+// Product galleries: up to four photos, extras on Premium only (migration 0021)
+const PNG3 = 'data:image/png;base64,' + Buffer.from('third-png').toString('base64');
+const PNG4 = 'data:image/png;base64,' + Buffer.from('fourth-png').toString('base64');
+const guestItems = async () => (await (await call(invitations, 'GET', '/api/invitations/i/kape')).json()).items;
+const premium = () => db.exec.exec("UPDATE invitations SET tier = 'premium' WHERE id = 1");
+
+test('gallery: Premium item with 3 extras shows 4 photos in order; slot 3 removed deletes its object', async () => {
+  premium();
+  const a = await add({ photo: PNG, photos: [PNG2, PNG3, PNG4] });
+  const [it] = await guestItems();
+  assert.equal(it.photos.length, 4);
+  assert.equal(it.photos[0], it.photo);
+  assert.equal(r2.map.size, 4);
+  const extras = q('SELECT sort, key FROM campaign_item_photos ORDER BY sort');
+  assert.deepEqual(extras.map((e) => e.sort), [1, 2, 3]);
+  assert.deepEqual((await guestItems())[0].photos.slice(1), extras.map((e) => `/photos/${e.key}`));
+  assert.equal((await manage('POST', `/${a.id}`, { photos: [undefined, null] })).status, 200); // JSON drops undefined to null: slot 2 and 3 cleared
+  assert.equal(r2.map.size, 2);
+  assert.deepEqual(q('SELECT sort FROM campaign_item_photos').map((e) => e.sort), [3]);
+  await manage('POST', `/${a.id}`, { photos: [PNG2, null, PNG3] }); // replace slot 4's old object, add slot 2
+  assert.equal(r2.map.size, 3);
+  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 2);
+  const read = (await (await manage('GET', '')).json()).items[0];
+  assert.equal(read.photos.length, 3);
+  assert.equal((await manage('POST', `/${a.id}/delete`, {})).status, 200);
+  assert.equal(r2.map.size, 0);
+  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 0);
+});
+
+test('gallery: Standard is refused extras, a fifth photo is refused, a bad photo is refused', async () => {
+  let r = await manage('POST', '', { name: 'Latte', priceCentavos: 1, photo: PNG, photos: [PNG2] });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'Extra product photos come with the Premium package.');
+  assert.equal(r2.map.size, 0);
+  premium();
+  r = await manage('POST', '', { name: 'Latte', priceCentavos: 1, photos: [PNG, PNG2, PNG3, PNG4] });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'A product can have up to 4 photos.');
+  r = await manage('POST', '', { name: 'Latte', priceCentavos: 1, photos: ['data:text/plain;base64,AAAA'] });
+  assert.equal(r.status, 400);
+  assert.equal(r2.map.size, 0);
+  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_items')[0].n, 0);
+});
+
+test('gallery: extra photos are served, but not for a hidden product or once removed', async () => {
+  premium();
+  const a = await add({ photos: [PNG, PNG2] });
+  const get = (url) => photoRoute({ request: new Request('https://shop.test' + url), env: env() });
+  const [, one] = (await guestItems())[0].photos;
+  assert.equal((await get(one)).status, 200);
+  await manage('POST', `/${a.id}`, { availability: 'hidden' });
+  assert.equal((await get(one)).status, 404);
+  await manage('POST', `/${a.id}`, { availability: 'available', photos: [null, null] });
+  assert.equal((await get(one)).status, 404);
+});
+
+test('gallery: before migration 0021 the guest and manage reads still work with photos: [photo1]', async () => {
+  premium();
+  await add({ photo: PNG, photos: [PNG2] });
+  db.exec.exec('DROP TABLE campaign_item_photos');
+  const [it] = await guestItems();
+  assert.deepEqual(it.photos, [it.photo]);
+  assert.equal((await (await manage('GET', '')).json()).items[0].photos.length, 1);
+  assert.equal((await manage('POST', `/${it.id}`, { name: 'Renamed' })).status, 200);
+  assert.equal((await manage('POST', `/${it.id}/delete`, {})).status, 200);
+  assert.equal((await add({ photo: PNG2 })).photos.length, 1);
+});
+
+test('gallery: cleanup removes extra photo rows and objects with the page', async () => {
+  premium();
+  db.exec.exec(`UPDATE invitations SET event_date = '${inDays(-90)}', details = '${JSON.stringify(details({ eventDate: inDays(-90) }))}' WHERE id = 1`);
+  await add({ photo: PNG, photos: [PNG2, PNG3] });
+  assert.equal(r2.map.size, 3);
+  await runCleanup(db, r2, new Date());
+  assert.equal(r2.map.size, 0);
+  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_item_photos')[0].n, 0);
+  assert.equal(q('SELECT COUNT(*) AS n FROM campaign_items')[0].n, 0);
 });

@@ -103,7 +103,8 @@ function exec(sql, a) {
       && (i.photos !== '[]' || JSON.parse(i.details)._purged === undefined || db.rsvps.some(r => r.invitation_id === i.id))))
       .map(i => ({ ...i, product_type: db.designs.find(d => d.id === i.design_id).product_type })) };
   }
-  if (/^SELECT photo_key FROM campaign_items WHERE/.test(sql)) return { results: [] };
+  if (/^SELECT photo_key FROM campaign_items WHERE/.test(sql) || /^SELECT p\.key FROM campaign_item_photos/.test(sql)) return { results: [] };
+  if (/^DELETE FROM campaign_item_photos WHERE item_id IN/.test(sql)) return { meta: { changes: 0 } };
   if (sql === PURGE_UPDATE) {
     const i = db.invitations.find(x => x.id === a[1] && ['live', 'expired', 'refunded'].includes(x.status));
     if (i) Object.assign(i, { status: i.status === 'refunded' ? 'refunded' : 'expired', photos: '[]', details: a[0] });

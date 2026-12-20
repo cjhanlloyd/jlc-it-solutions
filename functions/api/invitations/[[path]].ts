@@ -19,6 +19,7 @@ import { audioType, mediaUrl } from '../../../server/media';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
+import { withPhotos } from '../../../server/item-photos';
 import { endDateError, itemView, promoOpen } from '../../../shared/promo-pages';
 import { photoLimit, tierOf, type Tier } from '../../../shared/tiers';
 
@@ -568,7 +569,7 @@ async function guest(env: Env, slug: string | null, token: string | null, origin
   const { promoCode, ...promoDetails } = details;
   let items: unknown[] = [];
   if (promoPage) {
-    items = ((await env.DB.prepare("SELECT * FROM campaign_items WHERE invitation_id = ? AND availability != 'hidden' ORDER BY sort_order, id").bind(inv.id).all<any>()).results || []).map(itemView);
+    items = await withPhotos(env.DB, inv.id, ((await env.DB.prepare("SELECT * FROM campaign_items WHERE invitation_id = ? AND availability != 'hidden' ORDER BY sort_order, id").bind(inv.id).all<any>()).results || []).map(itemView));
     await env.DB.prepare('INSERT INTO campaign_stats (invitation_id, day, item_id, views) VALUES (?, ?, 0, 1) ON CONFLICT (invitation_id, day, item_id) DO UPDATE SET views = views + 1').bind(inv.id, todayUtc()).run();
   }
   const g = token ? await env.DB.prepare(

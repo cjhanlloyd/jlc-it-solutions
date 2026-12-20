@@ -3,6 +3,7 @@
 // Safe to run repeatedly or concurrently: every write is conditional, and R2 deletes of missing keys are no-ops.
 import { occasionOf } from '../shared/occasions';
 import { isPastExpiry } from './guest-invitation';
+import { ifTable } from './item-photos';
 import { expireIfOverdue } from './orders';
 
 export const keysOf = (photos: string) => { try { const k = JSON.parse(photos); return Array.isArray(k) ? k as string[] : []; } catch { return []; } };
@@ -82,8 +83,11 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
       continue;
     }
     const { results: items } = await db.prepare('SELECT photo_key FROM campaign_items WHERE invitation_id = ? AND photo_key IS NOT NULL').bind(i.id).all<any>();
+    const extras = await ifTable(async () => (await db.prepare('SELECT p.key FROM campaign_item_photos p JOIN campaign_items c ON c.id = p.item_id WHERE c.invitation_id = ?').bind(i.id).all<any>()).results || [], []);
     const { results: media } = await db.prepare('SELECT r2_key FROM invitation_media WHERE invitation_id = ?').bind(i.id).all<any>();
-    if (!await deletePhotos(photos, [...keysOf(i.photos), ...(i.gift_qr ? [i.gift_qr] : []), ...(i.logo_key ? [i.logo_key] : []), ...(items || []).map((x) => x.photo_key as string), ...(i.music_key ? [i.music_key] : []), ...(media || []).map((m) => m.r2_key as string)], `invitation ${i.id}`)) continue;
+    if (!await deletePhotos(photos, [...keysOf(i.photos), ...(i.gift_qr ? [i.gift_qr] : []), ...(i.logo_key ? [i.logo_key] : []), ...(items || []).map((x) => x.photo_key as string), ...extras.map((x) => x.key as string), ...(i.music_key ? [i.music_key] : []), ...(media || []).map((m) => m.r2_key as string)], `invitation ${i.id}`)) continue;
+    // Before the batch: a database without migration 0021 has no such table, and that must not stop the purge
+    await ifTable(() => db.prepare('DELETE FROM campaign_item_photos WHERE item_id IN (SELECT id FROM campaign_items WHERE invitation_id = ?)').bind(i.id).run(), null);
     await db.batch([
       db.prepare("UPDATE invitations SET status = CASE WHEN status = 'refunded' THEN 'refunded' ELSE 'expired' END, photos = '[]', gift_qr = NULL, logo_key = NULL, music_key = NULL, music_title = NULL, checkin_key_hash = NULL, extras = '{}', details = ? WHERE id = ? AND status IN ('live', 'expired', 'refunded')").bind(summary, i.id),
       db.prepare('DELETE FROM invitation_media WHERE invitation_id = ?').bind(i.id),

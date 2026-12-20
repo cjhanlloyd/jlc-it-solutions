@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 // Serves an invitation photo from R2, only while its invitation is live and lists the key.
 import { decodeSegment, isPastExpiry } from '../../server/guest-invitation';
+import { ifTable } from '../../server/item-photos';
 import { r2Response } from '../../server/r2-response';
 import { SECURITY_HEADERS } from '../../server/security-headers';
 
@@ -18,7 +19,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (inv?.status !== 'live' || isPastExpiry(inv.event_date, new Date(), inv.tier, inv.product_type)) return NOT_FOUND();
   const listed = Array.isArray(photos) && (photos.includes(key) || inv.gift_qr === key || inv.logo_key === key || inv.music_key === key);
   // A promo page's product photos, unless the product is hidden
-  if (!listed && inv.product_type === 'promo_page' && await env.DB.prepare("SELECT 1 FROM campaign_items WHERE invitation_id = ? AND photo_key = ? AND availability != 'hidden'").bind(Number(id), key).first()) {
+  if (!listed && inv.product_type === 'promo_page' && (await env.DB.prepare("SELECT 1 FROM campaign_items WHERE invitation_id = ? AND photo_key = ? AND availability != 'hidden'").bind(Number(id), key).first()
+    || await ifTable(() => env.DB.prepare("SELECT 1 FROM campaign_item_photos p JOIN campaign_items c ON c.id = p.item_id WHERE c.invitation_id = ? AND p.key = ? AND c.availability != 'hidden'").bind(Number(id), key).first(), null))) {
     return (await r2Response(env.PHOTOS, key, request, { ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=300' })) ?? NOT_FOUND();
   }
   // Attire and guest photos live in invitation_media; only approved ones are public

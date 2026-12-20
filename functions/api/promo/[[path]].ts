@@ -2,6 +2,7 @@
 // Promo Page storefront: the owner's products, and guests' codes, taps and orders.
 import { findManagedInvitation } from '../../../server/customer-session';
 import { photoError, putPhoto, rand6 } from '../../../server/event-features';
+import { extrasOf, ifTable, photosInput, withPhotos } from '../../../server/item-photos';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
 import { notifyPromoOrder } from '../../../server/order-emails';
 import { sha256 } from '../../../server/crypto';
@@ -23,7 +24,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil })
     if (m || route === 'GET /api/promo/manage/items') {
       const inv = await findManagedInvitation(env.DB, request);
       if (!inv || inv.product_type !== 'promo_page') return NOT_FOUND();
-      if (!m) return json({ items: ((await env.DB.prepare('SELECT * FROM campaign_items WHERE invitation_id = ? ORDER BY sort_order, id').bind(inv.id).all<any>()).results || []).map(itemView) });
+      if (!m) return json({ items: await withPhotos(env.DB, inv.id, ((await env.DB.prepare('SELECT * FROM campaign_items WHERE invitation_id = ? ORDER BY sort_order, id').bind(inv.id).all<any>()).results || []).map(itemView)) });
       const body: any = await request.json().catch(() => ({}));
       if (!m[1]) return await createItem(env, inv, body);
       if (m[1] === 'order') return await reorder(env, inv, body);
@@ -62,9 +63,14 @@ async function createItem(env: Env, inv: any, body: any): Promise<Response> {
   if (v.ok === false) return json({ error: v.error }, 400);
   const photo = body.photo ?? null;
   if (photo !== null) { const err = photoError(photo); if (err) return json({ error: err }, 400); }
-  const key = photo ? await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, photo) : null;
+  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError);
+  if ('error' in extra) return json({ error: extra.error }, 400);
+  const name = () => `item-${Date.now()}-${rand6()}`;
+  const key = photo ? await putPhoto(env, inv.id, name(), photo) : null;
+  const extraKeys: [number, string][] = [];
   const i = v.item as Required<typeof v.item>;
   try {
+    for (const [n, p] of extra.slots.entries()) if (typeof p === 'string') extraKeys.push([n + 1, await putPhoto(env, inv.id, name(), p)]);
     // One statement, so the tier cap holds under concurrent saves
     const ins = await env.DB.prepare(
       `INSERT INTO campaign_items (invitation_id, name, description, price_centavos, sale_price_centavos, tag, availability, mode, photo_key, sort_order)
@@ -72,12 +78,22 @@ async function createItem(env: Env, inv: any, body: any): Promise<Response> {
        WHERE (SELECT COUNT(*) FROM campaign_items WHERE invitation_id = ?) < ?`,
     ).bind(inv.id, i.name, i.description, i.priceCentavos, i.salePriceCentavos, i.tag, i.availability, i.mode, key, inv.id, inv.id, cap(inv)).run();
     if (!ins.meta.changes) {
-      if (key) await env.PHOTOS.delete(key);
+      await Promise.all([key, ...extraKeys.map(([, k]) => k)].filter(Boolean).map((k) => env.PHOTOS.delete(k!)));
       return json({ error: `You can add up to ${cap(inv)} products.` }, 400);
     }
-    return json({ item: itemView(await env.DB.prepare('SELECT * FROM campaign_items WHERE id = ?').bind(ins.meta.last_row_id).first<any>() as any) });
+    const id = ins.meta.last_row_id;
+    if (extraKeys.length) {
+      try {
+        await env.DB.batch(extraKeys.map(([n, k]) => env.DB.prepare('INSERT INTO campaign_item_photos (item_id, sort, key) VALUES (?, ?, ?)').bind(id, n, k)));
+      } catch (e) {
+        await env.DB.prepare('DELETE FROM campaign_items WHERE id = ?').bind(id).run();
+        throw e;
+      }
+    }
+    const [item] = await withPhotos(env.DB, inv.id, [itemView(await env.DB.prepare('SELECT * FROM campaign_items WHERE id = ?').bind(id).first<any>() as any)]);
+    return json({ item });
   } catch (e) {
-    if (key) await env.PHOTOS.delete(key);
+    await Promise.all([key, ...extraKeys.map(([, k]) => k)].filter(Boolean).map((k) => env.PHOTOS.delete(k!)));
     throw e;
   }
 }
@@ -90,6 +106,8 @@ async function updateItem(env: Env, inv: any, id: number, body: any): Promise<Re
   // validateItem cannot compare a lone sale price with the stored price, so check the merged result
   const m = { ...itemOf(row), ...v.item };
   if (m.salePriceCentavos !== null && m.salePriceCentavos >= m.priceCentavos) return json({ error: 'The sale price must be lower than the price.' }, 400);
+  const extra = photosInput(body.photos, tierOf(inv) === 'premium', photoError);
+  if ('error' in extra) return json({ error: extra.error }, 400);
   let key: string | null = row.photo_key;
   if (body.photo === null) key = null;
   else if (body.photo !== undefined) {
@@ -97,22 +115,42 @@ async function updateItem(env: Env, inv: any, id: number, body: any): Promise<Re
     if (err) return json({ error: err }, 400);
     key = await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, body.photo);
   }
+  // Extra slots: a new photo replaces the slot, null clears it; the old objects are deleted once the rows are saved
+  const old = new Map((extra.slots.some((p) => p !== undefined) ? await extrasOf(env.DB, id) : []).map((e) => [e.sort, e.key]));
+  const added: string[] = [], stale: string[] = [], writes: D1PreparedStatement[] = [];
   try {
+    for (const [n, p] of extra.slots.entries()) {
+      const sort = n + 1;
+      if (typeof p === 'string') {
+        const k = await putPhoto(env, inv.id, `item-${Date.now()}-${rand6()}`, p);
+        added.push(k);
+        writes.push(env.DB.prepare('INSERT OR REPLACE INTO campaign_item_photos (item_id, sort, key) VALUES (?, ?, ?)').bind(id, sort, k));
+      } else if (p === null && old.has(sort)) {
+        writes.push(env.DB.prepare('DELETE FROM campaign_item_photos WHERE item_id = ? AND sort = ?').bind(id, sort));
+      } else continue;
+      if (old.has(sort)) stale.push(old.get(sort)!);
+    }
+    if (writes.length) await env.DB.batch(writes);
     await env.DB.prepare('UPDATE campaign_items SET name = ?, description = ?, price_centavos = ?, sale_price_centavos = ?, tag = ?, availability = ?, mode = ?, photo_key = ? WHERE id = ? AND invitation_id = ?')
       .bind(m.name, m.description, m.priceCentavos, m.salePriceCentavos, m.tag, m.availability, m.mode, key, id, inv.id).run();
   } catch (e) {
     if (key && key !== row.photo_key) await env.PHOTOS.delete(key);
+    await Promise.all(added.map((k) => env.PHOTOS.delete(k)));
     throw e;
   }
   if (row.photo_key && row.photo_key !== key) await env.PHOTOS.delete(row.photo_key);
-  return json({ item: itemView({ ...row, name: m.name, description: m.description, price_centavos: m.priceCentavos, sale_price_centavos: m.salePriceCentavos, tag: m.tag, availability: m.availability, mode: m.mode, photo_key: key }) });
+  await Promise.all(stale.map((k) => env.PHOTOS.delete(k)));
+  const [item] = await withPhotos(env.DB, inv.id, [itemView({ ...row, name: m.name, description: m.description, price_centavos: m.priceCentavos, sale_price_centavos: m.salePriceCentavos, tag: m.tag, availability: m.availability, mode: m.mode, photo_key: key })]);
+  return json({ item });
 }
 
 async function deleteItem(env: Env, inv: any, id: number): Promise<Response> {
   const row = await env.DB.prepare('SELECT photo_key FROM campaign_items WHERE id = ? AND invitation_id = ?').bind(id, inv.id).first<any>();
   if (!row) return json({ error: 'Product not found.' }, 404);
+  const extras = await extrasOf(env.DB, id);
   await env.DB.prepare('DELETE FROM campaign_items WHERE id = ? AND invitation_id = ?').bind(id, inv.id).run();
-  if (row.photo_key) await env.PHOTOS.delete(row.photo_key);
+  await ifTable(() => env.DB.prepare('DELETE FROM campaign_item_photos WHERE item_id = ?').bind(id).run(), null);
+  await Promise.all([...(row.photo_key ? [row.photo_key] : []), ...extras.map((e) => e.key)].map((k) => env.PHOTOS.delete(k)));
   return json({ ok: true });
 }
 
