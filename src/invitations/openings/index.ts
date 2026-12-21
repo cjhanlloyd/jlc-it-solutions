@@ -35,4 +35,5 @@ export const SCENES: Partial<Record<LayoutKey, () => Promise<SceneModule>>> = {
   launch: () => import('./launch'),
   spotlight: () => import('./spotlight'),
   flashsale: () => import('./flashsale'),
+  menudrop: () => import('./menudrop'),
 };

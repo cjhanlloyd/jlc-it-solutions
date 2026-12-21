@@ -95,7 +95,7 @@ test('makeSlug folds accents and suffixes', () => {
   assert.ok(makeSlug('a'.repeat(100) + ' and b', 'z').length <= 62);
 });
 
-test('LAYOUT_KEYS', () => assert.deepEqual([...LAYOUT_KEYS], ['classic', 'garden', 'modern', 'portrait', 'editorial', 'minimal', 'artdeco', 'filipiniana', 'monogram', 'confetti', 'golden', 'pastel', 'blush', 'starlight', 'noel', 'newyear', 'launch', 'spotlight', 'flashsale']));
+test('LAYOUT_KEYS', () => assert.deepEqual([...LAYOUT_KEYS], ['classic', 'garden', 'modern', 'portrait', 'editorial', 'minimal', 'artdeco', 'filipiniana', 'monogram', 'confetti', 'golden', 'pastel', 'blush', 'starlight', 'noel', 'newyear', 'launch', 'spotlight', 'flashsale', 'menudrop']));
 
 test('promo buttons include discover and claim', () => {
   const ok = (cta) => promo.validateDetails({ businessName: 'A', headline: 'B', eventDate: '2099-01-01', cta, fulfilment: ['pickup'] });

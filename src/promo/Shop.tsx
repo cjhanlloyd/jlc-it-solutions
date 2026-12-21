@@ -93,7 +93,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
       <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
       {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
       {!items.length && <p>No products are listed yet. Please check back soon.</p>}
-      {view === 'grid' ? list : (
+      {view === 'deck' && items.length > 0 ? <Deck items={items} lines={lines} set={set} onOpen={(it) => { tap(it.id); setOpen(it); }} /> : view === 'grid' || view === 'deck' ? list : (
         <div className={`pr-view pr-view-${view}`}>
           {view === 'strip' && items.length > 0 && <div className="pr-strip" aria-hidden="true"><div className="pr-strip-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
           {list}
@@ -102,6 +102,44 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
       {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
       {count > 0 && <CartBar count={count} subtotal={subtotal} onOpen={() => setStage('form')} />}
       {open && <ProductSheet item={{ ...open, photos: open.photos ?? (open.photo ? [open.photo] : []) }} qty={qtyOf(lines, open.id)} onQty={(q) => set(open.id, q)} onClose={() => setOpen(null)} orderingOpen={orderingOpen} />}
+    </div>
+  );
+}
+
+// A swipeable row of flip cards. Quantity and "Details" sit outside the flip button, so ordering never needs a flip.
+// Previous/Next stay enabled at the ends (scrolling there does nothing) so a focused button is never disabled under the user.
+function Deck({ items, lines, set, onOpen }: { items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; onOpen: (it: ShopItem) => void }) {
+  const track = useRef<HTMLUListElement>(null);
+  const [back, setBack] = useState<number[]>([]);
+  const go = (dir: number) => {
+    const t = track.current, li = t?.firstElementChild as HTMLElement | null;
+    if (t && li) t.scrollBy({ left: dir * (li.offsetWidth + 12), behavior: matchMedia('(prefers-reduced-motion: no-preference)').matches ? 'smooth' : 'auto' });
+  };
+  return (
+    <div className="pr-deck" role="region" aria-label="Products" aria-roledescription="carousel">
+      <ul className="pr-deck-track" ref={track}>
+        {items.map((it) => { const flipped = back.includes(it.id); return (
+          <li key={it.id} className={`pr-card${it.availability === 'soldout' ? ' pr-out' : ''}`}>
+            <button type="button" className="pr-flip" aria-pressed={flipped} onClick={() => setBack(flipped ? back.filter((b) => b !== it.id) : [...back, it.id])}>
+              <span className="pr-face pr-front" aria-hidden={flipped}>
+                {it.photo ? <img src={it.photo} alt="" loading="lazy" decoding="async" /> : <span className="pr-noimg" aria-hidden="true" />}
+                <span className="pr-name">{it.name}</span>
+              </span>
+              <span className="pr-face pr-back" aria-hidden={!flipped}>
+                <span className="pr-name">{it.name}</span>
+                <Price item={it} />
+                <span className="pr-desc">{it.description}</span>
+              </span>
+            </button>
+            {it.availability === 'soldout' ? <p className="pr-soldout">Sold out</p> : <Stepper item={it} qty={qtyOf(lines, it.id)} onSet={(q) => set(it.id, q)} />}
+            <button type="button" className="btn pr-details" onClick={() => onOpen(it)}>Details<span className="inv-sr"> of {it.name}</span></button>
+          </li>
+        ); })}
+      </ul>
+      <div className="pr-deck-nav-row">
+        <button type="button" className="pr-deck-nav" aria-label="Previous product" onClick={() => go(-1)}>‹</button>
+        <button type="button" className="pr-deck-nav" aria-label="Next product" onClick={() => go(1)}>›</button>
+      </div>
     </div>
   );
 }

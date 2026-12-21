@@ -10,7 +10,7 @@ import { addLine, bestDeal, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
-const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale'];
+const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale', 'MenuDrop'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
@@ -275,4 +275,38 @@ test('flash sale motion sits under no-preference', () => {
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
   assert.doesNotMatch(outside, /animation:[^;]*(?:pr-strip|fs-)|\.fs-canvas[^{]*\{[^}]*transition/);
   assert.match(css, /no-preference\) \{[^@]*\.pr-strip-run \{[^}]*animation/);
+});
+
+test('deck view: a carousel region with one card per item, steppers outside the flip button, previous/next buttons', () => {
+  const items = [...SAMPLE_ITEMS, { ...SAMPLE_ITEMS[0], id: 9, name: 'Gone', availability: 'soldout' }];
+  const html = renderToStaticMarkup(shop({ items, view: 'deck' }));
+  assert.match(html, /<div class="pr-deck" role="region" aria-label="Products" aria-roledescription="carousel">/);
+  assert.equal((html.match(/<li class="pr-card/g) ?? []).length, 7);
+  assert.equal((html.match(/aria-label="Quantity of /g) ?? []).length, 6);
+  assert.equal((html.match(/Sold out/g) ?? []).length, 1);
+  assert.equal((html.match(/<button[^>]*aria-pressed="false"/g) ?? []).length, 7);
+  assert.doesNotMatch(html, /<button[^>]*aria-pressed[^>]*>(?:(?!<\/button>).)*(?:Add one|Sold out)/);
+  assert.ok(html.indexOf('aria-label="Previous product"') > html.indexOf('pr-deck-track') && html.indexOf('aria-label="Next product"') > html.indexOf('aria-label="Previous product"'));
+  assert.match(html, /<button type="button" class="pr-deck-nav" aria-label="Previous product">/);
+  assert.doesNotMatch(renderToStaticMarkup(shop({ items: [], view: 'deck' })), /pr-deck/);
+  assert.ok(renderToStaticMarkup(shop({ items: [], view: 'deck' })).includes('No products are listed yet. Please check back soon.'));
+});
+
+const MD = (over = {}, rsvpSlot = null) => renderToStaticMarkup(createElement(L.MenuDrop, { details: { ...D, ...over }, scheme, photos: [], style: {}, rsvpSlot }));
+
+test('menu drop: board title, headline, fresh strip and button come first; ended removes the button', () => {
+  const html = MD({}, shop({ items: SAMPLE_ITEMS, view: 'deck' }));
+  const hero = html.match(/<header.*?<\/header>/s)[0];
+  for (const s of ['Casa Bonita', 'Merry Christmas', 'Fresh today', 'Order now']) assert.ok(hero.includes(s), s);
+  assert.ok(hero.indexOf('Casa Bonita') < hero.indexOf('Merry Christmas'));
+  assert.match(MD({ headline: 'H'.repeat(60), businessName: 'B'.repeat(60) }), /<h1 class="pr-headline">H{60}<\/h1>/);
+  assert.doesNotMatch(MD({ ended: true }), /Order now/);
+});
+
+test('menu drop: card flip and smooth scrolling sit under no-preference', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
+  assert.doesNotMatch(outside, /rotateY|transition[^;]*\.pr-face|\.pr-face[^{]*\{[^}]*transition/);
+  assert.match(css, /no-preference\) \{[^@]*\.pr-flip\[aria-pressed\] \.pr-face \{[^}]*transition/);
+  assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.md2/);
 });

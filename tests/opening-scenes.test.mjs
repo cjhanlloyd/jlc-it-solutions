@@ -23,7 +23,7 @@ const card = { kicker: 'Together with their families', headline: 'Maria & Juan',
 const MODES = { classic: 1900, filipiniana: 1900, starlight: 1900, noel: 1500,
   garden: 1900, modern: 1900, portrait: 1900, editorial: 1900, minimal: 1900,
   monogram: 1900, artdeco: 1900, blush: 1900, confetti: 1900,
-  pastel: 1900, golden: 1900, newyear: 1500, launch: 1500, spotlight: 1500, flashsale: 1500 };
+  pastel: 1900, golden: 1900, newyear: 1500, launch: 1500, spotlight: 1500, flashsale: 1500, menudrop: 1500 };
 
 for (const [key, cap] of Object.entries(MODES)) {
   test(`${key}: registered, within ${cap} ms, card text in the closed frame, under 6 KB gzipped`, async () => {
@@ -73,7 +73,7 @@ test('short screens tighten the text and every scene shrinks its centrepiece; sc
   assert.match(readFileSync(src('noel.css'), 'utf8'), /\.op-nl-snow \{[^}]*pointer-events: none/);
 });
 
-const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal', 'monogram', 'artdeco', 'blush', 'confetti', 'pastel', 'golden', 'newyear', 'launch', 'spotlight', 'flashsale'];
+const NEW = ['garden', 'modern', 'portrait', 'editorial', 'minimal', 'monogram', 'artdeco', 'blush', 'confetti', 'pastel', 'golden', 'newyear', 'launch', 'spotlight', 'flashsale', 'menudrop'];
 const html = async (key, props) => renderToStaticMarkup(createElement((await SCENES[key]()).default, { card, scheme, style: {}, initials: 'M&J', phase: 'closed', ...props }));
 
 test('portrait: the cover photo, or a primary-colour block when there is none; minimal: initials, or an ornament', async () => {
@@ -98,7 +98,7 @@ test('new scenes animate only transform and opacity', () => {
 test('new centrepieces end 16 px above the Open button (50% + 60px), tall and short', () => {
   const ART = { garden: 'op-gd-gate', modern: 'op-md-band', portrait: 'op-pt-card', editorial: 'op-ed-mag', minimal: 'op-mn-art',
     monogram: 'op-mo-art', artdeco: 'op-ad-art', blush: 'op-bl-art', confetti: 'op-cf-art',
-    pastel: 'op-ps-art', golden: 'op-gd-art', newyear: 'op-ny-art', launch: 'op-ln-art', spotlight: 'op-sp-art', flashsale: 'op-fs-art' };
+    pastel: 'op-ps-art', golden: 'op-gd-art', newyear: 'op-ny-art', launch: 'op-ln-art', spotlight: 'op-sp-art', flashsale: 'op-fs-art', menudrop: 'op-mdp-art' };
   const rule = (css, sel) => css.match(new RegExp(`\\.${sel} \\{([^}]*)\\}`, 'g')).map((r) => r.replace(/^[^{]*\{|\}$/g, ''));
   for (const [key, sel] of Object.entries(ART)) {
     const css = readFileSync(src(`${key}.css`), 'utf8');
