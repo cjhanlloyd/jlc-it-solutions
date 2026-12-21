@@ -21,7 +21,7 @@ const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' 
 const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
 const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
 const Banner = (await import(pathToFileURL(`${outdir}/promo/OfferBanner.mjs`).href)).default;
-const { offerText } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
+const { offerText, default: ScratchCard } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
 const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
@@ -245,11 +245,21 @@ test('flash sale: hidden offer behind a scratch canvas, a Reveal offer button, c
   assert.match(html, /id="claim"/);
   assert.match(html, /<canvas[^>]*aria-hidden="true"/);
   assert.match(html, /aria-hidden="true"><strong>Up to 20% off/);
+  assert.equal(html.split('Up to 20% off').length - 1, 1, 'the deal appears once, inside the card');
+  assert.ok(html.indexOf('Up to 20% off') > html.indexOf('id="claim"'));
+  assert.match(html, /class="fs-big" aria-hidden="true">Flash sale/);
   assert.ok(html.includes('>Reveal offer</button>'));
   assert.match(html, /href="#claim">Claim your offer/);
   const ended = FS({ ended: true });
   assert.doesNotMatch(ended, /id="claim"|Reveal offer/);
   assert.match(FS({ headline: 'H'.repeat(60) }), /<h1 class="pr-headline">H{60}<\/h1>/);
+});
+
+test('flash sale revealed: the offer is readable and focusable, announced, and the button is gone', () => {
+  const html = renderToStaticMarkup(createElement(ScratchCard, { d: { ...D, bestDeal: { name: 'Holiday bundle', percentOff: 20 } }, startRevealed: true }));
+  assert.match(html, /<div class="fs-offer" tabindex="-1" aria-hidden="false"><strong>Up to 20% off/);
+  assert.match(html, /role="status">Up to 20% off\. Holiday bundle/);
+  assert.ok(!html.includes('Reveal offer'));
 });
 
 test('strip view: a duplicated aria-hidden marquee before the grid; none without products', () => {

@@ -4,19 +4,17 @@ import { Countdown, Cover, heroAttrs, longDate, schemeVars } from '../parts';
 import { coverFor } from '../style-render';
 import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
-import ScratchCard, { offerText } from '../../promo/ScratchCard';
+import ScratchCard from '../../promo/ScratchCard';
 
 export default function FlashSale({ details: d, scheme, photos, style, rsvpSlot }: LayoutProps<PromoView>) {
   const { cover } = coverFor(style, photos);
-  const { big } = offerText(d);
   return (
     <main className="inv pr fs" style={schemeVars(scheme, style)}>
       <header {...heroAttrs('pr-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
         {d.logo && <img className="pr-logo" src={d.logo} alt={`${d.businessName} logo`} />}
-        <p className="pr-eyebrow">Flash sale</p>
+        <p className="fs-big" aria-hidden="true">Flash sale</p>
         <h1 className="pr-headline">{d.headline}</h1>
-        {big !== d.headline && <p className="fs-big" aria-hidden="true">{big}</p>}
         <p className="pr-business">{d.businessName}</p>
         {d.message && <p className="pr-message">{d.message}</p>}
         <p className="pr-until">Until {longDate(d.eventDate)}</p>

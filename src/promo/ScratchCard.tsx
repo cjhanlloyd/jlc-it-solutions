@@ -7,12 +7,14 @@ export const offerText = (d: PromoView): { big: string; small: string } =>
     : d.hasPromoCode && d.promoPercent ? { big: `${d.promoPercent}% off`, small: 'Enter your code at checkout' }
     : { big: d.headline, small: d.businessName };
 
-export default function ScratchCard({ d }: { d: PromoView }) {
-  const [revealed, setRevealed] = useState(false);
+export default function ScratchCard({ d, startRevealed = false }: { d: PromoView; startRevealed?: boolean }) {
+  const [revealed, setRevealed] = useState(startRevealed);
   const [gone, setGone] = useState(false); // removed once the fade ends (at once under reduced motion)
   const canvas = useRef<HTMLCanvasElement>(null);
   const moves = useRef(0);
   const down = useRef(false);
+  const offer = useRef<HTMLDivElement>(null);
+  const byButton = useRef(false);
 
   useEffect(() => {
     const c = canvas.current, ctx = c?.getContext('2d');
@@ -25,6 +27,7 @@ export default function ScratchCard({ d }: { d: PromoView }) {
   }, []);
 
   useEffect(() => {
+    if (revealed && byButton.current) offer.current?.focus(); // the button is gone, so keep keyboard focus on the offer
     if (revealed && matchMedia('(prefers-reduced-motion: reduce)').matches) setGone(true);
   }, [revealed]);
 
@@ -47,14 +50,14 @@ export default function ScratchCard({ d }: { d: PromoView }) {
   return (
     <section id="claim" className="fs-claim" aria-label="Your offer">
       <div className="fs-card">
-        <div className="fs-offer" aria-hidden={!revealed}><strong>{big}</strong><span>{small}</span></div>
+        <div ref={offer} className="fs-offer" tabIndex={-1} aria-hidden={!revealed}><strong>{big}</strong><span>{small}</span></div>
         {!gone && <canvas ref={canvas} className={`fs-canvas${revealed ? ' fs-canvas-off' : ''}`} aria-hidden="true"
           onPointerDown={(e) => { down.current = true; e.currentTarget.setPointerCapture(e.pointerId); scratch(e); }}
           onPointerMove={scratch} onPointerUp={() => { down.current = false; }} onPointerCancel={() => { down.current = false; }}
           onTransitionEnd={() => setGone(true)} />}
       </div>
       <p className="inv-sr" role="status">{revealed ? `${big}. ${small}` : ''}</p>
-      {!revealed && <button type="button" className="btn" onClick={() => setRevealed(true)}>Reveal offer</button>}
+      {!revealed && <button type="button" className="btn" onClick={() => { byButton.current = true; setRevealed(true); }}>Reveal offer</button>}
     </section>
   );
 }
