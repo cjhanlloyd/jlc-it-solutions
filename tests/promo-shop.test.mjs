@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
-import { addLine, cartTotals, setQty } from '../src/promo/cart.ts';
+import { addLine, bestDeal, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
@@ -195,4 +195,38 @@ test('the cart bar entrance does not hold a transform over its :active press sta
   const bar = motion.match(/\.pr-bar \{ animation: pr-bar-in [^;]*;/)[0];
   assert.doesNotMatch(bar, /\b(both|forwards)\b/);
   assert.doesNotMatch(motion.match(/@keyframes pr-bar-in \{[^\n]*/)[0], /\bto\b/);
+});
+
+test('bestDeal picks the biggest available discount, first on ties, null with no sale', () => {
+  assert.deepEqual(bestDeal(SAMPLE_ITEMS), { name: 'Holiday bundle', percentOff: 20 });
+  const big = { ...SAMPLE_ITEMS[0], id: 9, name: 'Big', priceCentavos: 1000, salePriceCentavos: 100, availability: 'soldout' };
+  assert.equal(bestDeal([big, ...SAMPLE_ITEMS]).name, 'Holiday bundle');
+  assert.equal(bestDeal(SAMPLE_ITEMS.slice(2)), null);
+  const a = { ...SAMPLE_ITEMS[0], name: 'A', priceCentavos: 1000, salePriceCentavos: 800 }, b = { ...a, id: 8, name: 'B' };
+  assert.equal(bestDeal([a, b]).name, 'A');
+});
+
+test('Discover more and Claim your offer buttons hide when ended', () => {
+  const render = (d) => renderToStaticMarkup(createElement(L.Launch, { details: { ...D, ...d }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.match(render({ cta: 'discover' }), /href="#shop"[^>]*>Discover more</);
+  assert.ok(render({ cta: 'claim' }).includes('>Claim your offer<'));
+  for (const cta of ['discover', 'claim']) assert.ok(!/Discover more|Claim your offer/.test(render({ cta, ended: true })));
+});
+
+for (const view of ['grid', 'strip', 'deck', 'list']) {
+  test(`${view} view: empty, ended and 40 long products`, () => {
+    const html = (over) => renderToStaticMarkup(shop({ view, ...over }));
+    assert.ok(html({ items: [] }).includes('No products are listed yet. Please check back soon.'));
+    const ended = html({ orderingOpen: false });
+    assert.ok(ended.includes('This promo has ended. Thank you!') && !ended.includes('<button'));
+    const many = html({});
+    for (let i = 1; i <= 40; i++) assert.ok(many.includes(`Product ${i} xxxxx`), `product ${i}`);
+    assert.ok(many.includes('aria-label="Quantity of Product 1 '));
+  });
+}
+
+test('the private promo code never reaches guest markup', () => {
+  const d = { ...D, promoCode: { code: 'SECRET10', percentOff: 10 } };
+  const html = renderToStaticMarkup(createElement(L.Launch, { details: d, scheme, photos: [], style: {}, rsvpSlot: shop({ details: d }) }));
+  assert.ok(!html.includes('SECRET10'));
 });

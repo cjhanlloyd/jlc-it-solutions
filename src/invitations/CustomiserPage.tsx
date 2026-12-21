@@ -24,7 +24,9 @@ import type { GalleryLayout } from '../../shared/extras';
 import { useTracks } from './studio/PremiumExtras';
 import { forTier, photoLimit, tierOf } from '../../shared/tiers';
 import { PROMO_LIMITS, endDateError } from '../../shared/promo-pages';
-import Shop from '../promo/Shop';
+import Shop, { SHOP_VIEW } from '../promo/Shop';
+import { bestDeal } from '../promo/cart';
+import { SAMPLE_ITEMS } from '../../shared/promo-samples';
 import PreviewFrame from './studio/PreviewFrame';
 import PreviewOpening from './studio/PreviewOpening';
 
@@ -332,7 +334,7 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
               <DesignTab designs={siblings} slug={cur} packageKey={pkg.key} onSwitch={switchDesign}
                 schemes={design.colorSchemes} scheme={chosen?.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks}
                 opening={chosen && <PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={design.productType} layoutKey={design.layoutKey} scheme={effectiveScheme(chosen, style)} style={out} photos={photos}
-                  details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false } : form.preview(draft, form.toDraft(design.sampleDetails))} />} />
+                  details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false, bestDeal: bestDeal(SAMPLE_ITEMS) } : form.preview(draft, form.toDraft(design.sampleDetails))} />} />
               {!isPromo && <GalleryPicker value={gallery} onChange={setGallery} name="studio-gallery" />}
             </div>
             <div id="studio-photos" tabIndex={-1} role="region" aria-label={TAB_NAMES.photos} className="focus:outline-none" hidden={tab !== 'photos'}>
@@ -420,8 +422,8 @@ export default function CustomiserPage({ slug, btn }: { slug: string; btn: strin
         <section aria-label={review ? 'Preview of your invitation' : 'Live preview'} className={`${view === 'preview' ? 'block' : 'hidden'} lg:block min-w-0`}>
           <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 lg:shadow-sm bg-white">
             <PreviewFrame cover={style.cover} onFocus={review || tab !== 'photos' ? undefined : (f) => setStyle((s) => (s.cover ? { ...s, cover: { ...s.cover, ...f } } : s))}>
-              {chosen && <InvitationView layoutKey={design.layoutKey} scheme={chosen} details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false } : form.preview(draft, form.toDraft(design.sampleDetails))} photos={photos} style={out} giftQr={giftQr ?? undefined} events={{ attire, galleryLayout: gallery }}
-                rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, form.toDraft(design.sampleDetails))} orderingOpen hasPromoCode={false} preview /> : undefined} />}
+              {chosen && <InvitationView layoutKey={design.layoutKey} scheme={chosen} details={isPromo ? { ...form.preview(draft, form.toDraft(design.sampleDetails)), logo: logo ?? undefined, ended: false, bestDeal: bestDeal(SAMPLE_ITEMS) } : form.preview(draft, form.toDraft(design.sampleDetails))} photos={photos} style={out} giftQr={giftQr ?? undefined} events={{ attire, galleryLayout: gallery }}
+                rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, form.toDraft(design.sampleDetails))} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[design.layoutKey]} /> : undefined} />}
             </PreviewFrame>
           </div>
         </section>

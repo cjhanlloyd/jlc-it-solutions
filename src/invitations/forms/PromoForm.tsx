@@ -8,7 +8,7 @@ import { Field, Section, inputCls } from '../kit';
 import GiftQrField from '../studio/GiftQrField';
 import type { PromoDraft } from './promo-draft';
 
-const CTA_LABELS: Record<PromoDraft['cta'], string> = { order: 'Order Now', reserve: 'Reserve Now', shop: 'Shop Now', inquire: 'Inquire Now', contact: 'Contact Us' };
+const CTA_LABELS: Record<PromoDraft['cta'], string> = { order: 'Order Now', reserve: 'Reserve Now', shop: 'Shop Now', inquire: 'Inquire Now', contact: 'Contact Us', discover: 'Discover More', claim: 'Claim Your Offer' };
 const LOGO = { id: 'promo-logo', label: 'Logo (optional)', hint: 'A square logo works best. It shows at the top of your page.', alt: 'Logo preview', remove: 'Remove logo' };
 const QR = { id: 'promo-pay-qr', label: 'Payment QR code (optional)', hint: 'Customers see this after they send an order, and pay you directly. We never handle their payment.', alt: 'Payment QR code preview', remove: 'Remove QR code' };
 

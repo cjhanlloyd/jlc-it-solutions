@@ -4,7 +4,7 @@ import { isSafeLink } from '../links.ts';
 import { longDate } from './card.ts';
 import type { Occasion } from './index.ts';
 
-export const PROMO_CTAS = ['order', 'reserve', 'shop', 'inquire', 'contact'] as const;
+export const PROMO_CTAS = ['order', 'reserve', 'shop', 'inquire', 'contact', 'discover', 'claim'] as const;
 export const PROMO_FULFILMENT = ['delivery', 'pickup'] as const;
 const MESSENGER_HOSTS = ['m.me', 'www.messenger.com', 'messenger.com', 'facebook.com', 'www.facebook.com'];
 const SOCIALS = ['facebook', 'instagram', 'tiktok', 'website'] as const;

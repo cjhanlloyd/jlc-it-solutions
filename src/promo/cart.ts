@@ -26,3 +26,14 @@ export function cartTotals(items: Priced[], lines: Line[]): { count: number; sub
   }
   return { count, subtotal };
 }
+
+// The available item with the biggest percentage off; the first wins a tie.
+export function bestDeal(items: (Priced & { name: string })[]): { name: string; percentOff: number } | null {
+  let best: { name: string; percentOff: number } | null = null;
+  for (const it of items) {
+    if (it.salePriceCentavos === null || (it.availability && it.availability !== 'available')) continue;
+    const percentOff = Math.round((it.priceCentavos - it.salePriceCentavos) / it.priceCentavos * 100);
+    if (percentOff > (best?.percentOff ?? 0)) best = { name: it.name, percentOff };
+  }
+  return best;
+}

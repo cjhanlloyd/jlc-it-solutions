@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateRsvp, makeSlug, LIMITS } from '../shared/invitation-fields.ts';
 import { validateDetails, lockedFieldsChanged } from '../shared/occasions/wedding.ts';
+import { promo } from '../shared/occasions/promo.ts';
 import { LAYOUT_KEYS } from '../shared/occasions/index.ts';
 
 const base = () => ({
@@ -95,3 +96,12 @@ test('makeSlug folds accents and suffixes', () => {
 });
 
 test('LAYOUT_KEYS', () => assert.deepEqual([...LAYOUT_KEYS], ['classic', 'garden', 'modern', 'portrait', 'editorial', 'minimal', 'artdeco', 'filipiniana', 'monogram', 'confetti', 'golden', 'pastel', 'blush', 'starlight', 'noel', 'newyear', 'launch', 'spotlight']));
+
+test('promo buttons include discover and claim', () => {
+  const ok = (cta) => promo.validateDetails({ businessName: 'A', headline: 'B', eventDate: '2099-01-01', cta, fulfilment: ['pickup'] });
+  assert.equal(ok('discover').ok, true);
+  assert.equal(ok('claim').ok, true);
+  const bad = ok('buy');
+  assert.equal(bad.ok, false);
+  assert.ok(bad.error.includes('order, reserve, shop, inquire, contact, discover, claim'));
+});

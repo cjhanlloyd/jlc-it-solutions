@@ -6,15 +6,15 @@ import type { CoverShown } from '../invitations/style-render';
 import OfferBanner from './OfferBanner';
 
 // The guest page adds the logo URL to the details so layouts need no extra prop.
-export type PromoView = PromoDetails & { logo?: string; ended?: boolean; hasPromoCode?: boolean; promoPercent?: number; saleCount?: number };
+export type PromoView = PromoDetails & { logo?: string; ended?: boolean; hasPromoCode?: boolean; promoPercent?: number; saleCount?: number; bestDeal?: { name: string; percentOff: number } | null };
 
-const CTA_LABEL = { order: 'Order now', reserve: 'Reserve now', shop: 'Shop now', inquire: 'Inquire now', contact: 'Contact us' } as const;
+const CTA_LABEL = { order: 'Order now', reserve: 'Reserve now', shop: 'Shop now', inquire: 'Inquire now', contact: 'Contact us', discover: 'Discover more', claim: 'Claim your offer' } as const;
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
-export function CtaButton({ d }: { d: PromoView }) {
+export function CtaButton({ d, target }: { d: PromoView; target?: string }) {
   const talk = d.cta === 'inquire' || d.cta === 'contact';
   if (d.ended && !talk) return null; // an ended promo takes no orders
-  const href = talk && d.messengerUrl ? d.messengerUrl : talk && d.phone ? telHref(d.phone) : '#shop';
+  const href = talk && d.messengerUrl ? d.messengerUrl : talk && d.phone ? telHref(d.phone) : target ?? '#shop';
   return <a className="btn btn-solid pr-cta" href={href} {...(href.startsWith('https') ? { target: '_blank', rel: 'noopener' } : {})}>{CTA_LABEL[d.cta] ?? CTA_LABEL.order}</a>;
 }
 

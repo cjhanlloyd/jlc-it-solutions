@@ -8,7 +8,10 @@ import { addLine, cartTotals, qtyOf, setQty, type Line } from './cart';
 import type { PromoView } from './PromoParts';
 import ProductSheet from './ProductSheet';
 
-type Props = { slug: string; items: ShopItem[]; details: PromoView; orderingOpen: boolean; hasPromoCode: boolean; preview?: boolean };
+export type ShopView = 'grid' | 'strip' | 'deck' | 'list';
+// Which product view each design uses; the other designs show the grid.
+export const SHOP_VIEW: Partial<Record<string, ShopView>> = { flashsale: 'strip', menudrop: 'deck', bookslot: 'list' };
+type Props = { slug: string; items: ShopItem[]; details: PromoView; orderingOpen: boolean; hasPromoCode: boolean; preview?: boolean; view?: ShopView };
 type Sent = { reference: string; total: number; discount: number; pay: { label: string; accountName?: string; accountNumber: string }[]; payQr: string | null };
 
 type Applied = { code: string; percentOff: number } | null;
@@ -33,7 +36,7 @@ export function Stepper({ item, qty, onSet }: { item: ShopItem; qty: number; onS
   );
 }
 
-export default function Shop({ slug, items: given, details: d, orderingOpen, hasPromoCode, preview }: Props) {
+export default function Shop({ slug, items: given, details: d, orderingOpen, hasPromoCode, preview, view = 'grid' }: Props) {
   const items = preview ? SAMPLE_ITEMS : given;
   const [lines, setLines] = useState<Line[]>([]);
   const [stage, setStage] = useState<'shop' | 'form'>('shop');
@@ -69,11 +72,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
   if (sent) return <Done sent={sent} business={d.businessName} />;
   if (stage === 'form') return <OrderForm slug={slug} items={items} lines={lines} set={set} form={form} setForm={setForm} details={d} hasPromoCode={hasPromoCode} preview={!!preview} heading={heading} onBack={() => setStage('shop')} onSent={(s) => { setSent(s); setLines([]); setStage('shop'); }} />;
 
-  return (
-    <div className="pr-shopbox pr-stage">
-      <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
-      {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
-      {!items.length && <p>No products are listed yet. Please check back soon.</p>}
+  const list = (
       <ul className="pr-grid">
         {items.map((it) => (
           <li key={it.id} className={`pr-card${it.availability === 'soldout' ? ' pr-out' : ''}`}>
@@ -87,6 +86,14 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
           </li>
         ))}
       </ul>
+  );
+
+  return (
+    <div className="pr-shopbox pr-stage">
+      <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
+      {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
+      {!items.length && <p>No products are listed yet. Please check back soon.</p>}
+      {view === 'grid' ? list : <div className={`pr-view pr-view-${view}`}>{list}</div>}
       {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
       {count > 0 && <CartBar count={count} subtotal={subtotal} onOpen={() => setStage('form')} />}
       {open && <ProductSheet item={{ ...open, photos: open.photos ?? (open.photo ? [open.photo] : []) }} qty={qtyOf(lines, open.id)} onQty={(q) => set(open.id, q)} onClose={() => setOpen(null)} orderingOpen={orderingOpen} />}

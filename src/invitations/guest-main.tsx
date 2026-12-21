@@ -17,7 +17,8 @@ import { eventOptions, type Extras } from '../../shared/extras';
 import { viewEvents, type AttirePhoto, type EventData, type WishItem } from './event-view';
 import GuestShare from './GuestShare';
 import QrCode, { downloadQrPng } from './QrCode';
-import Shop from '../promo/Shop';
+import Shop, { SHOP_VIEW } from '../promo/Shop';
+import { bestDeal } from '../promo/cart';
 import type { ShopItem } from '../../shared/promo-samples';
 
 // Loaded only when a guest opens it, so invitations without the booth don't download it
@@ -319,9 +320,9 @@ function Guest() {
             onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
           <div ref={page} inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
-          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen, hasPromoCode: data.hasPromoCode, promoPercent: data.promoPercent, saleCount: (data.items ?? []).filter((i) => i.salePriceCentavos !== null && i.availability !== 'soldout').length } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
+          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen, hasPromoCode: data.hasPromoCode, promoPercent: data.promoPercent, saleCount: (data.items ?? []).filter((i) => i.salePriceCentavos !== null && i.availability !== 'soldout').length, bestDeal: bestDeal(data.items ?? []) } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
             rsvpSlot={promo
-              ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} />
+              ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} view={SHOP_VIEW[data.layoutKey]} />
               : <>
               {data.guest && <p className="rsvp-dear">Dear {data.guest.name},</p>}
               {data.rsvpOpen ? <RsvpForm options={eventOptions(data.extras?.events, occasionOf(data.productType)?.label ?? 'Event')} askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
