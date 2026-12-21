@@ -23,11 +23,12 @@ import Spotlight from './Spotlight';
 import FlashSale from './FlashSale';
 import MenuDrop from './MenuDrop';
 import BookSlot from './BookSlot';
+import Reveal from './Reveal';
 
 export type LayoutProps<D = any> = { details: D; scheme: Scheme; photos: string[]; style: InvitationStyle; rsvpSlot?: ReactNode; giftQr?: string; events?: EventData };
 export type LayoutKey = 'classic' | 'garden' | 'modern' | 'confetti' | 'golden' | 'blush' | 'portrait' | 'editorial' | 'minimal' | 'starlight' | 'pastel'
-  | 'artdeco' | 'filipiniana' | 'monogram' | 'noel' | 'newyear' | 'launch' | 'spotlight' | 'flashsale' | 'menudrop' | 'bookslot';
+  | 'artdeco' | 'filipiniana' | 'monogram' | 'noel' | 'newyear' | 'launch' | 'spotlight' | 'flashsale' | 'menudrop' | 'bookslot' | 'reveal';
 
 export const LAYOUTS: Record<LayoutKey, ComponentType<LayoutProps>> = { classic: Classic, garden: Garden, modern: Modern, confetti: Confetti, golden: Golden, blush: Blush, portrait: Portrait,
   editorial: Editorial, minimal: Minimal, starlight: Starlight, pastel: Pastel,
-  artdeco: ArtDeco, filipiniana: Filipiniana, monogram: Monogram, noel: Noel, newyear: NewYear, launch: Launch, spotlight: Spotlight, flashsale: FlashSale, menudrop: MenuDrop, bookslot: BookSlot };
+  artdeco: ArtDeco, filipiniana: Filipiniana, monogram: Monogram, noel: Noel, newyear: NewYear, launch: Launch, spotlight: Spotlight, flashsale: FlashSale, menudrop: MenuDrop, bookslot: BookSlot, reveal: Reveal };

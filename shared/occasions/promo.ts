@@ -75,7 +75,7 @@ function validateDetails(input: unknown): Result<'details', PromoDetails> {
 
 export const promo: Occasion<PromoDetails> = {
   productType: 'promo_page', label: 'Promo Page', noun: 'promo page', dateNoun: 'promo end',
-  layouts: ['noel', 'newyear', 'launch', 'spotlight', 'flashsale', 'menudrop', 'bookslot'], askKids: false,
+  layouts: ['noel', 'newyear', 'launch', 'spotlight', 'flashsale', 'menudrop', 'bookslot', 'reveal'], askKids: false,
   validateDetails,
   lockedFieldsChanged: (a, b) => a.businessName !== b.businessName,
   lockedMessage: 'The business name cannot be changed after payment.',

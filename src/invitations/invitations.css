@@ -1017,3 +1017,34 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
 .pr-row .pr-price { grid-column: 1; font-weight: 600; }
 .pr-row .btn, .pr-row .pr-step, .pr-row .pr-soldout { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 .pr-row .btn { min-height: 44px; }
+
+/* The Reveal: a dark "coming soon" hero over a glowing stage; the cover photo is darkened and blurred until shown (only the photo is veiled, the shop is never hidden) */
+.rv .pr-hero, .rv-stage { color: #f2f3f8; background: #0b0d16; }
+.rv .pr-hero { padding: 40px 16px 20px; }
+.rv .pr-headline { color: #fff; overflow-wrap: anywhere; }
+.rv .pr-eyebrow { color: var(--a); }
+.rv .pr-business { overflow-wrap: anywhere; }
+.rv-stage { padding: 8px 16px 32px; text-align: center; }
+.rv-frame { position: relative; max-width: 520px; margin: 0 auto; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--r); box-shadow: 0 0 0 3px var(--p), 0 0 36px 6px color-mix(in srgb, var(--p) 60%, transparent); }
+.rv-frame > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rv-stage[data-shown='false'] .rv-frame > img { filter: brightness(.25) blur(14px); }
+.rv-panel { display: grid; place-items: center; width: 100%; height: 100%; font-size: 5rem; font-weight: 700; color: var(--bg); background: var(--p); }
+.rv-panel img { width: 96px; height: 96px; object-fit: contain; border-radius: 50%; }
+.rv-note { display: flex; flex-direction: column; gap: 4px; max-width: 520px; margin: 16px auto 0; overflow-wrap: anywhere; }
+.rv-note strong { font-size: 1.6rem; line-height: 1.1; color: #fff; }
+.rv-stage[data-shown='false'] .rv-note { visibility: hidden; }
+.rv-stage .btn { margin-top: 12px; }
+/* First screen at 375 x 667: 16 pad + 22 eyebrow + ~62 headline (2 lines) + 24 business + ~40 message (2 lines) + 28 until + 8 + 48 button + 16 pad = ~265 px; the stage frame (4:3 at ~345 px = ~259) spans 273-532 and its Discover more button 544-592 */
+@container (max-width: 600px) {
+  .rv .pr-hero { padding: 16px 16px 16px; }
+  .rv .pr-headline { margin: 4px auto 2px; font-size: clamp(1.7rem, 8cqw, 3rem); }
+  .rv .pr-message { margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rv .pr-until { margin-top: 4px; }
+  .rv .pr-cta { margin-top: 8px; }
+  .rv-stage { padding: 4px 12px 24px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rv-frame img { transition: filter 1s; }
+  .rv-note { transition: opacity .8s .3s; }
+  .rv-stage[data-shown='false'] .rv-note { opacity: 0; }
+}

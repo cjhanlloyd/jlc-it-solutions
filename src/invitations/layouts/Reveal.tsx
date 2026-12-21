@@ -1,0 +1,53 @@
+// The Reveal: a dark "coming soon" hero over a glowing stage whose cover photo is veiled until the visitor taps Discover more or scrolls it into view.
+import { useEffect, useRef, useState } from 'react';
+import type { LayoutProps } from '.';
+import { longDate, schemeVars } from '../parts';
+import { coverFor } from '../style-render';
+import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
+import OfferBanner from '../../promo/OfferBanner';
+import { offerText } from '../../promo/ScratchCard';
+
+function Stage({ d, url }: { d: PromoView; url?: string }) {
+  const [shown, setShown] = useState(!!d.ended); // client-only after the first paint, so the server markup stays veiled
+  const stage = useRef<HTMLElement>(null);
+  const note = useRef<HTMLDivElement>(null);
+  const byButton = useRef(false);
+  useEffect(() => {
+    if (shown) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return setShown(true);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setShown(true), { threshold: 0.6 });
+    io.observe(stage.current!);
+    return () => io.disconnect();
+  }, [shown]);
+  useEffect(() => { if (shown && byButton.current) note.current?.focus(); }, [shown]); // the button is gone, so keep keyboard focus on the offer
+  const { big, small } = offerText(d);
+  return (
+    <section id="reveal" ref={stage} className="rv-stage" data-shown={shown} aria-label="Reveal">
+      <div className="rv-frame">
+        {url ? <img src={url} alt="" /> : <div className="rv-panel">{d.logo ? <img src={d.logo} alt={`${d.businessName} logo`} /> : Array.from(d.businessName)[0]?.toUpperCase()}</div>}
+      </div>
+      <div ref={note} className="rv-note" tabIndex={-1} aria-hidden={!shown}><strong>{big}</strong><span>{small}</span></div>
+      {!shown && <button type="button" className="btn btn-solid" onClick={() => { byButton.current = true; setShown(true); }}>Discover more</button>}
+    </section>
+  );
+}
+
+export default function Reveal({ details: d, scheme, photos, style, rsvpSlot }: LayoutProps<PromoView>) {
+  const { cover } = coverFor(style, photos);
+  return (
+    <main className="inv pr rv" style={schemeVars(scheme, style)}>
+      <header className="pr-hero">
+        <p className="pr-eyebrow">{d.ended ? 'Promo ended' : 'Coming soon'}</p>
+        <h1 className="pr-headline">{d.headline}</h1>
+        <p className="pr-business">{d.businessName}</p>
+        {d.message && <p className="pr-message">{d.message}</p>}
+        <p className="pr-until">Until {longDate(d.eventDate)}</p>
+        <CtaButton d={d} target={d.cta === 'discover' ? '#reveal' : undefined} />
+      </header>
+      <Stage d={d} url={cover?.url} />
+      <OfferBanner hasPromoCode={!!d.hasPromoCode} promoPercent={d.promoPercent} saleCount={d.saleCount ?? 0} endsAt={d} orderingOpen={!d.ended} countdown={false} />
+      <section id="shop" className="pr-shop" aria-label="Products">{rsvpSlot}</section>
+      <PromoFooter d={d} />
+    </main>
+  );
+}

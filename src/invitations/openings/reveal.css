@@ -1,0 +1,15 @@
+/* The Reveal scene (reveal.tsx): a lit primary card; a dark veil with a bright edge slides off it as the scene opens. */
+.op-rv { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--p) 12%, var(--bg)), var(--bg) 78%); }
+.op-rv-art { position: absolute; left: 50%; top: calc(50% - 92px); width: 200px; height: 128px; margin-left: -100px; pointer-events: none; }
+.op-rv-card { position: absolute; inset: 0; overflow: hidden; font-style: normal; background: var(--p); border: 3px solid var(--a); border-radius: 10px; box-shadow: 0 0 28px color-mix(in srgb, var(--p) 60%, transparent); }
+.op-rv-veil { position: absolute; inset: 0; display: none; background: #0b0d16; border-right: 4px solid var(--a); box-shadow: 8px 0 18px var(--a); }
+
+/* Lit is the finished frame; with motion the veil starts over the card and sweeps away (0.15-1.05 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-rv-veil { display: block; transition: transform .9s .15s cubic-bezier(.5, 0, .3, 1); }
+  [data-phase="opening"] .op-rv-veil { transform: translateX(110%); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-rv-art { top: calc(50% - 60px); height: 96px; } }

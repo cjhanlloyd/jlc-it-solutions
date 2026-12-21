@@ -10,7 +10,7 @@ import { addLine, bestDeal, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
-const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale', 'MenuDrop', 'BookSlot'];
+const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale', 'MenuDrop', 'BookSlot', 'Reveal'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
@@ -344,4 +344,29 @@ test('book a slot: no width media queries, motion only under no-preference', () 
   assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.(?:bk|pr-list)/);
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
   assert.doesNotMatch(outside, /\.bk[^{]*\{[^}]*(?:animation|transition)/);
+});
+
+const RV = (over = {}, extra = {}) => renderToStaticMarkup(createElement(L.Reveal, { details: { ...D, ...over }, scheme, photos: [], style: {}, rsvpSlot: null, ...extra }));
+const rvCover = { photos: ['/p/cover.jpg'], style: { cover: { photo: 0 } } };
+
+test('reveal: a veiled cover stage with a Discover more button; no cover gives a logo or initial panel; ended uncovers it', () => {
+  const html = RV({ cta: 'discover' }, rvCover);
+  assert.match(html, /<section id="reveal" class="rv-stage" data-shown="false"[^>]*>.*<img [^>]*src="\/p\/cover.jpg"/s);
+  assert.ok(html.includes('>Discover more</button>'));
+  assert.match(html, /href="#reveal">Discover more<\/a>/);
+  assert.match(RV({ logo: '/l.png' }), /rv-panel[^>]*>.*<img [^>]*src="\/l.png"/s);
+  assert.match(RV(), /<div class="rv-panel"[^>]*>C<\/div>/);
+  const ended = RV({ cta: 'discover', ended: true }, rvCover);
+  assert.match(ended, /data-shown="true"/);
+  assert.doesNotMatch(ended, /Discover more/);
+  assert.match(RV({ headline: 'H'.repeat(60), businessName: 'B'.repeat(60) }), /<h1 class="pr-headline">H{60}<\/h1>/);
+});
+
+test('reveal: the shop stays visible; blur and transition only under no-preference; phone sizing uses a container query', () => {
+  assert.ok(RV({}, { rsvpSlot: createElement('p', null, 'Shelf') }).includes('<p>Shelf</p>'));
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
+  assert.doesNotMatch(outside, /\.rv[^{]*\{[^}]*(?:animation|transition)/);
+  assert.match(css, /no-preference\) \{[^@]*\.rv-frame img \{[^}]*transition/);
+  assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.rv/);
 });
