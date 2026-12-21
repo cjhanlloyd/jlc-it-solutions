@@ -1,0 +1,25 @@
+/* Flash Sale scene (flashsale.tsx): a primary price tag with an accent hole, slashed along a diagonal. */
+.op-fs { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--p) 10%, var(--bg)), var(--bg) 78%); }
+.op-fs-art { position: absolute; left: 50%; top: calc(50% - 92px); width: 200px; height: 128px; margin-left: -100px; pointer-events: none; }
+.op-fs-l, .op-fs-r { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; background: var(--p); border-radius: 12px; box-shadow: inset 0 0 0 4px var(--a); }
+.op-fs-l b, .op-fs-r b { font: 800 2.4rem/1 var(--sans); letter-spacing: .04em; color: var(--bg); }
+.op-fs-l { clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%); transform-origin: 0 100%; }
+.op-fs-r { clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); transform-origin: 100% 100%; }
+.op-fs-cut { position: absolute; left: 50%; top: -10px; width: 3px; height: 148px; margin-left: -1px; opacity: 0; background: var(--a); transform: rotate(14deg); }
+
+/* The slash flashes (0.15-0.4 s), then the halves swing apart and drop away (0.3-1.3 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-fs-l, .op-fs-r { transition: transform .9s .3s cubic-bezier(.5, 0, 1, .6), opacity .4s .8s; }
+  [data-phase="opening"] .op-fs-l { transform: translate(-40vw, 60vh) rotate(-70deg); opacity: 0; }
+  [data-phase="opening"] .op-fs-r { transform: translate(40vw, 60vh) rotate(70deg); opacity: 0; }
+  [data-phase="opening"] .op-fs-cut { animation: op-fs-flash .3s .15s ease-out both; }
+}
+@keyframes op-fs-flash {
+  0% { opacity: 0; transform: rotate(14deg) scaleY(.1); }
+  40% { opacity: 1; transform: rotate(14deg) scaleY(1); }
+  100% { opacity: 0; transform: rotate(14deg) scaleY(1.2); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-fs-art { top: calc(50% - 60px); height: 96px; } }

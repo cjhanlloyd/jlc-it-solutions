@@ -20,11 +20,12 @@ import Noel from './Noel';
 import NewYear from './NewYear';
 import Launch from './Launch';
 import Spotlight from './Spotlight';
+import FlashSale from './FlashSale';
 
 export type LayoutProps<D = any> = { details: D; scheme: Scheme; photos: string[]; style: InvitationStyle; rsvpSlot?: ReactNode; giftQr?: string; events?: EventData };
 export type LayoutKey = 'classic' | 'garden' | 'modern' | 'confetti' | 'golden' | 'blush' | 'portrait' | 'editorial' | 'minimal' | 'starlight' | 'pastel'
-  | 'artdeco' | 'filipiniana' | 'monogram' | 'noel' | 'newyear' | 'launch' | 'spotlight';
+  | 'artdeco' | 'filipiniana' | 'monogram' | 'noel' | 'newyear' | 'launch' | 'spotlight' | 'flashsale';
 
 export const LAYOUTS: Record<LayoutKey, ComponentType<LayoutProps>> = { classic: Classic, garden: Garden, modern: Modern, confetti: Confetti, golden: Golden, blush: Blush, portrait: Portrait,
   editorial: Editorial, minimal: Minimal, starlight: Starlight, pastel: Pastel,
-  artdeco: ArtDeco, filipiniana: Filipiniana, monogram: Monogram, noel: Noel, newyear: NewYear, launch: Launch, spotlight: Spotlight };
+  artdeco: ArtDeco, filipiniana: Filipiniana, monogram: Monogram, noel: Noel, newyear: NewYear, launch: Launch, spotlight: Spotlight, flashsale: FlashSale };

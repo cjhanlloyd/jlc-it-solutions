@@ -93,7 +93,12 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
       <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
       {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
       {!items.length && <p>No products are listed yet. Please check back soon.</p>}
-      {view === 'grid' ? list : <div className={`pr-view pr-view-${view}`}>{list}</div>}
+      {view === 'grid' ? list : (
+        <div className={`pr-view pr-view-${view}`}>
+          {view === 'strip' && items.length > 0 && <div className="pr-strip" aria-hidden="true"><div className="pr-strip-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
+          {list}
+        </div>
+      )}
       {limitNote && <p className="rsvp-error" role="alert">You can order up to {PROMO_LIMITS.lines} different products at once.</p>}
       {count > 0 && <CartBar count={count} subtotal={subtotal} onOpen={() => setStage('form')} />}
       {open && <ProductSheet item={{ ...open, photos: open.photos ?? (open.photo ? [open.photo] : []) }} qty={qtyOf(lines, open.id)} onQty={(q) => set(open.id, q)} onClose={() => setOpen(null)} orderingOpen={orderingOpen} />}

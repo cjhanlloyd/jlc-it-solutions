@@ -10,17 +10,18 @@ import { addLine, bestDeal, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
-const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight'];
+const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
-  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('promo/ProductSheet.tsx'), src('promo/OfferBanner.tsx')],
+  entryPoints: [...NAMES.map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('promo/ScratchCard.tsx'), src('promo/ProductSheet.tsx'), src('promo/OfferBanner.tsx')],
   bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'warning',
 });
 const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' ? 'promo' : 'invitations/layouts'}/${n}.mjs`).href)).default;
 const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
 const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
 const Banner = (await import(pathToFileURL(`${outdir}/promo/OfferBanner.mjs`).href)).default;
+const { offerText } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
 const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
@@ -229,4 +230,39 @@ test('the private promo code never reaches guest markup', () => {
   const d = { ...D, promoCode: { code: 'SECRET10', percentOff: 10 } };
   const html = renderToStaticMarkup(createElement(L.Launch, { details: d, scheme, photos: [], style: {}, rsvpSlot: shop({ details: d }) }));
   assert.ok(!html.includes('SECRET10'));
+});
+
+const FS = (over = {}, rsvpSlot = null) => renderToStaticMarkup(createElement(L.FlashSale, { details: { ...D, bestDeal: { name: 'Holiday bundle', percentOff: 20 }, ...over }, scheme, photos: [], style: {}, rsvpSlot }));
+
+test('offerText: best deal, else the promo percent, else the headline; never a code', () => {
+  assert.deepEqual(offerText({ ...D, bestDeal: { name: 'Holiday bundle', percentOff: 20 } }), { big: 'Up to 20% off', small: 'Holiday bundle' });
+  assert.deepEqual(offerText({ ...D, hasPromoCode: true, promoPercent: 15, bestDeal: null }), { big: '15% off', small: 'Enter your code at checkout' });
+  assert.deepEqual(offerText(D), { big: 'Merry Christmas', small: 'Casa Bonita' });
+});
+
+test('flash sale: hidden offer behind a scratch canvas, a Reveal offer button, claim link; ended removes the card', () => {
+  const html = FS({ cta: 'claim' });
+  assert.match(html, /id="claim"/);
+  assert.match(html, /<canvas[^>]*aria-hidden="true"/);
+  assert.match(html, /aria-hidden="true"><strong>Up to 20% off/);
+  assert.ok(html.includes('>Reveal offer</button>'));
+  assert.match(html, /href="#claim">Claim your offer/);
+  const ended = FS({ ended: true });
+  assert.doesNotMatch(ended, /id="claim"|Reveal offer/);
+  assert.match(FS({ headline: 'H'.repeat(60) }), /<h1 class="pr-headline">H{60}<\/h1>/);
+});
+
+test('strip view: a duplicated aria-hidden marquee before the grid; none without products', () => {
+  const html = renderToStaticMarkup(shop({ items: SAMPLE_ITEMS, view: 'strip' }));
+  const strip = html.match(/<div class="pr-strip" aria-hidden="true">(.*?)<\/div>/)[1];
+  assert.equal(strip.split('Holiday bundle').length - 1, 2);
+  assert.ok(html.indexOf('pr-strip') < html.indexOf('pr-grid'));
+  assert.doesNotMatch(renderToStaticMarkup(shop({ items: [], view: 'strip' })), /pr-strip/);
+});
+
+test('flash sale motion sits under no-preference', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
+  assert.doesNotMatch(outside, /animation:[^;]*(?:pr-strip|fs-)|\.fs-canvas[^{]*\{[^}]*transition/);
+  assert.match(css, /no-preference\) \{[^@]*\.pr-strip-run \{[^}]*animation/);
 });
