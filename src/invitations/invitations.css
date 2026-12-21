@@ -974,7 +974,7 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   .md2 .pr-cta { margin-top: 10px; }
   .md2 .pr-h { margin: 10px 0 8px; }
 }
-.pr-deck-track { display: flex; gap: 12px; margin: 0; padding: 0 0 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; list-style: none; }
+.pr-deck-track { position: relative; display: flex; gap: 12px; margin: 0; padding: 0 0 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; list-style: none; }
 .pr-deck-track::-webkit-scrollbar { display: none; }
 .pr-deck-track .pr-card { flex: 0 0 min(72%, 280px); scroll-snap-align: center; }
 .pr-flip { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; font: inherit; color: var(--fg); text-align: left; background: none; border: 0; border-radius: calc(var(--r) / 2); cursor: pointer; }

@@ -377,3 +377,8 @@ test('reveal: scroll reveal needs a scroll and 60% in view; hero text never uses
   const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
   assert.doesNotMatch(css, /\.rv[^{]*\{[^}]*(?<![-\w])color: var\(--a\)/);
 });
+
+test('menu drop: the deck track is the containing block for its screen-reader spans, so they cannot widen the page', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  assert.match(css, /\.pr-deck-track \{[^}]*position: relative/);
+});
