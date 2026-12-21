@@ -933,7 +933,7 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
 .fs .pr-headline { font-family: var(--sans); font-weight: 900; letter-spacing: -.03em; text-transform: uppercase; overflow-wrap: anywhere; }
 .fs-big { margin: 0 auto 4px; font-family: var(--sans); font-size: clamp(2rem, 13cqw, 4.5rem); font-weight: 900; line-height: 1; color: var(--bg); background: var(--p); display: inline-block; padding: 6px 14px; transform: rotate(-2deg); overflow-wrap: anywhere; max-width: 100%; }
 /* First screen at 375 x 667: ~20 padding + 48 figure + 64 headline + 28 business + 25 date + 30 countdown + 56 button + 22 spare = ~295 px, so the card starts near 310 */
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .fs .pr-hero { padding: 20px 16px 16px; }
   .fs .pr-headline { margin: 6px auto 2px; font-size: clamp(1.8rem, 8cqw, 3.4rem); }
   .fs .pr-logo { width: 56px; height: 56px; margin-bottom: 8px; }
