@@ -14,4 +14,5 @@ export const SAMPLE_ITEMS: ShopItem[] = [
   item(4, 'Party tray', 'Good for 8 to 10 people.', 120000, { tag: 'new' }),
   item(5, 'Small treat', 'A little something for yourself.', 12500),
   item(6, 'Gift card', 'Let them choose what they like.', 50000),
+  item(7, '1-hour session', 'Book a time that suits you.', 60000, { mode: 'reserve' }),
 ];

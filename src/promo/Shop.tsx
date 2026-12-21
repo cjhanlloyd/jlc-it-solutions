@@ -8,6 +8,8 @@ import { addLine, cartTotals, qtyOf, setQty, type Line } from './cart';
 import type { PromoView } from './PromoParts';
 import ProductSheet from './ProductSheet';
 
+// "Reserve now" books one, keeping a higher quantity already in the cart.
+export const reserveQty = (current: number) => Math.max(1, current);
 export type ShopView = 'grid' | 'strip' | 'deck' | 'list';
 // Which product view each design uses; the other designs show the grid.
 export const SHOP_VIEW: Partial<Record<string, ShopView>> = { flashsale: 'strip', menudrop: 'deck', bookslot: 'list' };
@@ -93,9 +95,11 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
       <h2 className="pr-h" ref={heading} tabIndex={-1}>Our products</h2>
       {preview && <p className="pr-note">Preview with sample products. Your own products appear here once added.</p>}
       {!items.length && <p>No products are listed yet. Please check back soon.</p>}
-      {view === 'deck' && items.length > 0 ? <Deck items={items} lines={lines} set={set} onOpen={(it) => { tap(it.id); setOpen(it); }} /> : view === 'grid' || view === 'deck' ? list : (
-        <div className={`pr-view pr-view-${view}`}>
-          {view === 'strip' && items.length > 0 && <div className="pr-strip" aria-hidden="true"><div className="pr-strip-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
+      {view === 'deck' && items.length > 0 ? <Deck items={items} lines={lines} set={set} onOpen={(it) => { tap(it.id); setOpen(it); }} />
+        : view === 'list' && items.length > 0 ? <List items={items} lines={lines} set={set} onOpen={(it) => { tap(it.id); setOpen(it); }} onReserve={(id) => { const q = reserveQty(qtyOf(lines, id)); set(id, q); if (setQty(lines, id, q) !== lines) setStage('form'); }} />
+        : view !== 'strip' ? list : (
+        <div className="pr-view pr-view-strip">
+          {items.length > 0 && <div className="pr-strip" aria-hidden="true"><div className="pr-strip-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
           {list}
         </div>
       )}
@@ -141,6 +145,24 @@ function Deck({ items, lines, set, onOpen }: { items: ShopItem[]; lines: Line[];
         <button type="button" className="pr-deck-nav" aria-label="Next product" onClick={() => go(1)}>›</button>
       </div>
     </div>
+  );
+}
+
+// One row per service: reserve-mode items book straight into the order form; order-mode items keep the stepper.
+function List({ items, lines, set, onOpen, onReserve }: { items: ShopItem[]; lines: Line[]; set: (id: number, qty: number) => void; onOpen: (it: ShopItem) => void; onReserve: (id: number) => void }) {
+  return (
+    <ul className="pr-list">
+      {items.map((it) => (
+        <li key={it.id} className={`pr-row${it.availability === 'soldout' ? ' pr-out' : ''}`}>
+          <button type="button" className="pr-open" onClick={() => onOpen(it)}><span className="pr-name">{it.name}</span></button>
+          <span className="pr-desc">{it.description}</span>
+          <Price item={it} />
+          {it.availability === 'soldout' ? <p className="pr-soldout">Sold out</p>
+            : it.mode === 'reserve' ? <button type="button" className="btn btn-solid" onClick={() => onReserve(it.id)}>Reserve now<span className="inv-sr"> {it.name}</span></button>
+            : <Stepper item={it} qty={qtyOf(lines, it.id)} onSet={(q) => set(it.id, q)} />}
+        </li>
+      ))}
+    </ul>
   );
 }
 

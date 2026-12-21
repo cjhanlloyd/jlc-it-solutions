@@ -1,0 +1,20 @@
+/* Book a Slot scene (bookslot.tsx): a calendar page with a ticked date; a top leaf turns away as the scene opens. */
+.op-bk { position: absolute; inset: 0; overflow: hidden; color: var(--fg);
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--a) 12%, var(--bg)), var(--bg) 78%); }
+.op-bk-art { position: absolute; left: 50%; top: calc(50% - 92px); width: 200px; height: 128px; margin-left: -100px; pointer-events: none; }
+.op-bk-page, .op-bk-leaf { position: absolute; inset: 0; background: var(--bg); border: 3px solid var(--p); border-radius: 10px; box-shadow: inset 0 28px 0 -8px var(--p); }
+.op-bk-page b { position: absolute; left: 18px; right: 18px; bottom: 14px; height: 52px; opacity: .5;
+  background: radial-gradient(circle, var(--p) 3px, transparent 3.5px) 0 0 / 24px 17px; }
+.op-bk-leaf { display: none; transform-origin: 50% 0; }
+.op-bk-tick { position: absolute; left: 50%; top: 66px; width: 22px; height: 12px; margin-left: -4px; border-left: 5px solid var(--a); border-bottom: 5px solid var(--a); transform: rotate(-45deg); }
+
+/* Ticked is the finished frame; with motion the leaf covers the page, turns away (0.1-0.7 s) and the tick pops in (0.7-1.1 s) */
+@media (prefers-reduced-motion: no-preference) {
+  .op-bk-leaf { display: block; transition: transform .6s .1s cubic-bezier(.5, 0, 1, .6), opacity .2s .5s; }
+  .op-bk-tick { transform: rotate(-45deg) scale(0); transition: transform .4s .7s cubic-bezier(.2, .8, .3, 1.6); }
+  [data-phase="opening"] .op-bk-leaf { transform: perspective(500px) rotateX(110deg); opacity: 0; }
+  [data-phase="opening"] .op-bk-tick { transform: rotate(-45deg) scale(1); }
+}
+
+/* Short screens: a smaller centrepiece leaves room for the text (stage.css) */
+@media (max-height: 640px) { .op-bk-art { top: calc(50% - 60px); height: 96px; } .op-bk-page b { height: 34px; } .op-bk-tick { top: 50px; } }

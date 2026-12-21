@@ -10,7 +10,7 @@ import { addLine, bestDeal, cartTotals, setQty } from '../src/promo/cart.ts';
 import { SAMPLE_ITEMS } from '../shared/promo-samples.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
-const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale', 'MenuDrop'];
+const NAMES = ['Noel', 'NewYear', 'Launch', 'Spotlight', 'FlashSale', 'MenuDrop', 'BookSlot'];
 const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-shop', import.meta.url));
 const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
 await build({
@@ -22,7 +22,7 @@ const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
 const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
 const Banner = (await import(pathToFileURL(`${outdir}/promo/OfferBanner.mjs`).href)).default;
 const { offerText, default: ScratchCard } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
-const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm;
+const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm, reserveQty = ShopModule.reserveQty;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
 const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
@@ -278,7 +278,7 @@ test('flash sale motion sits under no-preference', () => {
 });
 
 test('deck view: a carousel region with one card per item, steppers outside the flip button, previous/next buttons', () => {
-  const items = [...SAMPLE_ITEMS, { ...SAMPLE_ITEMS[0], id: 9, name: 'Gone', availability: 'soldout' }];
+  const items = [...SAMPLE_ITEMS.slice(0, 6), { ...SAMPLE_ITEMS[0], id: 9, name: 'Gone', availability: 'soldout' }];
   const html = renderToStaticMarkup(shop({ items, view: 'deck' }));
   assert.match(html, /<div class="pr-deck" role="region" aria-label="Products" aria-roledescription="carousel">/);
   assert.equal((html.match(/<li class="pr-card/g) ?? []).length, 7);
@@ -309,4 +309,39 @@ test('menu drop: card flip and smooth scrolling sit under no-preference', () => 
   assert.doesNotMatch(outside, /rotateY|transition[^;]*\.pr-face|\.pr-face[^{]*\{[^}]*transition/);
   assert.match(css, /no-preference\) \{[^@]*\.pr-flip\[aria-pressed\] \.pr-face \{[^}]*transition/);
   assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.md2/);
+});
+
+test('list view: Reserve now per available reserve item, a stepper per order item, Sold out per sold-out item', () => {
+  const items = [...SAMPLE_ITEMS, { ...SAMPLE_ITEMS[6], id: 9, name: 'Busy', availability: 'soldout' }];
+  const html = renderToStaticMarkup(shop({ items, view: 'list' }));
+  assert.match(html, /<ul class="pr-list">/);
+  assert.equal((html.match(/<li class="pr-row/g) ?? []).length, 8);
+  assert.equal((html.match(/<button type="button" class="btn btn-solid">Reserve now/g) ?? []).length, 1);
+  assert.equal((html.match(/aria-label="Quantity of /g) ?? []).length, 6);
+  assert.equal((html.match(/Sold out/g) ?? []).length, 1);
+  assert.ok(html.includes('1-hour session') && html.includes('Book a time that suits you.'));
+  assert.ok(renderToStaticMarkup(shop({ items: [], view: 'list' })).includes('No products are listed yet. Please check back soon.'));
+  assert.doesNotMatch(renderToStaticMarkup(shop({ items: [], view: 'list' })), /pr-list/);
+  assert.equal((renderToStaticMarkup(shop({ view: 'list' })).match(/<li class="pr-row/g) ?? []).length, 40); // MANY: long names
+});
+
+test('reserveQty keeps a higher quantity and otherwise books one', () => {
+  assert.deepEqual([0, 1, 3].map(reserveQty), [1, 1, 3]);
+});
+
+const BK = (over = {}, rsvpSlot = null) => renderToStaticMarkup(createElement(L.BookSlot, { details: { ...D, ...over }, scheme, photos: [], style: {}, rsvpSlot }));
+
+test('book a slot: appointment card with headline, business, address, prompt and a #shop button; ended removes the button', () => {
+  const hero = BK({ cta: 'reserve' }).match(/<header.*?<\/header>/s)[0];
+  for (const s of ['Casa Bonita', 'Merry Christmas', '1 Rizal St', 'Pick a service below', 'href="#shop"']) assert.ok(hero.includes(s), s);
+  assert.ok(!BK({ address: '' }).includes('bk-where'));
+  assert.match(BK({ headline: 'H'.repeat(60), businessName: 'B'.repeat(60) }), /<h1 class="pr-headline">H{60}<\/h1>/);
+  assert.doesNotMatch(BK({ cta: 'reserve', ended: true }), /Reserve now/);
+});
+
+test('book a slot: no width media queries, motion only under no-preference', () => {
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.(?:bk|pr-list)/);
+  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
+  assert.doesNotMatch(outside, /\.bk[^{]*\{[^}]*(?:animation|transition)/);
 });
