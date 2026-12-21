@@ -346,12 +346,13 @@ test('book a slot: no width media queries, motion only under no-preference', () 
   assert.doesNotMatch(outside, /\.bk[^{]*\{[^}]*(?:animation|transition)/);
 });
 
+const { revealOnScroll } = await import(pathToFileURL(`${outdir}/invitations/layouts/Reveal.mjs`).href);
 const RV = (over = {}, extra = {}) => renderToStaticMarkup(createElement(L.Reveal, { details: { ...D, ...over }, scheme, photos: [], style: {}, rsvpSlot: null, ...extra }));
 const rvCover = { photos: ['/p/cover.jpg'], style: { cover: { photo: 0 } } };
 
 test('reveal: a veiled cover stage with a Discover more button; no cover gives a logo or initial panel; ended uncovers it', () => {
   const html = RV({ cta: 'discover' }, rvCover);
-  assert.match(html, /<section id="reveal" class="rv-stage" data-shown="false"[^>]*>.*<img [^>]*src="\/p\/cover.jpg"/s);
+  assert.match(html, /<section id="reveal" class="rv-stage" data-shown="false"[^>]*>(?:(?!<\/section>).)*<img [^>]*src="\/p\/cover.jpg"/s);
   assert.ok(html.includes('>Discover more</button>'));
   assert.match(html, /href="#reveal">Discover more<\/a>/);
   assert.match(RV({ logo: '/l.png' }), /rv-panel[^>]*>.*<img [^>]*src="\/l.png"/s);
@@ -369,4 +370,10 @@ test('reveal: the shop stays visible; blur and transition only under no-preferen
   assert.doesNotMatch(outside, /\.rv[^{]*\{[^}]*(?:animation|transition)/);
   assert.match(css, /no-preference\) \{[^@]*\.rv-frame img \{[^}]*transition/);
   assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.rv/);
+});
+
+test('reveal: scroll reveal needs a scroll and 60% in view; hero text never uses the raw accent on the dark hero', () => {
+  assert.deepEqual([[0.9, false], [0.5, true], [0.6, true], [1, true]].map(([r, s]) => revealOnScroll(r, s)), [false, false, true, true]);
+  const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+  assert.doesNotMatch(css, /\.rv[^{]*\{[^}]*(?<![-\w])color: var\(--a\)/);
 });

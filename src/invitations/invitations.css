@@ -1022,7 +1022,7 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
 .rv .pr-hero, .rv-stage { color: #f2f3f8; background: #0b0d16; }
 .rv .pr-hero { padding: 40px 16px 20px; }
 .rv .pr-headline { color: #fff; overflow-wrap: anywhere; }
-.rv .pr-eyebrow { color: var(--a); }
+.rv .pr-eyebrow { color: color-mix(in srgb, var(--a) 25%, white); } /* the accent is the customer's, so mix it toward white to stay readable on the fixed dark hero */
 .rv .pr-business { overflow-wrap: anywhere; }
 .rv-stage { padding: 8px 16px 32px; text-align: center; }
 .rv-frame { position: relative; max-width: 520px; margin: 0 auto; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--r); box-shadow: 0 0 0 3px var(--p), 0 0 36px 6px color-mix(in srgb, var(--p) 60%, transparent); }

@@ -7,6 +7,9 @@ import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
 import { offerText } from '../../promo/ScratchCard';
 
+// Reveal on scroll once 60% of the stage is in view; never before the visitor has scrolled.
+export const revealOnScroll = (ratio: number, scrolled: boolean) => scrolled && ratio >= 0.6;
+
 function Stage({ d, url }: { d: PromoView; url?: string }) {
   const [shown, setShown] = useState(!!d.ended); // client-only after the first paint, so the server markup stays veiled
   const stage = useRef<HTMLElement>(null);
@@ -14,10 +17,11 @@ function Stage({ d, url }: { d: PromoView; url?: string }) {
   const byButton = useRef(false);
   useEffect(() => {
     if (shown) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return setShown(true);
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setShown(true), { threshold: 0.6 });
-    io.observe(stage.current!);
-    return () => io.disconnect();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setShown(true);
+    // Armed by the visitor's scrolling, so a stage already in view on load (or under the opening scene) is not revealed unseen
+    const onScroll = () => { const r = stage.current!.getBoundingClientRect(); if (revealOnScroll((Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height, true)) setShown(true); };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
   }, [shown]);
   useEffect(() => { if (shown && byButton.current) note.current?.focus(); }, [shown]); // the button is gone, so keep keyboard focus on the offer
   const { big, small } = offerText(d);
