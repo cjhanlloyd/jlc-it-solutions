@@ -7,6 +7,10 @@ export const offerText = (d: PromoView): { big: string; small: string } =>
     : d.hasPromoCode && d.promoPercent ? { big: `${d.promoPercent}% off`, small: 'Enter your code at checkout' }
     : { big: d.headline, small: d.businessName };
 
+// Paint the coating once the canvas has a size, and again when that size changes (e.g. a hidden preview shown); never over a revealed or same-size card.
+export const needsPaint = (last: { w: number; h: number } | null, w: number, h: number, revealed: boolean) =>
+  !revealed && w > 0 && h > 0 && (!last || last.w !== w || last.h !== h);
+
 export default function ScratchCard({ d, startRevealed = false }: { d: PromoView; startRevealed?: boolean }) {
   const [revealed, setRevealed] = useState(startRevealed);
   const [gone, setGone] = useState(false); // removed once the fade ends (at once under reduced motion)
@@ -16,14 +20,29 @@ export default function ScratchCard({ d, startRevealed = false }: { d: PromoView
   const offer = useRef<HTMLDivElement>(null);
   const byButton = useRef(false);
 
+  const revealedNow = useRef(revealed);
+  revealedNow.current = revealed;
   useEffect(() => {
     const c = canvas.current, ctx = c?.getContext('2d');
     if (!c || !ctx) return;
-    c.width = c.offsetWidth; c.height = c.offsetHeight;
-    const cs = getComputedStyle(c);
-    ctx.fillStyle = cs.color; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = cs.getPropertyValue('--bg') || '#fff'; ctx.font = '700 18px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Scratch here', c.width / 2, c.height / 2 + 6);
+    let last: { w: number; h: number } | null = null;
+    const paint = () => {
+      const w = c.offsetWidth, h = c.offsetHeight;
+      if (!needsPaint(last, w, h, revealedNow.current)) return;
+      last = { w, h };
+      const k = devicePixelRatio || 1;
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const cs = getComputedStyle(c);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = cs.color; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = cs.getPropertyValue('--bg') || '#fff'; ctx.font = `700 ${18 * k}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText('Scratch here', c.width / 2, c.height / 2 + 6 * k);
+    };
+    paint();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(paint);
+    ro.observe(c);
+    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -39,7 +58,7 @@ export default function ScratchCard({ d, startRevealed = false }: { d: PromoView
     if (!down.current || !ctx) return;
     const r = c.getBoundingClientRect();
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath(); ctx.arc((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height, 22, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height, 22 * c.width / r.width, 0, 7); ctx.fill();
     if (++moves.current % 8) return;
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     let clear = 0;

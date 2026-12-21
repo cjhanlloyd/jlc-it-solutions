@@ -24,7 +24,7 @@ function Stage({ d, url }: { d: PromoView; url?: string }) {
     return () => removeEventListener('scroll', onScroll);
   }, [shown]);
   useEffect(() => { if (shown && byButton.current) note.current?.focus(); }, [shown]); // the button is gone, so keep keyboard focus on the offer
-  const { big, small } = offerText(d);
+  const { big, small } = offerText(d.ended ? { ...d, bestDeal: undefined, hasPromoCode: false } : d); // an ended promo has no offer to tease
   return (
     <section id="reveal" ref={stage} className="rv-stage" data-shown={shown} aria-label="Reveal">
       <div className="rv-frame">

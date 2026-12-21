@@ -21,7 +21,7 @@ const load = async (n) => (await import(pathToFileURL(`${outdir}/${n === 'Shop' 
 const ShopModule = await import(pathToFileURL(`${outdir}/promo/Shop.mjs`).href);
 const Sheet = (await import(pathToFileURL(`${outdir}/promo/ProductSheet.mjs`).href)).default;
 const Banner = (await import(pathToFileURL(`${outdir}/promo/OfferBanner.mjs`).href)).default;
-const { offerText, default: ScratchCard } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
+const { offerText, needsPaint, default: ScratchCard } = await import(pathToFileURL(`${outdir}/promo/ScratchCard.mjs`).href);
 const Shop = ShopModule.default, OrderForm = ShopModule.OrderForm, reserveQty = ShopModule.reserveQty;
 const L = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await load(n)])));
 
@@ -264,17 +264,17 @@ test('flash sale revealed: the offer is readable and focusable, announced, and t
 
 test('strip view: a duplicated aria-hidden marquee before the grid; none without products', () => {
   const html = renderToStaticMarkup(shop({ items: SAMPLE_ITEMS, view: 'strip' }));
-  const strip = html.match(/<div class="pr-strip" aria-hidden="true">(.*?)<\/div>/)[1];
+  const strip = html.match(/<div class="pr-marquee" aria-hidden="true">(.*?)<\/div>/)[1];
   assert.equal(strip.split('Holiday bundle').length - 1, 2);
-  assert.ok(html.indexOf('pr-strip') < html.indexOf('pr-grid'));
-  assert.doesNotMatch(renderToStaticMarkup(shop({ items: [], view: 'strip' })), /pr-strip/);
+  assert.ok(html.indexOf('pr-marquee') < html.indexOf('pr-grid'));
+  assert.doesNotMatch(renderToStaticMarkup(shop({ items: [], view: 'strip' })), /pr-marquee/);
 });
 
 test('flash sale motion sits under no-preference', () => {
   const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
-  assert.doesNotMatch(outside, /animation:[^;]*(?:pr-strip|fs-)|\.fs-canvas[^{]*\{[^}]*transition/);
-  assert.match(css, /no-preference\) \{[^@]*\.pr-strip-run \{[^}]*animation/);
+  assert.doesNotMatch(outside, /animation:[^;]*(?:pr-marquee|fs-)|\.fs-canvas[^{]*\{[^}]*transition/);
+  assert.match(css, /no-preference\) \{[^@]*\.pr-marquee-run \{[^}]*animation/);
 });
 
 test('deck view: a carousel region with one card per item, steppers outside the flip button, previous/next buttons', () => {
@@ -381,4 +381,32 @@ test('reveal: scroll reveal needs a scroll and 60% in view; hero text never uses
 test('menu drop: the deck track is the containing block for its screen-reader spans, so they cannot widen the page', () => {
   const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
   assert.match(css, /\.pr-deck-track \{[^}]*position: relative/);
+});
+
+const CSS = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
+
+test('the marquee does not reuse the photo carousel class: only carousel rules style .pr-strip', () => {
+  const rules = [...CSS.matchAll(/(^|\n)\s*([^{}\n@][^{}]*)\{([^}]*)\}/g)].filter((m) => /\.pr-strip\b/.test(m[2]));
+  assert.ok(rules.length > 0);
+  for (const m of rules) assert.doesNotMatch(m[3], /overflow:\s*hidden|background|animation/, m[2]);
+  assert.doesNotMatch(CSS, /@keyframes pr-strip/);
+});
+
+test('the four new templates show the whole message: no line-clamp', () => {
+  for (const t of ['fs', 'md2', 'bk', 'rv']) assert.doesNotMatch(CSS.match(new RegExp(`\\.${t} \\.pr-message \\{[^}]*\\}`))?.[0] ?? '', /line-clamp/, t);
+});
+
+test('scratch coating repaints when the canvas gains or changes size, never when revealed or the same size', () => {
+  assert.equal(needsPaint(null, 300, 150, false), true);
+  assert.equal(needsPaint(null, 0, 0, false), false); // hidden: nothing to paint on yet
+  assert.equal(needsPaint({ w: 0, h: 0 }, 300, 150, false), true); // shown after being mounted hidden
+  assert.equal(needsPaint({ w: 300, h: 150 }, 300, 150, false), false); // keeps a partly scratched card
+  assert.equal(needsPaint({ w: 300, h: 150 }, 320, 150, false), true);
+  assert.equal(needsPaint(null, 300, 150, true), false);
+});
+
+test('an ended Reveal does not show the deal or percent offer', () => {
+  const html = renderToStaticMarkup(createElement(L.Reveal, { details: { ...D, ended: true, hasPromoCode: true, promoPercent: 15, bestDeal: { name: 'Bundle', percentOff: 20 } }, scheme, photos: [], style: {}, rsvpSlot: null }));
+  assert.ok(html.includes('Promo ended'));
+  assert.doesNotMatch(html, /% off|Bundle/);
 });

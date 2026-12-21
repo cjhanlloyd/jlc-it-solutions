@@ -99,7 +99,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
         : view === 'list' && items.length > 0 ? <List items={items} lines={lines} set={set} onOpen={(it) => { tap(it.id); setOpen(it); }} onReserve={(id) => { const q = reserveQty(qtyOf(lines, id)); set(id, q); if (setQty(lines, id, q) !== lines) setStage('form'); }} />
         : view !== 'strip' ? list : (
         <div className="pr-view pr-view-strip">
-          {items.length > 0 && <div className="pr-strip" aria-hidden="true"><div className="pr-strip-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
+          {items.length > 0 && <div className="pr-marquee" aria-hidden="true"><div className="pr-marquee-run">{[0, 1].map((n) => items.map((it) => <span key={`${n}-${it.id}`}>{it.name}</span>))}</div></div>}
           {list}
         </div>
       )}
