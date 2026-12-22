@@ -46,6 +46,12 @@ test('a design page uses the design name, description and preview image, escaped
   assert.equal(meta(html, 'name', 'twitter:card'), 'summary_large_image');
 });
 
+test('a design with no preview image uses its first sample photo', async () => {
+  x(`UPDATE products_designs SET sample_photos = '["/media/design/s.jpg"]' WHERE id = 3`);
+  const html = await (await get('/designs/sweet-18')).text();
+  assert.equal(meta(html, 'property', 'og:image'), 'https://site.test/media/design/s.jpg');
+});
+
 test('a design with no description falls back to the occasion line', async () => {
   const html = await (await get('/designs/sweet-18')).text();
   assert.equal(meta(html, 'name', 'description'), 'Debut invitation design — personalise it, scan to pay, share one link.');
