@@ -1,4 +1,4 @@
-// runCleanup: payment-deadline expiry, stuck cancelled orders and the receipt purge, on the real-SQL harness.
+// runCleanup: payment-deadline expiry, cancelled orders back to draft and the receipt purge, on the real-SQL harness.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
@@ -26,7 +26,7 @@ async function order(db, r2, id, status, { deadline = null, updated = null, inv 
     .run(id, id, `c${id}@x.com`, status, `JLC-AAAA${id}2`, deadline, 'manual_gcash', updated);
 }
 const status = (db, id) => db.exec.prepare('SELECT status FROM orders WHERE id = ?').get(id).status;
-const invExists = (db, id) => !!db.exec.prepare('SELECT 1 FROM invitations WHERE id = ?').get(id);
+const invStatus = (db, id) => db.exec.prepare('SELECT status FROM invitations WHERE id = ?').get(id).status;
 const has = (r2, k) => r2.map.has(k);
 
 test('cleanup cancels a pending_payment order 1 minute past its deadline and leaves payment_verification alone', async () => {
@@ -34,43 +34,26 @@ test('cleanup cancels a pending_payment order 1 minute past its deadline and lea
   await order(db, r2, 1, 'pending_payment', { deadline: iso(MIN) });
   await order(db, r2, 2, 'payment_verification', { deadline: iso(MIN) });
   await order(db, r2, 3, 'pending_payment', { deadline: iso(-MIN) });
-  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 1, purgedInvitations: 0, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 1, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(status(db, 1), 'cancelled');
-  assert.equal(invExists(db, 1), false);
-  assert.equal(has(r2, 'inv/1/a.jpg'), false);
+  assert.equal(invStatus(db, 1), 'draft');
+  assert.ok(has(r2, 'inv/1/a.jpg'));
   assert.equal(status(db, 2), 'payment_verification');
-  assert.ok(invExists(db, 2) && has(r2, 'inv/2/a.jpg'));
+  assert.equal(invStatus(db, 2), 'pending');
   assert.equal(status(db, 3), 'pending_payment');
-  assert.ok(invExists(db, 3));
-  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 }, 'idempotent');
+  assert.equal(invStatus(db, 3), 'pending');
+  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 }, 'idempotent');
 });
 
-test('cleanup finishes a cancelled order whose invitation is still pending, and never touches other statuses', async () => {
+test('cleanup returns a cancelled order\'s pending invitation to draft, and never touches other statuses', async () => {
   const { db, r2 } = seed();
   await order(db, r2, 1, 'cancelled', { updated: iso(DAY) });
   await order(db, r2, 2, 'payment_verification', { inv: 'pending' });
   await order(db, r2, 3, 'delivered', { inv: 'live' });
   await runCleanup(db, r2, NOW);
-  assert.equal(invExists(db, 1), false);
-  assert.equal(has(r2, 'inv/1/a.jpg'), false);
+  assert.deepEqual([1, 2, 3].map((id) => invStatus(db, id)), ['draft', 'pending', 'live']);
   assert.equal(has(r2, 'receipts/1/1.jpg'), true, 'recent cancellation keeps receipts');
-  assert.ok(invExists(db, 2) && invExists(db, 3));
-  assert.ok(has(r2, 'inv/2/a.jpg') && has(r2, 'inv/3/a.jpg'));
-});
-
-test('an R2 failure keeps the invitation row; the next run finishes it', async () => {
-  const { db, r2 } = seed();
-  await order(db, r2, 1, 'pending_payment', { deadline: iso(MIN) });
-  const del = r2.delete;
-  r2.delete = async () => { throw new Error('R2 down'); };
-  const err = console.error; console.error = () => {};
-  try { await runCleanup(db, r2, NOW); } finally { console.error = err; }
-  assert.equal(status(db, 1), 'cancelled');
-  assert.ok(invExists(db, 1), 'row kept while its photos remain');
-  r2.delete = del;
-  await runCleanup(db, r2, NOW);
-  assert.equal(invExists(db, 1), false);
-  assert.equal(has(r2, 'inv/1/a.jpg'), false);
+  assert.ok(has(r2, 'inv/1/a.jpg') && has(r2, 'inv/2/a.jpg') && has(r2, 'inv/3/a.jpg'));
 });
 
 test('receipts of an order cancelled > 60 days ago are deleted; others are kept', async () => {
@@ -80,7 +63,7 @@ test('receipts of an order cancelled > 60 days ago are deleted; others are kept'
   await order(db, r2, 3, 'cancelled', { updated: iso(59 * DAY), inv: 'expired' });
   await order(db, r2, 4, 'delivered', { updated: iso(200 * DAY), inv: 'live' });
   await order(db, r2, 5, 'refunded', { updated: iso(200 * DAY), inv: 'refunded' });
-  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 2 });
+  assert.deepEqual(await runCleanup(db, r2, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 2, purgedDrafts: 0 });
   assert.equal(has(r2, 'receipts/1/1.jpg'), false);
   assert.equal(has(r2, 'receipts/2/1.jpg'), false);
   for (const id of [3, 4, 5]) assert.equal(has(r2, `receipts/${id}/1.jpg`), true, `order ${id}`);

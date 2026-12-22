@@ -1,10 +1,10 @@
 /// <reference types="@cloudflare/workers-types" />
-// Expires unpaid orders and purges guest data after the event (privacy notice: 183 days Standard, 365 Premium).
+// Expires unpaid orders, deletes idle drafts and purges guest data after the event (privacy notice: 183 days Standard, 365 Premium).
 // Safe to run repeatedly or concurrently: every write is conditional, and R2 deletes of missing keys are no-ops.
 import { occasionOf } from '../shared/occasions';
 import { isPastExpiry } from './guest-invitation';
 import { ifTable } from './item-photos';
-import { expireIfOverdue } from './orders';
+import { expireIfOverdue, redraft } from './orders';
 
 export const keysOf = (photos: string) => { try { const k = JSON.parse(photos); return Array.isArray(k) ? k as string[] : []; } catch { return []; } };
 
@@ -19,8 +19,35 @@ export async function deletePhotos(photos: R2Bucket, keys: string[], what: strin
   }
 }
 
-export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): Promise<{ expiredOrders: number; purgedInvitations: number; purgedReceipts: number }> {
-  let expiredOrders = 0, purgedInvitations = 0, purgedReceipts = 0;
+// Everything under one invitation's folder, including files no column points at any more.
+async function deletePrefix(photos: R2Bucket, prefix: string, what: string): Promise<boolean> {
+  try {
+    let cursor: string | undefined;
+    do {
+      const page = await photos.list({ prefix, cursor });
+      if (page.objects.length) await photos.delete(page.objects.map((x) => x.key));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return true;
+  } catch (e) {
+    console.error(`cleanup: R2 delete failed for ${what}:`, e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+// An invitation's child rows, deleted in one batch with `last`, the write to the invitation itself.
+async function deleteChildren(db: D1Database, id: number, last: D1PreparedStatement) {
+  // Before the batch: a database without migration 0021 has no such table, and that must not stop the purge
+  await ifTable(() => db.prepare('DELETE FROM campaign_item_photos WHERE item_id IN (SELECT id FROM campaign_items WHERE invitation_id = ?)').bind(id).run(), null);
+  await db.batch([
+    last,
+    ...['invitation_media', 'gift_items', 'rsvps', 'invitation_guests', 'campaign_items', 'campaign_orders', 'campaign_stats', 'campaign_code_fails']
+      .map((t) => db.prepare(`DELETE FROM ${t} WHERE invitation_id = ?`).bind(id)),
+  ]);
+}
+
+export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): Promise<{ expiredOrders: number; purgedInvitations: number; purgedReceipts: number; purgedDrafts: number }> {
+  let expiredOrders = 0, purgedInvitations = 0, purgedReceipts = 0, purgedDrafts = 0;
 
   await db.batch([
     db.prepare('DELETE FROM customer_sessions WHERE expires_at < ?').bind(now.toISOString()),
@@ -29,19 +56,25 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
     db.prepare("DELETE FROM audit_logs WHERE log_type IN ('guest_photo', 'gift_reserve') AND timestamp < ?").bind(new Date(now.getTime() - 30 * 86_400_000).toISOString()),
   ]);
 
-  // Unpaid orders past their deadline → cancelled (expireIfOverdue deletes the pending invitation, photos first).
+  // Unpaid orders past their deadline → cancelled (expireIfOverdue returns the invitation to draft).
   const { results: overdue } = await db.prepare(
     "SELECT o.id, o.status, o.payment_deadline, o.product_id AS invitation_id FROM orders o WHERE o.status = 'pending_payment' AND o.payment_deadline < ?",
   ).bind(now.toISOString()).all<any>();
   for (const o of overdue || []) if (await expireIfOverdue(db, photos, o, now)) expiredOrders++;
 
-  // Cancelled orders whose invitation is still pending: an earlier R2 delete failed, or an admin cancelled.
-  const { results: stuck } = await db.prepare(
-    "SELECT o.id, i.id AS invitation_id, i.photos, i.gift_qr, i.logo_key FROM orders o JOIN invitations i ON i.id = o.product_id WHERE o.status = 'cancelled' AND i.status = 'pending'",
-  ).all<any>();
-  for (const o of stuck || []) {
-    if (!await deletePhotos(photos, [...keysOf(o.photos), ...(o.gift_qr ? [o.gift_qr] : []), ...(o.logo_key ? [o.logo_key] : [])], `order ${o.id}`)) continue;
-    await db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'pending'").bind(o.invitation_id).run();
+  // Cancelled orders whose invitation is still pending (an earlier attempt failed).
+  await redraft(db, now.toISOString());
+
+  // Drafts idle for 14 days go with everything they stored. One with an order that is not cancelled is kept.
+  // shortcut: 50 per run to stay within the subrequest limit; the next run takes the rest.
+  const { results: idle } = await db.prepare(
+    "SELECT id FROM invitations i WHERE status = 'draft' AND updated_at < ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.product_id = i.id AND o.status != 'cancelled') LIMIT 50",
+  ).bind(new Date(now.getTime() - 14 * 86_400_000).toISOString()).all<any>();
+  for (const { id } of idle || []) {
+    // shortcut: a save or checkout landing during this delete, on a draft untouched for 14 days, would lose its files
+    if (!await deletePrefix(photos, `inv/${id}/`, `draft ${id}`)) continue;
+    await deleteChildren(db, id, db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'draft'").bind(id));
+    purgedDrafts++;
   }
 
   // Receipts of orders cancelled > 60 days ago (orders.updated_at is stamped by every status move). datetime()
@@ -86,20 +119,8 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
     const extras = await ifTable(async () => (await db.prepare('SELECT p.key FROM campaign_item_photos p JOIN campaign_items c ON c.id = p.item_id WHERE c.invitation_id = ?').bind(i.id).all<any>()).results || [], []);
     const { results: media } = await db.prepare('SELECT r2_key FROM invitation_media WHERE invitation_id = ?').bind(i.id).all<any>();
     if (!await deletePhotos(photos, [...keysOf(i.photos), ...(i.gift_qr ? [i.gift_qr] : []), ...(i.logo_key ? [i.logo_key] : []), ...(items || []).map((x) => x.photo_key as string), ...extras.map((x) => x.key as string), ...(i.music_key ? [i.music_key] : []), ...(media || []).map((m) => m.r2_key as string)], `invitation ${i.id}`)) continue;
-    // Before the batch: a database without migration 0021 has no such table, and that must not stop the purge
-    await ifTable(() => db.prepare('DELETE FROM campaign_item_photos WHERE item_id IN (SELECT id FROM campaign_items WHERE invitation_id = ?)').bind(i.id).run(), null);
-    await db.batch([
-      db.prepare("UPDATE invitations SET status = CASE WHEN status = 'refunded' THEN 'refunded' ELSE 'expired' END, photos = '[]', gift_qr = NULL, logo_key = NULL, music_key = NULL, music_title = NULL, checkin_key_hash = NULL, extras = '{}', details = ? WHERE id = ? AND status IN ('live', 'expired', 'refunded')").bind(summary, i.id),
-      db.prepare('DELETE FROM invitation_media WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM gift_items WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM rsvps WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM invitation_guests WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM campaign_items WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM campaign_orders WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM campaign_stats WHERE invitation_id = ?').bind(i.id),
-      db.prepare('DELETE FROM campaign_code_fails WHERE invitation_id = ?').bind(i.id),
-    ]);
+    await deleteChildren(db, i.id, db.prepare("UPDATE invitations SET status = CASE WHEN status = 'refunded' THEN 'refunded' ELSE 'expired' END, photos = '[]', gift_qr = NULL, logo_key = NULL, music_key = NULL, music_title = NULL, checkin_key_hash = NULL, extras = '{}', details = ? WHERE id = ? AND status IN ('live', 'expired', 'refunded')").bind(summary, i.id));
     purgedInvitations++;
   }
-  return { expiredOrders, purgedInvitations, purgedReceipts };
+  return { expiredOrders, purgedInvitations, purgedReceipts, purgedDrafts };
 }

@@ -127,7 +127,7 @@ test('refund marks order and invitation refunded and keeps photos', async () => 
   assert.equal((await O.refund(db, photos, 1, { actor: 'a', note: 'again' })).ok, false);
 });
 
-test('expireIfOverdue cancels an overdue order and purges its pending invitation', async () => {
+test('expireIfOverdue cancels an overdue order and returns its invitation to draft', async () => {
   const { db, photos } = await seed();
   const order = { id: 1, status: 'pending_payment', payment_deadline: '2026-11-12T00:00:00.000Z', invitation_id: 1 };
   assert.equal(await O.expireIfOverdue(db, photos, { ...order, payment_deadline: '2026-11-14T00:00:00.000Z' }, NOW), false);
@@ -135,18 +135,8 @@ test('expireIfOverdue cancels an overdue order and purges its pending invitation
   assert.equal(one(db, 'SELECT status FROM orders').status, 'cancelled');
   assert.equal(events(db).at(-1).note, 'Payment deadline passed');
   assert.equal(events(db).at(-1).actor, 'system');
-  assert.equal(one(db, 'SELECT COUNT(*) c FROM invitations').c, 0);
-  assert.equal(await photos.get('inv/1/a.jpg'), null);
-});
-
-test('expireIfOverdue also deletes the gift QR object', async () => {
-  const { db, photos } = await seed();
-  await photos.put('inv/1/gift.png', 'qr');
-  db.exec.exec("UPDATE invitations SET gift_qr = 'inv/1/gift.png'");
-  const order = { id: 1, status: 'pending_payment', payment_deadline: '2026-11-12T00:00:00.000Z', invitation_id: 1 };
-  assert.equal(await O.expireIfOverdue(db, photos, order, NOW), true);
-  assert.equal(one(db, 'SELECT COUNT(*) c FROM invitations').c, 0);
-  assert.equal(await photos.get('inv/1/gift.png'), null);
+  assert.equal(one(db, 'SELECT status FROM invitations').status, 'draft');
+  assert.ok(await photos.get('inv/1/a.jpg'));
 });
 
 test('expireIfOverdue leaves an order in payment verification alone', async () => {

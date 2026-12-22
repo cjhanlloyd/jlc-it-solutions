@@ -97,6 +97,8 @@ function exec(sql, a) {
   // Order expiry/receipt purge runs on real SQL in cleanup-orders.test.mjs; here there is nothing to do
   if (/^SELECT r2_key FROM invitation_media/.test(sql)) return { results: [] };
   if (/^SELECT .* FROM orders .*status = '(pending_payment|cancelled)'/.test(sql)) return { results: [] };
+  if (/^UPDATE invitations SET status = 'draft'/.test(sql)) return { meta: { changes: 0 } };
+  if (/^SELECT id FROM invitations i WHERE status = 'draft'/.test(sql)) return { results: [] };
   // Purge: keeps only the names in details, like SQLite's json_object(json_extract(...)) (missing → null)
   if (sql === PURGE_SELECT) {
     return { results: db.invitations.filter(i => i.status === 'live' || (['expired', 'refunded'].includes(i.status)
@@ -202,7 +204,7 @@ const liveInvitation = (id, days, status = 'live') => {
 
 test('cleanup: a live invitation 184 days after the event → expired, RSVPs and photos deleted, row kept', async () => {
   liveInvitation(20, 184);
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   const i = db.invitations.find(x => x.id === 20);
   assert.equal(i.status, 'expired');
   assert.equal(i.photos, '[]');
@@ -210,12 +212,12 @@ test('cleanup: a live invitation 184 days after the event → expired, RSVPs and
   assert.equal(db.rsvps.filter(r => r.invitation_id === 20).length, 0);
   assert.equal(r2.has('inv/20/0.png'), false);
   assert.equal(db.rsvps.filter(r => r.invitation_id === 1).length, 1, 'other RSVPs kept');
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 }, 'idempotent');
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 }, 'idempotent');
 });
 
 test('cleanup: a live invitation 182 days after the event → untouched', async () => {
   liveInvitation(20, 182);
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(db.invitations.find(x => x.id === 20).status, 'live');
   assert.equal(db.rsvps.filter(r => r.invitation_id === 20).length, 1);
   assert.equal(r2.has('inv/20/0.png'), true);
@@ -224,7 +226,7 @@ test('cleanup: a live invitation 182 days after the event → untouched', async 
 test('cleanup: purges an invitation the guest page already marked expired', async () => {
   liveInvitation(20, 184);
   db.invitations.find(x => x.id === 20).status = 'expired';
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(db.rsvps.filter(r => r.invitation_id === 20).length, 0);
   assert.equal(r2.has('inv/20/0.png'), false);
 });
@@ -237,19 +239,19 @@ test('cleanup: an expired purge keeps only the two names in details', async () =
 
 test('cleanup: a refunded invitation 184 days after the event → photos, RSVPs and details purged, stays refunded', async () => {
   liveInvitation(20, 184, 'refunded');
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   const i = db.invitations.find(x => x.id === 20);
   assert.equal(i.status, 'refunded');
   assert.equal(i.photos, '[]');
   assert.deepEqual(JSON.parse(i.details), { partner1: 'Maria', partner2: 'Juan', _purged: true });
   assert.equal(db.rsvps.filter(r => r.invitation_id === 20).length, 0);
   assert.equal(r2.has('inv/20/0.png'), false);
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 }, 'idempotent');
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 }, 'idempotent');
 });
 
 test('cleanup: a refunded invitation 182 days after the event → untouched', async () => {
   liveInvitation(20, 182, 'refunded');
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 });
   const i = db.invitations.find(x => x.id === 20);
   assert.deepEqual(JSON.parse(i.details), FULL_DETAILS);
   assert.equal(r2.has('inv/20/0.png'), true);
@@ -263,7 +265,7 @@ test('cleanup: an R2 failure is logged and the row is retried on the next run', 
   try { await runCleanup(DB, PHOTOS, NOW); } finally { console.error = err; }
   assert.equal(db.invitations.find(i => i.id === 20).status, 'live');
   r2Fails = false;
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(r2.size, 0);
 });
 
@@ -271,18 +273,18 @@ test('cleanup: a birthday row keeps celebrant and age plus _purged; RSVPs and ph
   db.designs.push({ id: 3, product_type: 'birthday_invitation', slug: 'party', name: 'Party', layout_key: 'confetti', price_centavos: 1000, color_schemes: '[]', preview_images: '[]', sample_details: '{}', active: 1, sort_order: 3 });
   liveInvitation(30, 184);
   Object.assign(db.invitations.find(x => x.id === 30), { design_id: 3, details: JSON.stringify({ celebrant: 'Mia', age: 7, message: 'Hi!', venue: { name: 'Hall' } }) });
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(db.invitations.find(x => x.id === 30).details, '{"celebrant":"Mia","age":7,"_purged":true}');
   assert.equal(db.rsvps.filter(r => r.invitation_id === 30).length, 0);
   assert.equal(r2.has('inv/30/0.png'), false);
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 });
 });
 
 test('cleanup: a legacy names-only wedding row gets _purged once, then is left alone; still titles "A & B"', async () => {
   db.invitations.push({ id: 31, design_id: 1, slug: 'leg-31', color_scheme: '{}', details: '{"partner1":"A","partner2":"B"}', photos: '[]', status: 'expired', event_date: dateDaysAgo(200), manage_token_hash: sha('l31'), created_at: 't' });
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 1, purgedReceipts: 0, purgedDrafts: 0 });
   assert.equal(db.invitations.find(x => x.id === 31).details, '{"partner1":"A","partner2":"B","_purged":true}');
-  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0 });
+  assert.deepEqual(await runCleanup(DB, PHOTOS, NOW), { expiredOrders: 0, purgedInvitations: 0, purgedReceipts: 0, purgedDrafts: 0 });
   const g = await (await guestGet('leg-31')).json();
   assert.equal(g.title, 'A & B');
 });

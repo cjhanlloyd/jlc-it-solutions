@@ -2,7 +2,6 @@
 // Order lifecycle writes. Every status change is a conditional UPDATE plus its event in one batch,
 // so a concurrent change makes the second writer fail cleanly instead of overwriting.
 import { canTransition, PAID_STATUSES, STATUS_LABEL, type OrderStatus } from '../shared/order-status';
-import { deletePhotos, keysOf } from './cleanup';
 
 // R7d: an Editor (Designer) sees orders assigned to them plus unassigned paid work; `p` is the placeholder for their email, `o` the orders alias
 export const editorScope = (p: string) => `(o.assigned_to = ${p} OR (o.assigned_to IS NULL AND o.status IN (${PAID_STATUSES.map((s) => `'${s}'`).join(', ')})))`;
@@ -37,12 +36,21 @@ export function newReference(): string {
   return `JLC-${s}`;
 }
 
+// An invitation whose latest order is cancelled is the customer's draft again, with a fresh 14-day clock.
+// Also run by cleanup, which catches any that a failed call left pending.
+export async function redraft(db: D1Database, at: string): Promise<void> {
+  await db.prepare("UPDATE invitations SET status = 'draft', updated_at = ? WHERE status = 'pending' AND (SELECT status FROM orders WHERE product_id = invitations.id ORDER BY id DESC LIMIT 1) = 'cancelled'")
+    .bind(at).run();
+}
+
 export async function transition(db: D1Database, orderId: number, to: OrderStatus, opts: Actor, now = new Date()): Promise<{ ok: true; from: OrderStatus } | { ok: false; error: string }> {
   const row = await db.prepare('SELECT status FROM orders WHERE id = ?').bind(orderId).first<{ status: OrderStatus }>();
   if (!row) return { ok: false, error: NOT_FOUND };
   if (!canTransition(row.status, to)) return { ok: false, error: `An order in ${label(row.status)} cannot move to ${label(to)}.` };
   const [upd] = await db.batch(move(db, orderId, row.status, to, opts, now.toISOString()));
-  return upd.meta.changes ? { ok: true, from: row.status } : { ok: false, error: CHANGED };
+  if (!upd.meta.changes) return { ok: false, error: CHANGED };
+  if (to === 'cancelled') await redraft(db, now.toISOString());
+  return { ok: true, from: row.status };
 }
 
 export async function addEvent(db: D1Database, orderId: number, e: { actor: string; kind: 'note' | 'assign' | 'payment'; note: string; visible?: boolean }): Promise<void> {
@@ -139,16 +147,12 @@ export async function refund(db: D1Database, _photos: R2Bucket, orderId: number,
 }
 
 // payment_deadline is an ISO timestamp. Returns true if this call cancelled the order.
-export async function expireIfOverdue(db: D1Database, photos: R2Bucket, order: { id: number; status: string; payment_deadline: string | null; invitation_id: number }, now: Date): Promise<boolean> {
+export async function expireIfOverdue(db: D1Database, _photos: R2Bucket, order: { id: number; status: string; payment_deadline: string | null; invitation_id: number }, now: Date): Promise<boolean> {
   if (order.status !== 'pending_payment' || !order.payment_deadline || !(Date.parse(order.payment_deadline) < now.getTime())) return false;
   // Re-checked in SQL: a receipt upload or deadline extension since the caller's read wins
   const at = now.toISOString();
   const [upd] = await db.batch(move(db, order.id, 'pending_payment', 'cancelled', { actor: 'system', note: 'Payment deadline passed' }, at, ' AND payment_deadline < ?5', [at]));
   if (!upd.meta.changes) return false;
-  const inv = await db.prepare("SELECT photos, gift_qr, logo_key FROM invitations WHERE id = ? AND status = 'pending'").bind(order.invitation_id).first<any>();
-  // Photos first: if R2 fails the row stays, so its keys are not lost
-  if (inv && await deletePhotos(photos, [...keysOf(inv.photos), ...(inv.gift_qr ? [inv.gift_qr] : []), ...(inv.logo_key ? [inv.logo_key] : [])], `order ${order.id}`)) {
-    await db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'pending'").bind(order.invitation_id).run();
-  }
+  await redraft(db, at);
   return true;
 }
