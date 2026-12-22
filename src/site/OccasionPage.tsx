@@ -7,6 +7,7 @@ import { fetchDesigns, type Design } from './designs-api';
 import { OCCASION_PAGES, GUIDES, type OccasionKey } from './routes';
 import { OCCASION_COPY } from './landing-content';
 import { peso } from '../invitations/event-view';
+import { MESSENGER_URL } from './home-content';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
 const primaryBtn = `inline-flex items-center justify-center gap-2 rounded-full bg-brand-700 px-7 py-3.5 text-sm font-semibold text-white hover:bg-brand-800 ${focusRing}`;
@@ -83,7 +84,7 @@ export default function OccasionPage({ occasion }: { occasion: OccasionKey }) {
             </div>
           ))}
         </dl>
-        <p className="mt-8 text-center text-sm"><NavLink href="/#how" className={linkCls}>How ordering and payment work</NavLink></p>
+        <p className="mt-8 text-center text-sm"><NavLink href="/#how" className={linkCls}>How ordering and payment work</NavLink> · <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className={linkCls}>Chat with us on Messenger</a></p>
       </section>
     </div>
   );

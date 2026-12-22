@@ -4,7 +4,8 @@
  */
 
 import React from 'react';
-import { ArrowRight, Clock, HelpCircle, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowRight, Clock, HelpCircle, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { MESSENGER_URL } from '../site/home-content';
 import { ContentSettings, BrandingSettings } from '../types.js';
 
 interface ContactSectionProps {
@@ -76,6 +77,22 @@ export default function ContactSection({ content, branding, onInquireClick }: Co
             <h3 className="text-xl font-bold text-ink font-display mb-6">Contact Channels</h3>
             
             <div className="space-y-6">
+              {/* Messenger */}
+              <a
+                href={MESSENGER_URL} target="_blank" rel="noopener noreferrer"
+                className="flex items-start space-x-4 p-5 rounded-card border border-gold-light bg-white hover:border-gold hover:shadow-xs transition-all group text-left cursor-pointer"
+                id="contact-messenger-link"
+              >
+                <div className="w-12 h-12 bg-brand-900 flex items-center justify-center transform rotate-45 shrink-0 shadow-xs border border-brand-800 transition-transform duration-300 group-hover:rotate-90">
+                  <MessageCircle className="h-5 w-5 text-white transform -rotate-45" />
+                </div>
+                <div>
+                  <h4 className="text-[10px] font-extrabold text-ink/75 font-mono uppercase tracking-widest">Messenger</h4>
+                  <p className="text-base font-bold text-ink font-display mt-1 group-hover:underline">Chat with us</p>
+                  <span className="text-xs text-ink/75 block mt-1 font-sans">The fastest way to reach us</span>
+                </div>
+              </a>
+
               {/* Telephone */}
               <a 
                 href={`tel:${content.contactPhone}`}

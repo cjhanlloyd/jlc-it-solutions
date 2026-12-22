@@ -8,7 +8,7 @@ import { fetchDesigns, type Design } from './designs-api';
 import { invitationDesigns } from './design-filter';
 import { fetchSite, type SiteContent } from './site-api';
 import { splitAnswer } from './faq-text';
-import { FAQS, HERO, HOW_STEPS, INCLUDES, featuredDesigns } from './home-content';
+import { FAQS, HERO, HOW_STEPS, INCLUDES, MESSENGER_URL, featuredDesigns } from './home-content';
 import { occasionLabel } from '../invitations/occasions';
 import { peso } from '../invitations/event-view';
 import { occasionHref } from './routes';
@@ -76,6 +76,7 @@ export default function HomePage() {
                 ? <NavLink href={`/designs/${encodeURIComponent(sample.slug)}`} className={secondaryBtn}>See a live sample</NavLink>
                 : <NavLink href="/#how" className={secondaryBtn}>How it works</NavLink>}
             </div>
+            <p className="mt-5 text-sm text-ink/80">Questions? <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className={linkCls}>Chat with us on Messenger</a></p>
           </div>
 
           {/* Live showcase of every design; the decorative card stands in while loading or when there are none */}

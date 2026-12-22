@@ -7,6 +7,9 @@ export function featuredDesigns<T extends Pick<Design, 'featured'>>(designs: T[]
   return (featured.length ? featured : designs).slice(0, max);
 }
 
+// Opens a Messenger chat with the business's Facebook Page.
+export const MESSENGER_URL = 'https://m.me/jlcitsolutions';
+
 export const HERO = {
   eyebrow: 'Digital invitations',
   title: 'Invitations as memorable as the day itself',
