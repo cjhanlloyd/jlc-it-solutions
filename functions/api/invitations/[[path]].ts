@@ -167,7 +167,7 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
       if (url.pathname.endsWith('.csv')) return csv(rsvps, inv.slug, !!occasion?.askKids, options);
       return json({
         // What the editor needs to resume a draft
-        stage: inv.stage, lock: inv.lock, packageKey: inv.package_key ?? null, draftForm: parse(inv.draft_form, null), designerNotes: inv.designer_notes ?? null, draftEmail: inv.draft_email ?? null,
+        stage: inv.stage, lock: inv.lock, packageKey: inv.package_key ?? null, draftForm: inv.stage === 'live' ? null : parse(inv.draft_form, null), // live saves write details only designerNotes: inv.designer_notes ?? null, draftEmail: inv.draft_email ?? null,
         slug: inv.slug, status: inv.status, productType: inv.product_type, askKids: !!occasion?.askKids,
         title: occasion?.title(parse(inv.details, {})) ?? '', design: { slug: inv.design_slug, name: inv.design_name, layoutKey: inv.layout_key, colorSchemes: parse(inv.design_color_schemes, []) },
         // style.cover.photo is one of the photos keys

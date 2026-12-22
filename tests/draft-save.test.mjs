@@ -187,3 +187,17 @@ test('a save without photos cannot write stale ones back over another tab', asyn
   assert.deepEqual([JSON.parse(r.photos), r.gift_qr, r.event_date, JSON.parse(r.draft_form)], [other.photos, null, '2027-06-12', { a: 1 }]);
   assert.deepEqual([...r2.map.keys()], other.photos);
 });
+
+test('once live the editor gets no draft form, so live edits are never overwritten by it', async () => {
+  pending();
+  order('pending_payment', 'template');
+  await ok({ draftForm: { partner1: 'Old' } });
+  sql("UPDATE invitations SET status = 'live'");
+  sql("UPDATE orders SET status = 'delivered'");
+  await ok({ details: { ...details, ceremony: { name: 'San Agustin' } }, photos: [] });
+  const res = await onRequest({ request: new Request('https://shop.test/api/invitations/manage', { headers: { 'X-Manage-Token': TOKEN } }), env: { DB: db, PHOTOS: r2 }, waitUntil() {} });
+  const got = await res.json();
+  assert.equal(got.stage, 'live');
+  assert.equal(got.draftForm, null);
+  assert.equal(got.details.ceremony.name, 'San Agustin');
+});
