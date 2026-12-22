@@ -34,12 +34,14 @@ const KEY = 'jlc_inv_draft:'; // sessionStorage, + design slug
 const session = (slug: string): string | null => { try { return sessionStorage.getItem(KEY + slug); } catch { return null; } };
 
 export async function legacyDraft(slug: string) {
-  const m = await withTimeout(loadMedia(slug), 1500); // some browsers never answer indexedDB.open
+  // Some browsers never answer indexedDB.open; unread tells "no answer" apart from "nothing stored".
+  const got = await withTimeout(loadMedia(slug).then((m) => ({ m })), 1500);
+  const m = got?.m;
   const saved = parseDraft(session(slug), slug) ?? parseDraft(m?.draft ?? null, slug);
   if (!saved && !m) return null;
   return {
     draftForm: saved?.draft, scheme: saved?.scheme, style: saved?.style ?? {}, attire: saved?.attire, gallery: saved?.gallery,
-    photos: m?.photos ?? [], giftQr: m?.giftQr ?? null, logo: m?.logo ?? null, cover: m?.cover,
+    unread: !got, photos: m?.photos ?? [], giftQr: m?.giftQr ?? null, logo: m?.logo ?? null, cover: m?.cover,
   };
 }
 export type LegacyDraft = NonNullable<Awaited<ReturnType<typeof legacyDraft>>>;
@@ -53,7 +55,7 @@ export async function clearLegacy(slug: string): Promise<void> {
       if (k === KEY + slug || (k.startsWith(KEY) && work(sessionStorage.getItem(k)) === mine)) sessionStorage.removeItem(k);
     }
   } catch { /* private mode */ }
-  await clearSlug(slug);
+  await withTimeout(clearSlug(slug), 1500);
 }
 
 // The new draft's seed. level counts the server's refusals: 1 leaves out the design choices, 2 the images instead,
@@ -73,6 +75,8 @@ export function legacySeed(old: LegacyDraft, form: { toDraft(d?: any): any; chec
   const images = level < 2;
   if (looks) {
     const cover = images && old.cover && Number(old.cover.photo) < photos.length ? old.cover : undefined;
+    // The old state holds no package, so Premium choices can meet a Standard draft.
+    if (tier === 'standard' && (old.style.music !== undefined || old.style.intro !== undefined)) dropped.push('your music and opening animation (Premium only)');
     seed.style = forTier({ ...old.style, ...(cover ? { cover } : {}) }, tier);
     if (old.scheme && (old.scheme !== 'Custom' || old.style.colors)) seed.colorScheme = old.scheme;
     const attire = Object.fromEntries(Object.entries(old.attire ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v?.length));
@@ -85,5 +89,6 @@ export function legacySeed(old: LegacyDraft, form: { toDraft(d?: any): any; chec
     if (old.logo) seed.logo = old.logo;
     if (photos.length < old.photos.length) dropped.push('some photos');
   } else if (old.photos.length || old.giftQr || old.logo) dropped.push('your photos');
+  if (old.unread) dropped.push('any photos this device did not give us in time'); // they stay in the browser
   return { seed, dropped };
 }

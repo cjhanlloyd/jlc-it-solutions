@@ -158,7 +158,7 @@ test('legacyDraft joins the session text with the photos kept on the device', as
   await saveMedia('wed', media);
   assert.deepEqual(await legacyDraft('wed'), {
     draftForm: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern' }, attire: { motif: 'Garden' }, gallery: 'masonry',
-    photos: media.photos, giftQr: 'data:qr', logo: 'data:logo', cover: media.cover,
+    unread: false, photos: media.photos, giftQr: 'data:qr', logo: 'data:logo', cover: media.cover,
   });
   assert.equal(await legacyDraft('other'), null);
 });
@@ -189,7 +189,7 @@ test('clearLegacy removes this work, its copies under other designs, and its pho
 });
 
 const form = { toDraft: (d = {}) => ({ partner1: '', ...d }), check: (d) => ({ ok: true, details: { partner1: d.partner1 } }) };
-const old = { draftForm: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern', intro: false }, attire: { motif: ' Garden ' }, gallery: 'masonry', photos: media.photos, giftQr: 'data:qr', logo: null, cover: media.cover };
+const old = { draftForm: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern' }, attire: { motif: ' Garden ' }, gallery: 'masonry', photos: media.photos, giftQr: 'data:qr', logo: null, cover: media.cover };
 
 test('legacySeed carries everything the tier allows', () => {
   assert.deepEqual(legacySeed(old, form, 'standard', 0), {
@@ -212,4 +212,35 @@ test('legacySeed leaves out one more part each time the server refuses it', () =
   assert.deepEqual(keys(3), ['details', 'draftForm']);
   assert.deepEqual(keys(4), []);
   assert.deepEqual(legacySeed(old, form, 'standard', 4).dropped, ['your details', 'your design choices', 'your photos']);
+});
+
+// A browser whose IndexedDB never answers
+const hang = () => { globalThis.indexedDB = { open: () => ({}) }; };
+
+test('photos that could not be read in time are reported, so the copy is kept', async () => {
+  session().set('jlc_inv_draft:wed', stored('wed', { style: {} }));
+  await saveMedia('wed', media);
+  hang();
+  const found = await legacyDraft('wed');
+  assert.equal(found.unread, true);
+  assert.deepEqual(found.photos, []);
+  // the editor clears the browser copy only when dropped is empty
+  assert.deepEqual(legacySeed(found, form, 'standard', 0).dropped, ['any photos this device did not give us in time']);
+  assert.equal(await legacyDraft('other'), null); // nothing to offer, and nothing is deleted
+});
+
+test('clearLegacy does not wait for ever on a hung IndexedDB', async () => {
+  const s = session();
+  s.set('jlc_inv_draft:wed', stored('wed'));
+  hang();
+  await clearLegacy('wed');
+  assert.equal(s.size, 0);
+});
+
+test('Premium music and animation choices left behind on Standard are named', () => {
+  for (const extra of [{ music: 3 }, { intro: false }]) {
+    const premium = { ...old, style: { ...old.style, ...extra } };
+    assert.deepEqual(legacySeed(premium, form, 'standard', 0).dropped, ['your music and opening animation (Premium only)']);
+    assert.deepEqual(legacySeed(premium, form, 'premium', 0).dropped, []);
+  }
 });
