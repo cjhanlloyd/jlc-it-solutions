@@ -83,17 +83,16 @@ test('a draft idle for 15 days goes with all its objects and child rows; 13 days
   assert.equal((await runCleanup(db, r2, NOW)).purgedDrafts, 0, 'idempotent');
 });
 
-test('an R2 failure keeps the idle draft for the next run', async () => {
+test('an R2 failure still deletes the idle draft and logs the orphaned folder', async () => {
   const { db, r2 } = seed();
   inv(db, 1, 'draft', ago(15));
   await r2.put('inv/1/0.jpg', 'x');
-  const del = r2.delete, err = console.error;
+  const err = console.error, logged = [];
   r2.delete = async () => { throw new Error('R2 down'); };
-  console.error = () => {};
-  try { assert.equal((await runCleanup(db, r2, NOW)).purgedDrafts, 0); } finally { console.error = err; }
-  assert.ok(row(db, 1));
-  r2.delete = del;
-  assert.equal((await runCleanup(db, r2, NOW)).purgedDrafts, 1);
+  console.error = (...a) => logged.push(a.join(' '));
+  try { assert.equal((await runCleanup(db, r2, NOW)).purgedDrafts, 1); } finally { console.error = err; }
+  assert.equal(row(db, 1), undefined);
+  assert.match(logged.join('\n'), /draft 1 \(orphaned folder\)/);
 });
 
 test('after a cancelled order, re-checkout with a used-up promo code is refused and the draft stays', async () => {
@@ -117,4 +116,23 @@ test('after a cancelled order, re-checkout with a used-up promo code is refused 
   assert.equal(res.status, 400, await res.clone().text());
   assert.equal(row(db, 1).status, 'draft');
   assert.equal(db.exec.prepare('SELECT COUNT(*) AS n FROM orders WHERE product_id = 1').get().n, 1);
+});
+
+test('a draft ordered or saved between the select and the delete keeps its child rows and files', async () => {
+  for (const change of ["UPDATE invitations SET status = 'pending'", `UPDATE invitations SET updated_at = '${NOW.toISOString()}'`]) {
+    const { db, r2 } = seed();
+    inv(db, 1, 'draft', ago(15));
+    await r2.put('inv/1/0.jpg', 'x');
+    db.exec.exec("INSERT INTO gift_items (invitation_id, name) VALUES (1, 'Blender')");
+    const prepare = db.prepare.bind(db);
+    db.prepare = (s) => {
+      const st = prepare(s);
+      if (!s.startsWith("SELECT id FROM invitations i WHERE status = 'draft'")) return st;
+      return { ...st, bind: (...a) => { const b = st.bind(...a); return { ...b, all: async () => { const r = await b.all(); db.exec.exec(change); return r; } }; } };
+    };
+    assert.equal((await runCleanup(db, r2, NOW)).purgedDrafts, 0, change);
+    assert.ok(row(db, 1), change);
+    assert.equal(db.exec.prepare('SELECT COUNT(*) AS n FROM gift_items').get().n, 1, change);
+    assert.deepEqual([...r2.map.keys()], ['inv/1/0.jpg'], change);
+  }
 });

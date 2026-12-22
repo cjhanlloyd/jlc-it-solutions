@@ -35,12 +35,12 @@ async function deletePrefix(photos: R2Bucket, prefix: string, what: string): Pro
   }
 }
 
-// An invitation's child rows, deleted in one batch with `last`, the write to the invitation itself.
-async function deleteChildren(db: D1Database, id: number, last: D1PreparedStatement) {
+// An invitation's child rows, deleted in one batch with `last` (if any), the write to the invitation itself.
+async function deleteChildren(db: D1Database, id: number, last?: D1PreparedStatement) {
   // Before the batch: a database without migration 0021 has no such table, and that must not stop the purge
   await ifTable(() => db.prepare('DELETE FROM campaign_item_photos WHERE item_id IN (SELECT id FROM campaign_items WHERE invitation_id = ?)').bind(id).run(), null);
   await db.batch([
-    last,
+    ...(last ? [last] : []),
     ...['invitation_media', 'gift_items', 'rsvps', 'invitation_guests', 'campaign_items', 'campaign_orders', 'campaign_stats', 'campaign_code_fails']
       .map((t) => db.prepare(`DELETE FROM ${t} WHERE invitation_id = ?`).bind(id)),
   ]);
@@ -67,13 +67,17 @@ export async function runCleanup(db: D1Database, photos: R2Bucket, now: Date): P
 
   // Drafts idle for 14 days go with everything they stored. One with an order that is not cancelled is kept.
   // shortcut: 50 per run to stay within the subrequest limit; the next run takes the rest.
+  const cutoff = new Date(now.getTime() - 14 * 86_400_000).toISOString();
   const { results: idle } = await db.prepare(
     "SELECT id FROM invitations i WHERE status = 'draft' AND updated_at < ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.product_id = i.id AND o.status != 'cancelled') LIMIT 50",
-  ).bind(new Date(now.getTime() - 14 * 86_400_000).toISOString()).all<any>();
+  ).bind(cutoff).all<any>();
   for (const { id } of idle || []) {
-    // shortcut: a save or checkout landing during this delete, on a draft untouched for 14 days, would lose its files
-    if (!await deletePrefix(photos, `inv/${id}/`, `draft ${id}`)) continue;
-    await deleteChildren(db, id, db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'draft'").bind(id));
+    // The row goes first, and only while still an idle draft: a save or checkout since the select keeps everything
+    const gone = await db.prepare("DELETE FROM invitations WHERE id = ? AND status = 'draft' AND updated_at < ?").bind(id, cutoff).run();
+    if (gone.meta.changes !== 1) continue;
+    await deleteChildren(db, id);
+    // An R2 failure now leaves an orphaned folder (logged): storage only, nothing points at it
+    await deletePrefix(photos, `inv/${id}/`, `draft ${id} (orphaned folder)`);
     purgedDrafts++;
   }
 
