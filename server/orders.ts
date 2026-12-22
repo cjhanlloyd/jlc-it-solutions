@@ -89,7 +89,8 @@ export async function confirmPayment(db: D1Database, paymentId: number, o: { act
 export async function publishTemplate(db: D1Database, orderId: number): Promise<boolean> {
   const o = await db.prepare('SELECT status, package_kind FROM orders WHERE id = ?').bind(orderId).first<{ status: string; package_kind: string }>();
   if (o?.status !== 'for_review' || o.package_kind === 'custom') return false;
-  const done = await deliver(db, orderId, { actor: 'system' });
+  // Never throws: the payment is already confirmed, so the caller must still send its email (the admin can press Deliver)
+  const done = await deliver(db, orderId, { actor: 'system' }).catch((e): Result => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if ('error' in done) console.error(`publishTemplate: order ${orderId} paid but not published: ${done.error}`);
   return done.ok;
 }

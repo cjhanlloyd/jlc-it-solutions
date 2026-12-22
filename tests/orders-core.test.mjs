@@ -69,6 +69,19 @@ test('confirmPayment twice at once confirms one payment and publishes once', asy
   assert.deepEqual(ev.map((e) => [e.to_status, e.actor]), [['payment_confirmed', 'admin@x.com'], ['for_review', 'system'], ['delivered', 'system']]);
 });
 
+test('confirmPayment still succeeds, unpublished, when publishing throws: the confirmed email goes out', async () => {
+  const { db } = await seed();
+  await toVerification(db);
+  const failing = { batch: (s) => db.batch(s), prepare: (sql) => { if (/SET status = 'live'/.test(sql)) throw new Error('D1 down'); return db.prepare(sql); } };
+  const err = console.error, logged = [];
+  console.error = (...a) => logged.push(a.join(' '));
+  let r;
+  try { r = await O.confirmPayment(failing, 1, { actor: 'admin@x.com' }); } finally { console.error = err; }
+  assert.deepEqual(r, { ok: true, orderId: 1, published: false });
+  assert.equal(one(db, 'SELECT status FROM orders').status, 'for_review');
+  assert.match(logged.join('\n'), /order 1 paid but not published: D1 down/);
+});
+
 test('confirmPayment refuses while the order is not in payment verification', async () => {
   const { db } = await seed();
   const r = await O.confirmPayment(db, 1, { actor: 'a' });
