@@ -111,3 +111,36 @@ test('robots.txt points at the sitemap on the same host and blocks private areas
   assert.match(txt, /^Sitemap: https:\/\/site\.test\/sitemap\.xml$/m);
   for (const p of ['/api/', '/admin', '/manage', '/checkin', '/order/', '/account']) assert.match(txt, new RegExp(`^Disallow: ${p.replace(/\//g, '\\/')}$`, 'm'), p);
 });
+
+const ld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+test('a design page carries product data with its starting price and a breadcrumb', async () => {
+  const [product, crumbs] = ld(await (await get('/designs/garden-vows')).text());
+  assert.equal(product['@type'], 'Product');
+  assert.equal(product.name, 'Garden Vows');
+  assert.deepEqual(product.image, ['https://site.test/media/design/a.jpg']);
+  assert.deepEqual(product.offers, { '@type': 'Offer', price: '499.00', priceCurrency: 'PHP', availability: 'https://schema.org/InStock', url: 'https://site.test/designs/garden-vows' });
+  assert.equal(crumbs['@type'], 'BreadcrumbList');
+  assert.deepEqual(crumbs.itemListElement.map((i) => i.item), ['https://site.test/', 'https://site.test/designs', 'https://site.test/designs/garden-vows']);
+});
+
+test('the starting price is the cheapest template package', async () => {
+  x(`UPDATE products_designs SET packages = ? WHERE id = 1`, JSON.stringify([
+    { key: 'standard', name: 'Standard', priceCentavos: 39900, inclusions: [], kind: 'template' },
+    { key: 'premium', name: 'Premium', priceCentavos: 69900, inclusions: [], kind: 'template' },
+  ]));
+  assert.equal(ld(await (await get('/designs/garden-vows')).text())[0].offers.price, '399.00');
+});
+
+test('the homepage describes the business; private and missing pages carry no structured data', async () => {
+  const types = ld(await (await get('/')).text()).map((d) => d['@type']);
+  assert.deepEqual(types, ['Organization', 'WebSite']);
+  for (const p of ['/designs/garden-vows/customise', '/designs/nope', '/track']) assert.deepEqual(ld(await (await get(p)).text()), [], p);
+});
+
+test('structured data cannot close its script tag', async () => {
+  x(`UPDATE products_designs SET name = 'Vows </script><script>alert(1)</script>' WHERE id = 1`);
+  const html = await (await get('/designs/garden-vows')).text();
+  assert.ok(!html.includes('</script><script>alert'));
+  assert.equal(ld(html)[0].name, 'Vows </script><script>alert(1)</script>');
+});

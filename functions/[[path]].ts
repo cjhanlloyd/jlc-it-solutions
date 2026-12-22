@@ -5,8 +5,12 @@ import { escapeHtml } from '../server/email';
 import { SECURITY_HEADERS } from '../server/security-headers';
 import { routeFor, PAGE_META, withSearch, type Route } from '../src/site/routes';
 import { occasionLabel } from '../src/invitations/occasions';
+import { fromPrice, validatePackages } from '../shared/packages';
 
 interface Env { DB: D1Database; ASSETS: Fetcher }
+
+// Search-result data (schema.org) as a script block; "<" is escaped so no stored text can close the tag
+const jsonLd = (data: object) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c')}</script>`;
 
 // Private or thin pages: served as usual but kept out of search results
 const NOINDEX = new Set<Route['page']>(['order', 'track', 'manage', 'account', 'checkin', 'pass', 'customise', 'notFound']);
@@ -21,9 +25,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   let route = r.route;
   let { title, description } = PAGE_META[route.page];
   let image = '';
+  const ld: string[] = [];
   if (route.page === 'design' || route.page === 'customise') {
-    const d = await env.DB.prepare('SELECT name, product_type, description, preview_images, sample_photos FROM products_designs WHERE slug = ? AND active = 1')
-      .bind(route.slug).first<{ name: string; product_type: string; description: string | null; preview_images: string | null; sample_photos: string | null }>();
+    const d = await env.DB.prepare('SELECT name, product_type, description, preview_images, sample_photos, price_centavos, packages FROM products_designs WHERE slug = ? AND active = 1')
+      .bind(route.slug).first<{ name: string; product_type: string; description: string | null; preview_images: string | null; sample_photos: string | null; price_centavos: number; packages: string | null }>();
     if (!d) {
       route = { page: 'notFound' };
       ({ title, description } = PAGE_META.notFound);
@@ -34,7 +39,28 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       const first = (json: string | null) => { try { const a = JSON.parse(json || '[]'); return Array.isArray(a) && typeof a[0] === 'string' ? a[0] : ''; } catch { return ''; } };
       const shot = first(d.preview_images) || first(d.sample_photos);
       if (shot) image = new URL(shot, url.origin).href;
+      if (route.page === 'design') {
+        // the "from" price the shop shows: the cheapest template package, else the design's base price
+        let pkgs: unknown = null;
+        try { pkgs = JSON.parse(d.packages || 'null'); } catch { /* base price */ }
+        const v = validatePackages(pkgs);
+        const from = v.ok ? fromPrice(v.packages) : Infinity;
+        const page = url.origin + url.pathname;
+        const [listName, listPath] = d.product_type === 'promo_page' ? ['Promo Pages', '/promo-pages'] : ['Invitation Designs', '/designs'];
+        ld.push(jsonLd({
+          '@type': 'Product', name: d.name, description, ...(image ? { image: [image] } : {}),
+          brand: { '@type': 'Brand', name: 'JLC Solutions' },
+          offers: { '@type': 'Offer', price: ((Number.isFinite(from) ? from : d.price_centavos) / 100).toFixed(2), priceCurrency: 'PHP', availability: 'https://schema.org/InStock', url: page },
+        }), jsonLd({
+          '@type': 'BreadcrumbList',
+          itemListElement: [['Home', '/'], [listName, listPath], [d.name, url.pathname]].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url.origin + path })),
+        }));
+      }
     }
+  }
+
+  if (route.page === 'home') {
+    ld.push(jsonLd({ '@type': 'Organization', name: 'JLC Solutions', url: url.origin + '/' }), jsonLd({ '@type': 'WebSite', name: 'JLC Solutions', url: url.origin + '/' }));
   }
 
   const canonical = url.origin + url.pathname;
@@ -47,6 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
     ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`, '<meta name="twitter:card" content="summary_large_image">'] : []),
+    ...ld,
   ].join('\n  ');
 
   const asset = await env.ASSETS.fetch(new URL('/', request.url));
