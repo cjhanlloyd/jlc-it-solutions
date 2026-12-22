@@ -539,10 +539,20 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
       added.push(logoKey);
     }
     style = body.style !== undefined ? coverIndexToKey(style, keys) : remapCover(stored, current, keys);
-    // Draft-only columns keep their value unless this save carries them
-    await env.DB.prepare('UPDATE invitations SET details = ?, event_date = ?, photos = ?, style = ?, color_scheme = ?, gift_qr = ?, logo_key = ?, updated_at = ?, draft_form = COALESCE(?, draft_form), designer_notes = CASE WHEN ? THEN ? ELSE designer_notes END, design_id = COALESCE(?, design_id), package_key = COALESCE(?, package_key), tier = COALESCE(?, tier) WHERE id = ?')
-      .bind(JSON.stringify(details), details.eventDate ?? '', JSON.stringify(keys), JSON.stringify(style), scheme, giftKey, logoKey, new Date().toISOString(),
-        fields.draftForm ?? null, fields.notes === undefined ? 0 : 1, fields.notes || null, design?.id ?? null, repick ? pkg!.key : null, repick ? tier : null, inv.id).run();
+    // Only what this save carried is written: the rest of the row may have changed since it was read
+    const photosSent = live || body.photos != null; // a live save without photos removes them all
+    const set: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (details !== old) Object.assign(set, { details: JSON.stringify(details), event_date: details.eventDate });
+    if (photosSent) set.photos = JSON.stringify(keys);
+    if (photosSent || body.style !== undefined) set.style = JSON.stringify(style); // the cover follows the photos
+    if ('colorScheme' in body || body.style !== undefined || (design && design.id !== inv.design_id)) set.color_scheme = scheme;
+    if (giftQr !== undefined) set.gift_qr = giftKey;
+    if (logo !== undefined) set.logo_key = logoKey;
+    if (fields.draftForm !== undefined) set.draft_form = fields.draftForm;
+    if (fields.notes !== undefined) set.designer_notes = fields.notes || null;
+    if (repick) Object.assign(set, { design_id: design.id, package_key: pkg!.key, tier });
+    await env.DB.prepare(`UPDATE invitations SET ${Object.keys(set).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
+      .bind(...Object.values(set), inv.id).run();
   } catch (e) {
     if (added.length) await env.PHOTOS.delete(added);
     throw e;

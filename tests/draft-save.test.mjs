@@ -171,3 +171,19 @@ test('a draft downgraded to Standard still saves its Premium style; pending does
   pending();
   await refused({ style: { intro: false } });
 });
+
+test('a save without photos cannot write stale ones back over another tab', async () => {
+  await ok({ photos: [PNG], giftQr: PNG });
+  let other;
+  // The photo replacement commits after the text save has read the row and before it writes
+  const wrap = (sql, s) => ({ ...s, bind: (...a) => wrap(sql, s.bind(...a)), run: async () => {
+    if (!other && sql.startsWith('UPDATE invitations')) other = await ok({ photos: [PNG], giftQr: null, colorScheme: 'Blush', details });
+    return s.run();
+  } });
+  const res = await onRequest({ request: new Request('https://shop.test/api/invitations/manage', { method: 'POST', body: JSON.stringify({ draftForm: { a: 1 } }), headers: { 'X-Manage-Token': TOKEN } }),
+    env: { DB: { ...db, prepare: (sql) => wrap(sql, db.prepare(sql)) }, PHOTOS: r2 }, waitUntil() {} });
+  assert.equal(res.status, 200);
+  const r = row();
+  assert.deepEqual([JSON.parse(r.photos), r.gift_qr, r.event_date, JSON.parse(r.draft_form)], [other.photos, null, '2027-06-12', { a: 1 }]);
+  assert.deepEqual([...r2.map.keys()], other.photos);
+});
