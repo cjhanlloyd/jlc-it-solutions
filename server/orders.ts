@@ -73,7 +73,17 @@ export async function confirmPayment(db: D1Database, paymentId: number, o: { act
   if (!paid.meta.changes) return { ok: false, error: 'This payment was already reviewed, or the order changed meanwhile. Reload and try again.' };
   const next = await startWork(db, p.order_id);
   if ('error' in next) console.error(`confirmPayment: order ${p.order_id} confirmed but not moved on: ${next.error}`);
-  return { ok: true, orderId: p.order_id };
+  return { ok: true, orderId: p.order_id, published: await publishTemplate(db, p.order_id) };
+}
+
+// A paid ready-made design goes live at once; a custom one waits for its designer. True only for the call
+// that published it (deliver is conditional), so only that caller sends the 'delivered' email.
+export async function publishTemplate(db: D1Database, orderId: number): Promise<boolean> {
+  const o = await db.prepare('SELECT status, package_kind FROM orders WHERE id = ?').bind(orderId).first<{ status: string; package_kind: string }>();
+  if (o?.status !== 'for_review' || o.package_kind === 'custom') return false;
+  const done = await deliver(db, orderId, { actor: 'system' });
+  if ('error' in done) console.error(`publishTemplate: order ${orderId} paid but not published: ${done.error}`);
+  return done.ok;
 }
 
 // A confirmed order moves on: a template goes straight to the final review, a custom one to the designer

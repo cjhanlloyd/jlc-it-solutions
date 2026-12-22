@@ -150,7 +150,7 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
       || route === 'GET /api/invitations/manage/guests' || route === 'POST /api/invitations/manage/guests'
       || route === 'POST /api/invitations/manage/music' || route === 'POST /api/invitations/manage/music/remove') {
       const inv = await findManagedInvitation(env.DB, request);
-      if (!inv) return NOT_FOUND();
+      if (!inv) return route === 'GET /api/invitations/manage' && await publishedByOrderLink(env.DB, request) ? WENT_LIVE() : NOT_FOUND();
       if (!isLive(inv) && /\/(guests|rsvps\.csv)$/.test(route)) return NOT_LIVE();
       if (route.endsWith('/music')) return await uploadMusic(request, env, inv);
       if (route.endsWith('/music/remove')) return await removeMusic(env, inv);
@@ -180,6 +180,18 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
     console.error('invitations API error:', e);
     return json({ error: 'Something went wrong. Please try again.' }, 500);
   }
+}
+
+const WENT_LIVE = () => json({ error: 'Your invitation is live. Use the manage link we emailed you.', live: true }, 410);
+// The order link stops opening the editor once delivered: tell its owner why instead of 404
+async function publishedByOrderLink(db: D1Database, request: Request): Promise<boolean> {
+  const reference = request.headers.get('X-Order-Reference');
+  const token = request.headers.get('X-Order-Token');
+  if (!reference || !token) return false;
+  return !!await db.prepare(
+    `SELECT 1 FROM orders o JOIN invitations i ON i.id = o.product_id
+     WHERE o.reference = ? AND o.tracking_token_hash = ? AND o.status = 'delivered' AND i.status = 'live'`,
+  ).bind(reference, await sha256(token)).first();
 }
 
 const logoError = (p: unknown): string | null =>

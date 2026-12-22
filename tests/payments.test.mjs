@@ -60,17 +60,17 @@ test('webhook: bad signature → 401, nothing changes', async () => {
   assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'pending_payment');
 });
 
-test('webhook: paid event → payment confirmed, order for_review; repeat changes nothing', async () => {
+test('webhook: paid event → payment confirmed, order delivered; repeat changes nothing', async () => {
   const db = seed();
   const body = paid();
   assert.equal((await hook(db, body)).status, 200);
-  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'for_review');
+  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'delivered');
   const pays = q(db, 'SELECT * FROM payments');
   assert.equal(pays.length, 1);
   assert.deepEqual([pays[0].provider, pays[0].status, pays[0].customer_reference, pays[0].amount_centavos, pays[0].verified_by], ['paymongo', 'confirmed', 'pay_1', 150000, 'paymongo']);
   assert.equal((await hook(db, body)).status, 200);
   assert.equal(q(db, 'SELECT * FROM payments').length, 1);
-  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'for_review');
+  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'delivered');
 });
 
 for (const status of ['cancelled', 'refunded']) {
@@ -94,7 +94,7 @@ test('webhook: other event types are stored and return 200', async () => {
   assert.equal(q(db, 'SELECT type FROM payment_events')[0].type, 'payment.failed');
 });
 
-test('webhook: failure after the transition → the retry still ends in for_review with one confirmed payment', async () => {
+test('webhook: failure after the transition → the retry still ends in delivered with one confirmed payment', async () => {
   const db = seed();
   let fail = true;
   const flaky = { prepare: (sql) => { if (fail && /^INSERT INTO payments/.test(sql)) { fail = false; throw new Error('boom'); } return db.prepare(sql); }, batch: (s) => db.batch(s) };
@@ -103,20 +103,20 @@ test('webhook: failure after the transition → the retry still ends in for_revi
   try { assert.equal((await hook(flaky, body)).status, 500); } finally { console.error = err; }
   assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'payment_verification');
   assert.equal((await hook(flaky, body)).status, 200);
-  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'for_review');
+  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'delivered');
   assert.deepEqual(q(db, 'SELECT status FROM payments').map(p => p.status), ['confirmed']);
 });
 
-test('webhook: order in payment_verification with a submitted paymongo payment → for_review, one payment', async () => {
+test('webhook: order in payment_verification with a submitted paymongo payment → delivered, one payment', async () => {
   const db = seed('payment_verification');
   db.exec.exec("INSERT INTO payments (order_id, provider, amount_centavos, status, submitted_at) VALUES (1, 'paymongo', 150000, 'submitted', '2026-11-11T00:00:00Z')");
   assert.equal((await hook(db, paid())).status, 200);
-  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'for_review');
+  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'delivered');
   assert.deepEqual(q(db, 'SELECT status FROM payments').map(p => p.status), ['confirmed']);
 });
 
-test('webhook: order stuck in payment_confirmed → moved on to for_review', async () => {
+test('webhook: order stuck in payment_confirmed → moved on to delivered', async () => {
   const db = seed('payment_confirmed');
   assert.equal((await hook(db, paid())).status, 200);
-  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'for_review');
+  assert.equal(q(db, 'SELECT status FROM orders')[0].status, 'delivered');
 });

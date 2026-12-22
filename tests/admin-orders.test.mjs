@@ -187,14 +187,14 @@ test('receipt: streams the image privately; a payment of another order → 404',
   assert.equal((await api(`/${other}/receipts/${pid}`, { as: 'adm' })).status, 404);
 });
 
-test('approve → for_review, audit row, confirmed email queued', async () => {
+test('approve → delivered (ready-made), audit row, one email queued', async () => {
   const id = addOrder('payment_verification');
   const pid = addPayment(id);
   const other = addOrder('payment_verification');
   assert.equal((await act(other, 'adm', { action: 'approve', paymentId: pid })).status, 404, 'payment of another order');
   const res = await act(id, 'adm', { action: 'approve', paymentId: pid, adminReference: 'GC123' });
   assert.equal(res.status, 200);
-  assert.equal(q(`SELECT status FROM orders WHERE id = ${id}`)[0].status, 'for_review');
+  assert.equal(q(`SELECT status FROM orders WHERE id = ${id}`)[0].status, 'delivered');
   assert.equal(q(`SELECT admin_reference FROM payments WHERE id = ${pid}`)[0].admin_reference, 'GC123');
   const [log] = q("SELECT * FROM audit_logs WHERE log_type = 'order'");
   assert.match(log.message, /adm@jlc\.test.*approve.*JLC-/);

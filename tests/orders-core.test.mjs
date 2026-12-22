@@ -53,7 +53,7 @@ test('transition with a stale from-status writes nothing', async () => {
   assert.equal(one(db, 'SELECT status FROM orders').status, 'cancelled');
 });
 
-test('confirmPayment twice at once confirms one payment and ends for_review', async () => {
+test('confirmPayment twice at once confirms one payment and publishes once', async () => {
   const { db } = await seed();
   await toVerification(db);
   const rs = await Promise.all([1, 2].map(() => O.confirmPayment(db, 1, { actor: 'admin@x.com', adminReference: 'GC123' })));
@@ -63,9 +63,10 @@ test('confirmPayment twice at once confirms one payment and ends for_review', as
   assert.equal(p.verified_by, 'admin@x.com');
   assert.equal(p.admin_reference, 'GC123');
   assert.ok(p.verified_at);
-  assert.equal(one(db, 'SELECT status FROM orders').status, 'for_review');
+  assert.equal(one(db, 'SELECT status FROM orders').status, 'delivered');
+  assert.equal(rs.find((r) => r.ok).published, true);
   const ev = events(db).slice(1);
-  assert.deepEqual(ev.map((e) => [e.to_status, e.actor]), [['payment_confirmed', 'admin@x.com'], ['for_review', 'system']]);
+  assert.deepEqual(ev.map((e) => [e.to_status, e.actor]), [['payment_confirmed', 'admin@x.com'], ['for_review', 'system'], ['delivered', 'system']]);
 });
 
 test('confirmPayment refuses while the order is not in payment verification', async () => {

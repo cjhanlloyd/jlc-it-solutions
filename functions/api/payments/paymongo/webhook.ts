@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import { confirmPayment, startWork, transition } from '../../../../server/orders';
+import { confirmPayment, publishTemplate, startWork, transition } from '../../../../server/orders';
 import { notify } from '../../../../server/order-emails';
 import { verifyPaymongoSignature } from '../../../../server/paymongo';
 
@@ -47,9 +47,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return json({ ok: true });
     }
     // Every step below is resumable: a retry after a mid-processing failure continues where it stopped
+    let published = false;
     if (order.status === 'payment_confirmed') {
       const next = await startWork(env.DB, order.id);
       if (next.ok === false) throw new Error(next.error);
+      published = await publishTemplate(env.DB, order.id);
     } else if (order.status === 'pending_payment' || order.status === 'payment_verification') {
       if (order.status === 'pending_payment') {
         const moved = await transition(env.DB, order.id, 'payment_verification', { actor: 'paymongo' });
@@ -63,8 +65,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       const done = await confirmPayment(env.DB, pay.id, { actor: 'paymongo' });
       if (done.ok === false) throw new Error(done.error);
-    } else return json({ ok: true }); // past review already (repeat delivery)
-    context.waitUntil(notify(env.DB, request, order.id, 'confirmed'));
+      published = done.published === true;
+    } else {
+      // Past review already (repeat delivery), unless a crash left a ready-made design unpublished
+      if (await publishTemplate(env.DB, order.id)) context.waitUntil(notify(env.DB, request, order.id, 'delivered'));
+      return json({ ok: true });
+    }
+    context.waitUntil(notify(env.DB, request, order.id, published ? 'delivered' : 'confirmed'));
     return json({ ok: true });
   } catch (e) {
     // Forget the event so PayMongo's retry is processed instead of skipped as a duplicate

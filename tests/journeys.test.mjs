@@ -71,7 +71,7 @@ const uploadReceipt = async (o) => {
   return q(`SELECT id FROM payments WHERE order_id = ${o.id}`)[0].id;
 };
 
-test('journey: template order, live invitation, guest RSVP, delivered, with emails', async () => {
+test('journey: template order, approval publishes it, guest RSVP, with emails', async () => {
   smtpOn();
   const o = await place();
   assert.equal(status(o.id), 'pending_payment');
@@ -83,16 +83,11 @@ test('journey: template order, live invitation, guest RSVP, delivered, with emai
 
   await ok(await orderAdmin(o, { action: 'approve', paymentId }));
   await settle();
-  assert.equal(status(o.id), 'for_review');
-  assert.equal(q('SELECT status FROM payments')[0].status, 'confirmed');
-  const confirmed = mailTo('Your payment is confirmed');
-  assert.equal(confirmed.length, 1);
-  assert.ok(confirmed[0].includes(`https://shop.test/order/${o.reference}`));
-  assert.equal(mailTo('Your invitation is live').length, 0);
-
-  await ok(await orderAdmin(o, { action: 'deliver' }));
-  await settle();
   assert.equal(status(o.id), 'delivered');
+  assert.equal(q('SELECT status FROM payments')[0].status, 'confirmed');
+  assert.equal(mailTo('Your payment is confirmed').length, 0);
+  assert.equal((await orderAdmin(o, { action: 'deliver' })).status, 409, 'already published');
+
   const { id: invId, slug, status: invStatus } = q('SELECT id, slug, status FROM invitations')[0];
   assert.equal(invStatus, 'live');
   const delivered = mailTo('Your invitation is live');

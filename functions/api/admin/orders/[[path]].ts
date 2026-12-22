@@ -195,7 +195,7 @@ async function action(context: EventContext<Env, any, any>, me: Admin, id: numbe
       if (!await paymentOf()) return json({ error: 'Payment not found.' }, 404);
       const r = await confirmPayment(env.DB, b.paymentId, { actor, adminReference: ref || undefined });
       if (!r.ok) return fail(r);
-      later('confirmed');
+      later(r.published ? 'delivered' : 'confirmed');
       await audit(`approve payment ${b.paymentId}`);
       return json({ ok: true });
     }

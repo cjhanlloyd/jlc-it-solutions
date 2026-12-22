@@ -85,13 +85,13 @@ test('template checkout ignores designerNotes (stored NULL, kind template)', asy
   assert.deepEqual({ ...q('SELECT package_kind, designer_notes FROM orders')[0] }, { package_kind: 'template', designer_notes: null });
 });
 
-test('approving payment: custom → in_production (actor system), template → for_review', async () => {
+test('approving payment: custom → in_production (actor system), template → delivered', async () => {
   const c = await placed({ packageKey: 'bespoke', designerNotes: 'Gold foil' });
   const t = await placed();
   await approve(c);
   await approve(t);
   assert.equal(status(c), 'in_production');
-  assert.equal(status(t), 'for_review');
+  assert.equal(status(t), 'delivered');
   assert.equal(q(`SELECT actor FROM order_events WHERE order_id = ${c.id} AND to_status = 'in_production'`)[0].actor, 'system');
 });
 
