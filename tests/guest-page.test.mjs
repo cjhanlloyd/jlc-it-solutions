@@ -137,7 +137,8 @@ test('expired birthday OG: generic wording', async () => {
 
 test('guest page responses carry the same security headers as public/_headers', async () => {
   // Pages does not apply _headers to Function responses
-  const expected = readFileSync(join(root, 'public/_headers'), 'utf8').split(/\r?\n/).slice(1).filter(Boolean)
+  // the "/*" block: from its first header to the first blank line
+  const expected = readFileSync(join(root, 'public/_headers'), 'utf8').split(/\r?\n\s*\r?\n/)[0].split(/\r?\n/).slice(1).filter(Boolean)
     .map((l) => l.trim().match(/^([^:]+):\s*(.*)$/).slice(1));
   assert.equal(expected.length, 6);
   assert.match(expected.find(([n]) => n === 'Content-Security-Policy')[1], /media-src 'self' blob:/); // local song preview

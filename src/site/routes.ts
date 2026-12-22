@@ -1,5 +1,5 @@
 // Path routes of the public site and redirects from legacy URLs. No React imports: the node tests load this file directly.
-import type { PolicyKind } from '../invitations/PolicyPage.tsx';
+export type PolicyKind = 'terms' | 'refund-policy' | 'privacy';
 
 export type Route =
   | { page: 'home' } | { page: 'designs' } | { page: 'promoPages' } | { page: 'design'; slug: string } | { page: 'customise'; slug: string }

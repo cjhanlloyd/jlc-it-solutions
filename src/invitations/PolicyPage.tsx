@@ -2,7 +2,8 @@
 // Standard 6-month and Premium 12-month retention, the cleanup job), so update it whenever those rules change.
 import React from 'react';
 
-export type PolicyKind = 'terms' | 'refund-policy' | 'privacy';
+import type { PolicyKind } from '../site/routes';
+export type { PolicyKind };
 
 const UPDATED = 'December 19, 2026';
 
