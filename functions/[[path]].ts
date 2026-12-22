@@ -63,6 +63,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     ld.push(jsonLd({ '@type': 'Organization', name: 'JLC Solutions', url: url.origin + '/' }), jsonLd({ '@type': 'WebSite', name: 'JLC Solutions', url: url.origin + '/' }));
   }
 
+  if (!image) image = url.origin + '/og-image.png'; // brand image for pages without a design photo
+
   const canonical = url.origin + url.pathname;
   const tags = [
     `<meta name="description" content="${escapeHtml(description)}">`,

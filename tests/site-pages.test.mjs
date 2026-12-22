@@ -55,7 +55,15 @@ test('a design with no preview image uses its first sample photo', async () => {
 test('a design with no description falls back to the occasion line', async () => {
   const html = await (await get('/designs/sweet-18')).text();
   assert.equal(meta(html, 'name', 'description'), 'Debut invitation design — personalise it, scan to pay, share one link.');
-  assert.equal(meta(html, 'property', 'og:image'), undefined);
+  assert.equal(meta(html, 'property', 'og:image'), 'https://site.test/og-image.png', 'no design photo: the brand image');
+});
+
+test('pages without a design photo share the brand image', async () => {
+  for (const p of ['/', '/promo-pages', '/wedding-invitations']) {
+    const html = await (await get(p)).text();
+    assert.equal(meta(html, 'property', 'og:image'), 'https://site.test/og-image.png', p);
+    assert.equal(meta(html, 'name', 'twitter:card'), 'summary_large_image', p);
+  }
 });
 
 test('unknown pages and inactive or missing designs answer 404 and are noindexed', async () => {
