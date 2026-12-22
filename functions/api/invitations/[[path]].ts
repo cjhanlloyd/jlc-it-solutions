@@ -22,8 +22,8 @@ import { SECURITY_HEADERS } from '../../../server/security-headers';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
-import { withPhotos } from '../../../server/item-photos';
-import { endDateError, itemView, promoOpen } from '../../../shared/promo-pages';
+import { ifTable, withPhotos } from '../../../server/item-photos';
+import { endDateError, itemView, PROMO_LIMITS, promoOpen } from '../../../shared/promo-pages';
 import { photoLimit, tierOf, type Tier } from '../../../shared/tiers';
 
 interface Env {
@@ -353,7 +353,7 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const ORDERED = 'This invitation has already been ordered.';
   if (inv.status !== 'draft') return json({ error: ORDERED }, 409);
 
-  const refuse = (tab: 'details' | 'design' | 'photos' | 'attire' | 'gifts' | 'events' | 'music' | 'booth' | 'checkin', error: string) => json({ error, tab }, 400);
+  const refuse = (tab: 'details' | 'design' | 'photos' | 'attire' | 'gifts' | 'events' | 'music' | 'booth' | 'checkin' | 'products', error: string) => json({ error, tab }, 400);
   const design = await env.DB.prepare('SELECT * FROM products_designs WHERE id = ? AND active = 1').bind(inv.design_id).first<any>();
   const occasion = design && occasionOf(design.product_type);
   if (!occasion) return refuse('design', 'That design is not available.');
@@ -372,6 +372,13 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   if (details.eventDate < todayUtc()) return refuse('details', pastDate(occasion));
   const isPromo = occasion.productType === 'promo_page';
   if (isPromo) { const e = endDateError(details.eventDate, todayUtc(), tier); if (e) return refuse('details', e); }
+  if (isPromo) { // products kept from before a downgrade: the guest page would serve them all
+    const items = (await env.DB.prepare('SELECT COUNT(*) AS n FROM campaign_items WHERE invitation_id = ?').bind(inv.id).first<any>())?.n ?? 0;
+    if (items > PROMO_LIMITS.items[tier]) return refuse('products', `Too many products (max ${PROMO_LIMITS.items[tier]}).`);
+    if (tier !== 'premium' && await ifTable(() => env.DB.prepare('SELECT 1 FROM campaign_item_photos p JOIN campaign_items c ON c.id = p.item_id WHERE c.invitation_id = ? LIMIT 1').bind(inv.id).first(), null)) {
+      return refuse('products', 'Extra product photos are a Premium feature.');
+    }
+  }
 
   // The images themselves were checked when they were saved; only the count depends on the package
   const photos: string[] = parse(inv.photos, []) as string[];

@@ -460,7 +460,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
                 <Link href={`/designs/${encodeURIComponent(design.slug)}`} onClick={confirmLeave} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
               )}
               <h1 className="text-2xl font-extrabold text-slate-900 font-display">{stage === 'draft' ? design!.name : d.title || d.design.name}</h1>
-              {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} />}
+              {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} promo={isPromo} />}
               {stage === 'pending' && (
                 <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} onClick={confirmLeave} className="font-semibold underline">See your order</Link></Alert>
               )}

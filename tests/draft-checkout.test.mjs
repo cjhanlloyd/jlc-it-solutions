@@ -204,3 +204,18 @@ test('if the payment provider fails, the draft is restored', async () => {
   assert.deepEqual([row().slug, row().created_at], [before.slug, before.created_at]);
   assert.equal(r2.map.size, 1, 'the draft keeps its photos');
 });
+
+test('a promo page downgraded to Standard with Premium products is refused on the products tab', async () => {
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const token = await draft({ details: { businessName: 'Kape', headline: 'Sale', eventDate: day(10), cta: 'inquire', fulfilment: ['pickup'] } }, { designSlug: 'noel', packageKey: 'premium' });
+  const add = db.exec.prepare("INSERT INTO campaign_items (invitation_id, name, price_centavos) VALUES (1, 'Latte', 100)");
+  for (let n = 0; n < 13; n++) add.run();
+  sql("UPDATE invitations SET package_key = 'standard', tier = 'standard' WHERE id = 1");
+  const refusal = async () => { const r = await checkout(token); assert.equal(r.status, 400); stillDraft(); return r.json(); };
+  assert.deepEqual(await refusal(), { error: 'Too many products (max 12).', tab: 'products' });
+  sql('DELETE FROM campaign_items WHERE id = 13');
+  sql("INSERT INTO campaign_item_photos (item_id, sort, key) VALUES (1, 1, 'inv/1/item-x.jpg')");
+  assert.deepEqual(await refusal(), { error: 'Extra product photos are a Premium feature.', tab: 'products' });
+  sql('DELETE FROM campaign_item_photos');
+  assert.equal((await checkout(token)).status, 200);
+});

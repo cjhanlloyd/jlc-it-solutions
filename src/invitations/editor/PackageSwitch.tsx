@@ -2,14 +2,17 @@
 import type { Package } from '../../../shared/packages';
 import { tierOf } from '../../../shared/tiers';
 import PriceTag from '../../site/PriceTag';
+import { PROMO_LIMITS } from '../../../shared/promo-pages';
 
 export const DOWNGRADE_WARNING = 'Switch to Standard? Your Premium choices (opening, music, your own song, guest photos, photo booth and check-in) will be removed, and Standard takes up to 6 photos.';
+// A promo page keeps its products: checkout refuses more than Standard allows
+export const PROMO_DOWNGRADE_WARNING = `Switch to Standard? Standard takes up to 6 photos and ${PROMO_LIMITS.items.standard} products with one photo each: remove the rest before you order.`;
 
-export default function PackageSwitch({ packages, value, onChange }: { packages: Package[]; value: string; onChange: (key: string) => void }) {
+export default function PackageSwitch({ packages, value, onChange, promo = false }: { packages: Package[]; value: string; onChange: (key: string) => void; promo?: boolean }) {
   const current = packages.find((p) => p.key === value);
   const pick = (p: Package) => {
     if (p.key === value) return;
-    if (tierOf(current) === 'premium' && tierOf(p) !== 'premium' && !window.confirm(DOWNGRADE_WARNING)) return;
+    if (tierOf(current) === 'premium' && tierOf(p) !== 'premium' && !window.confirm(promo ? PROMO_DOWNGRADE_WARNING : DOWNGRADE_WARNING)) return;
     onChange(p.key);
   };
   if (packages.length < 2) return null;

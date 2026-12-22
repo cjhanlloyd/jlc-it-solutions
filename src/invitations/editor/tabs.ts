@@ -19,7 +19,7 @@ export function editorTabs({ productType, lock }: { productType: string; tier: T
   return (productType === 'promo_page' ? PROMO : INVITATION).map(([id, label, premium]) => ({ id, label, premium, locked: lock === 'all' }));
 }
 
-const REFUSAL_TABS: string[] = ['details', 'design', 'photos', 'attire', 'gifts', 'events', 'music', 'booth', 'checkin'];
+const REFUSAL_TABS: string[] = ['details', 'design', 'photos', 'attire', 'gifts', 'events', 'music', 'booth', 'checkin', 'products'];
 // The tab a checkout refusal names; guest photo problems come back as 'photos' but belong on the Guest photos tab.
 export function refusalTab(tab: unknown, error: string): TabId | null {
   if (typeof tab !== 'string') return null;

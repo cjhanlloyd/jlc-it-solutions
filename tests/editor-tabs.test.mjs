@@ -26,6 +26,7 @@ test('a checkout refusal opens the named tab; guest photo errors open Guest phot
   assert.equal(refusalTab('events', 'Event 1 needs a date.'), 'events');
   assert.equal(refusalTab('photos', 'Too many photos (max 6).'), 'photos');
   assert.equal(refusalTab('photos', 'Guest photos are a Premium feature.'), 'guest-photos');
+  assert.equal(refusalTab('products', 'Too many products (max 12).'), 'products');
   assert.equal(refusalTab('nonsense', 'x'), 'details');
   assert.equal(refusalTab(undefined, 'x'), null);
 });
