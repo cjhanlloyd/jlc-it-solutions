@@ -137,3 +137,37 @@ test('the admin overview leaves out drafts', async () => {
   assert.equal(res.status, 200, await res.clone().text());
   assert.deepEqual((await res.json()).invitations.map((i) => i.slug), ['sold']);
 });
+
+const touched = () => row().updated_at > '2000-01-01T00:00:00.000Z';
+const stale = () => sql("UPDATE invitations SET updated_at = '2000-01-01T00:00:00.000Z'");
+
+test('any successful manage write keeps a draft or pending invitation fresh', async () => {
+  for (const status of ['draft', 'pending']) {
+    sql('UPDATE invitations SET status = ?', status);
+    stale();
+    assert.equal((await call(onRequest, '/api/invitations/manage/extras', { extras: {} })).status, 200);
+    assert.ok(touched(), status);
+  }
+  stale();
+  assert.equal((await call(onRequest, '/api/invitations/manage/extras', { extras: { booth: {} } })).status, 400);
+  assert.ok(!touched(), 'a refused write');
+  sql("UPDATE invitations SET status = 'live'");
+  await call(onRequest, '/api/invitations/manage/extras', { extras: {} });
+  assert.ok(!touched(), 'live');
+});
+
+test('a promo product write keeps its draft fresh', async () => {
+  sql("UPDATE products_designs SET product_type = 'promo_page' WHERE id = 1");
+  const res = await call(promo, '/api/promo/manage/items', { name: 'Coffee', priceCentavos: 100, availability: 'available', mode: 'order' });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.ok(touched());
+});
+
+test('a draft downgraded to Standard still saves its Premium style; pending does not', async () => {
+  await ok({ packageKey: 'premium', style: { intro: false } });
+  await ok({ packageKey: 'standard' });
+  await ok({ style: { intro: false } });
+  assert.equal(JSON.parse(row().style).intro, false);
+  pending();
+  await refused({ style: { intro: false } });
+});

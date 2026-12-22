@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { randomToken, sha256 } from '../../../server/crypto';
-import { DESIGNER_LOCKED, findManagedInvitation, isLive } from '../../../server/customer-session';
+import { findManagedInvitation, isLive, manageWrite } from '../../../server/customer-session';
 import { EMAIL_RE } from '../../../server/email';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
 import { emailAndRotateToken } from '../../../server/invitation-links';
@@ -59,13 +59,13 @@ function schemeFor(designSchemes: string, name: unknown, style: InvitationStyle)
   return scheme ? { scheme } : { error: 'Please choose one of the design\'s color schemes.' };
 }
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+export const onRequest: PagesFunction<Env> = (context) => manageWrite(context.env.DB, context.request, () => dispatch(context));
+
+async function dispatch(context: EventContext<Env, any, any>): Promise<Response> {
   const { request, env } = context;
   const url = new URL(request.url);
   const route = `${request.method} ${url.pathname.replace(/\/+$/, '')}`;
   try {
-    // Every manage write, checked once here so no handler can forget it
-    if (/^POST \/api\/invitations\/manage(\/|$)/.test(route) && (await findManagedInvitation(env.DB, request))?.lock === 'all') return json({ error: DESIGNER_LOCKED }, 409);
     if (route === 'GET /api/invitations/music') {
       const { results } = await env.DB.prepare('SELECT id, title, credit, r2_key FROM music_tracks WHERE active = 1 ORDER BY sort_order, id').all<any>();
       return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, url: mediaUrl(t.r2_key) })) });
@@ -162,7 +162,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     console.error('invitations API error:', e);
     return json({ error: 'Something went wrong. Please try again.' }, 500);
   }
-};
+}
 
 const logoError = (p: unknown): string | null =>
   typeof p !== 'string' || !PHOTO_RE.test(p) ? 'The logo must be a JPEG, PNG or WebP image.'
@@ -496,7 +496,8 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   const stored: InvitationStyle = parse(inv.style, {});
   let style = stored;
   if (body.style !== undefined) {
-    const sv = validateStyle(body.style, { photoCount: photos.length, photoKeys: current.filter((k) => photos.includes(k)), tier,
+    // A draft keeps Premium style after a downgrade (checkout refuses it), so it must still save
+    const sv = validateStyle(body.style, { photoCount: photos.length, photoKeys: current.filter((k) => photos.includes(k)), tier: draft ? 'premium' : tier,
       // The unchanged stored track stays valid after it is deactivated or deleted (guests just get no music)
       trackIds: [...await activeTrackIds(env.DB), ...(typeof stored.music === 'number' ? [stored.music] : [])], hasCustomMusic: !!inv.music_key });
     if ('error' in sv) return json({ error: sv.error }, 400);

@@ -10,8 +10,28 @@ export async function customerFromToken(db: D1Database, token: string | null): P
 // Guest-facing owner tools (guests, RSVPs, check-in, orders) only work on a live invitation.
 export const isLive = (inv: { status: string }): boolean => inv.status === 'live';
 
-// The 409 for any manage write while inv.lock is 'all'.
-export const DESIGNER_LOCKED = 'Your designer is working on this invitation. Request changes from your order page.';
+const DESIGNER_LOCKED = 'Your designer is working on this invitation. Request changes from your order page.';
+
+// Wraps a router so no manage write can forget it: 409 while inv.lock is 'all', and a successful write before
+// the invitation is live stamps updated_at (cleanup removes idle drafts).
+export async function manageWrite(db: D1Database, request: Request, handle: () => Promise<Response>): Promise<Response> {
+  if (request.method !== 'POST' || !/^\/api\/(invitations|promo)\/manage(\/|$)/.test(new URL(request.url).pathname)) return handle();
+  let inv: any;
+  try {
+    inv = await findManagedInvitation(db, request);
+  } catch (e) {
+    console.error('manage write check failed:', e);
+    return Response.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
+  }
+  if (inv?.lock === 'all') return Response.json({ error: DESIGNER_LOCKED }, { status: 409 });
+  const res = await handle();
+  if (inv && inv.stage !== 'live' && res.ok) {
+    // The write already succeeded, so a failed stamp is only logged
+    await db.prepare('UPDATE invitations SET updated_at = ? WHERE id = ?').bind(new Date().toISOString(), inv.id).run()
+      .catch((e) => console.error('updated_at stamp failed:', e));
+  }
+  return res;
+}
 
 // A custom order in these statuses is with the designer: nothing may be edited.
 const DESIGNER_HAS_IT = ['payment_confirmed', 'in_production', 'for_review', 'revision_requested', 'completed'];
