@@ -77,8 +77,9 @@ function authFromAddress(): Auth | null {
   return token ? { 'X-Manage-Token': token } : null;
 }
 
-// A design's empty draft, shaped like the manage GET
 const EXTRAS_FAILED = 'We could not remove the Premium features (guest photos, photo booth, check-in) from your draft. Please try again.';
+
+// A design's empty draft, shaped like the manage GET
 const newDraft = (d: Design, packageKey: string | null): Manage => ({
   stage: 'draft', lock: 'none', packageKey: resolveOrderPackage(d.packages, packageKey ?? undefined)?.key ?? null, slug: '', productType: d.productType, askKids: false, title: '',
   design: { slug: d.slug, name: d.name, layoutKey: d.layoutKey, colorSchemes: d.colorSchemes }, colorScheme: d.colorSchemes[0], style: {}, details: {}, photos: [], rsvps: [],
