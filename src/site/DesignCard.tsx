@@ -11,7 +11,10 @@ import PriceTag from './PriceTag';
 import { fromList } from '../../shared/packages';
 import { sampleStyle } from '../../shared/invitation-style';
 
-const InvitationView = React.lazy(() => import('../invitations/InvitationView'));
+const loadView = () => import('../invitations/InvitationView');
+const InvitationView = React.lazy(loadView);
+/** Start downloading the live-preview code early (pages that show previews call it on mount, alongside their design list). */
+export const preloadLivePreview = () => { loadView().catch(() => {}); };
 
 // Same normalising the customiser preview does, so layouts get a complete details object.
 export const sampleOf = (d: { productType: string; sampleDetails: any }) => {

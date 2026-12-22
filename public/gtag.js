@@ -14,8 +14,19 @@
   // Pages whose links carry private codes (door key, entry pass, manage and order tokens) never load the tag
   if (/^\/(checkin|c\/|manage|order\/)/.test(w.location.pathname)) return;
   gtag('js', new Date());
-  var s = w.document.createElement('script');
-  s.async = true;
-  s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5NWDCP52';
-  w.document.head.appendChild(s);
+  // The tag loads on the visitor's first interaction or 4 s after the page loads, so it never delays the first paint;
+  // events pushed before then wait in dataLayer
+  var loaded = false;
+  var events = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    events.forEach(function (e) { w.removeEventListener(e, load); });
+    var s = w.document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5NWDCP52';
+    w.document.head.appendChild(s);
+  }
+  events.forEach(function (e) { w.addEventListener(e, load, { once: true, passive: true }); });
+  w.addEventListener('load', function () { setTimeout(load, 4000); });
 })();

@@ -23,7 +23,15 @@ export default function DesignShowcase({ designs }: { designs: Design[] }) {
   const [dragging, setDragging] = React.useState(false);
   const drag = React.useRef<{ x: number; y: number; id: number; moved: boolean; axis: 'x' | 'y' | null } | null>(null);
   const wrap = (i: number) => ((i % n) + n) % n;
-  const go = (step: number) => { setIndex((i) => wrap(i + step)); setDx(0); };
+  const go = (step: number) => { setIndex((i) => wrap(i + step)); setDx(0); setBacks(true); };
+  // Only the front card's live render runs with the first paint; the cards behind it follow once the browser is idle or the deck moves
+  const [backs, setBacks] = React.useState(false);
+  React.useEffect(() => {
+    if (backs) return;
+    const ric = window.requestIdleCallback;
+    const id = ric ? ric(() => setBacks(true), { timeout: 3000 }) : window.setTimeout(() => setBacks(true), 1500);
+    return () => (ric ? window.cancelIdleCallback(id) : window.clearTimeout(id));
+  }, [backs]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -75,7 +83,7 @@ export default function DesignShowcase({ designs }: { designs: Design[] }) {
               <div className="relative flex-1 overflow-hidden bg-sand">
                 {d.previewImages[0]
                   ? <img src={d.previewImages[0]} alt={`${d.name} invitation design`} loading={o <= 1 ? 'eager' : 'lazy'} draggable={false} className="h-full w-full object-cover" />
-                  : (o <= BACK || o === n - 1) && <LivePreview design={d} eager />}
+                  : (front || (backs && (o <= BACK || o === n - 1))) && <LivePreview design={d} eager />}
                 {isPremium(d) && <PremiumBadge className="absolute left-3 top-3" />}
               </div>
               <div className="flex items-end justify-between gap-3 border-t border-gold-light p-4">

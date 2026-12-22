@@ -1,7 +1,7 @@
 // /: the invitation storefront. Hero, occasions, featured designs, how it works, what's included, FAQ, IT services band.
 import React from 'react';
 import { ArrowRight, CalendarCheck, Heart, Images, KeyRound, MapPin, Plus, Timer, Users } from 'lucide-react';
-import DesignCard from './DesignCard';
+import DesignCard, { preloadLivePreview } from './DesignCard';
 import DesignShowcase from './DesignShowcase';
 import { NavLink } from './NavLink';
 import { fetchDesigns, type Design } from './designs-api';
@@ -34,7 +34,7 @@ function SectionHead({ id, kicker, title }: { id: string; kicker: string; title:
 
 export default function HomePage() {
   const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
-  React.useEffect(() => { fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
+  React.useEffect(() => { preloadLivePreview(); fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
 
   // Arriving on /#how: the designs above change the page height, so scroll again once they have rendered.
   React.useEffect(() => {

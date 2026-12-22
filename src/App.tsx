@@ -23,24 +23,26 @@ import {
 
 import Navbar from './components/Navbar.tsx';
 import Footer from './components/Footer.tsx';
-import DesignsPage from './site/DesignsPage.tsx';
-import PromoPagesPage from './site/PromoPagesPage.tsx';
-import ServicesPage from './site/ServicesPage';
-import AboutPage from './site/AboutPage';
-import ContactPage from './site/ContactPage';
+// Pages other than the homepage load on demand, so each page downloads only its own code
+const DesignsPage = React.lazy(() => import('./site/DesignsPage.tsx'));
+const PromoPagesPage = React.lazy(() => import('./site/PromoPagesPage.tsx'));
+const ServicesPage = React.lazy(() => import('./site/ServicesPage'));
+const AboutPage = React.lazy(() => import('./site/AboutPage'));
+const ContactPage = React.lazy(() => import('./site/ContactPage'));
 import SiteBanner from './site/SiteBanner.tsx';
 import SiteLoader from './site/SiteLoader.tsx';
 import ConsentBanner from './site/ConsentBanner.tsx';
 import HomePage from './site/HomePage.tsx';
-import DesignPage from './site/DesignPage.tsx';
-import CustomiserPage from './invitations/CustomiserPage.tsx';
-import OrderPage from './invitations/OrderPage.tsx';
-import TrackPage from './invitations/TrackPage.tsx';
-import ManagePage from './invitations/ManagePage.tsx';
-import AccountPage from './invitations/AccountPage.tsx';
-import ReviewsPage from './site/ReviewsPage.tsx';
-import { CheckinPage, PassPage } from './invitations/CheckinPages.tsx';
-import PolicyPage from './invitations/PolicyPage.tsx';
+const DesignPage = React.lazy(() => import('./site/DesignPage.tsx'));
+const CustomiserPage = React.lazy(() => import('./invitations/CustomiserPage.tsx'));
+const OrderPage = React.lazy(() => import('./invitations/OrderPage.tsx'));
+const TrackPage = React.lazy(() => import('./invitations/TrackPage.tsx'));
+const ManagePage = React.lazy(() => import('./invitations/ManagePage.tsx'));
+const AccountPage = React.lazy(() => import('./invitations/AccountPage.tsx'));
+const ReviewsPage = React.lazy(() => import('./site/ReviewsPage.tsx'));
+const CheckinPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.CheckinPage })));
+const PassPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.PassPage })));
+const PolicyPage = React.lazy(() => import('./invitations/PolicyPage.tsx'));
 import { go, Link } from './invitations/kit.tsx';
 import { routeFor, PAGE_META, withSearch, type Route } from './site/routes.ts';
 
@@ -246,8 +248,8 @@ export default function App() {
   };
 
   // Door-phone pages are plain full screens: no site chrome, and no waiting for the site data
-  if (route.page === 'checkin') return <CheckinPage />;
-  if (route.page === 'pass') return <PassPage code={route.code} />;
+  if (route.page === 'checkin') return <React.Suspense fallback={null}><CheckinPage /></React.Suspense>;
+  if (route.page === 'pass') return <React.Suspense fallback={null}><PassPage code={route.code} /></React.Suspense>;
 
   if (isDataLoading) return <SiteLoader name={branding.companyName || 'JLC Solutions'} icon={branding.logoIcon} />;
 
@@ -267,7 +269,7 @@ export default function App() {
       {/* Main Content Areas */}
       <main id="main" tabIndex={-1} className="flex-grow focus:outline-none">
 
-        {renderPage(route)}
+        <React.Suspense fallback={<div className="min-h-[60vh]" />}>{renderPage(route)}</React.Suspense>
 
       </main>
 

@@ -1,9 +1,14 @@
-import { DynamicIcon } from 'lucide-react/dynamic';
+import React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { isKnownIcon, toKebab } from './icon-name';
 
-/** Renders an icon chosen by admin-stored name; unknown or empty names show the fallback icon. */
+const Dynamic = React.lazy(() => import('./StoredIconDynamic'));
+
+/** Renders an icon chosen by admin-stored name; unknown or empty names show the fallback icon (also while the icon loads). */
 export function StoredIcon({ name, fallback: Fallback, className }: { name?: string | null; fallback: LucideIcon; className?: string }) {
-  if (!name || !isKnownIcon(name)) return <Fallback className={className} />;
-  return <DynamicIcon name={toKebab(name) as never} className={className} fallback={() => <Fallback className={className} />} />;
+  if (!name) return <Fallback className={className} />;
+  return (
+    <React.Suspense fallback={<Fallback className={className} />}>
+      <Dynamic name={name} fallback={Fallback} className={className} />
+    </React.Suspense>
+  );
 }
