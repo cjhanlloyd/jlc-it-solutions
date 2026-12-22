@@ -6,7 +6,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import InvitationView from './InvitationView';
-import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, setPrivateMedia, useInvitationFonts, useTurnstile } from './kit';
+import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, setLeaveGuard, setPrivateMedia, useInvitationFonts, useTurnstile } from './kit';
 import { orderKey } from './TrackPage';
 import ProductsTab from '../promo/ProductsTab';
 import Shop, { SHOP_VIEW } from '../promo/Shop';
@@ -342,6 +342,13 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [unsaved]);
+  // The site's own links (navbar, footer, "My invitations") ask too; on leaving, the last typing is saved if it can be
+  const unsavedRef = React.useRef(unsaved);
+  unsavedRef.current = unsaved;
+  React.useEffect(() => {
+    setLeaveGuard(() => !unsavedRef.current || window.confirm('Some changes are not saved yet. Leave anyway?'));
+    return () => { setLeaveGuard(null); void autosave.flush(); };
+  }, []);
 
   // Feature tabs call the API themselves. Their changes need a draft, so a write starts one; reads before then find nothing.
   const call = React.useCallback(async (prefix: string, path: string, init?: RequestInit) => {
@@ -412,8 +419,6 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     setView('edit');
     window.scrollTo({ top: 0 });
   };
-  // In-app links leave without a page unload, so they ask here
-  const confirmLeave = (e: React.MouseEvent) => { if (unsaved && !window.confirm('Some changes are not saved yet. Leave anyway?')) e.preventDefault(); };
   const previewAndCheckout = () => {
     const u = firstUnsaved(tabs, dirty);
     if (u) return open(u.id, `Save your changes in ${u.label} first.`);
@@ -457,12 +462,12 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           {stage !== 'live' && (
             <div className="space-y-3">
               {stage === 'draft' && design && (
-                <Link href={`/designs/${encodeURIComponent(design.slug)}`} onClick={confirmLeave} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
+                <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
               )}
               <h1 className="text-2xl font-extrabold text-slate-900 font-display">{stage === 'draft' ? design!.name : d.title || d.design.name}</h1>
               {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} promo={isPromo} />}
               {stage === 'pending' && (
-                <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} onClick={confirmLeave} className="font-semibold underline">See your order</Link></Alert>
+                <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} className="font-semibold underline">See your order</Link></Alert>
               )}
             </div>
           )}

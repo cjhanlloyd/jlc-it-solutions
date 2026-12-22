@@ -2,8 +2,13 @@
 import React from 'react';
 import { AlertCircle, CheckCircle, Info } from 'lucide-react';
 
+// Set by a page with unsaved work (the editor): returns false to stay. Browser Back is not covered (SPA limit).
+let leaveGuard: (() => boolean) | null = null;
+export function setLeaveGuard(fn: (() => boolean) | null) { leaveGuard = fn; }
+
 // Client-side navigation for real-path pages: App listens to popstate and re-renders.
 export function go(href: string) {
+  if (leaveGuard && !leaveGuard()) return;
   window.history.pushState(null, '', href);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
