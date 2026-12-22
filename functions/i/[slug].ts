@@ -47,6 +47,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     `<meta name="description" content="${escapeHtml(description)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="JLC Solutions">`,
+    `<meta property="fb:app_id" content="1210210438620763">`,
     `<meta property="og:url" content="${escapeHtml(url.origin + url.pathname)}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,

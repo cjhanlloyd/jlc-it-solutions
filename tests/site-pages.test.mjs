@@ -34,6 +34,7 @@ test('a static page gets its own title, description and canonical', async () => 
   assert.match(html, /<link rel="canonical" href="https:\/\/site\.test\/promo-pages">/);
   assert.equal(meta(html, 'property', 'og:url'), 'https://site.test/promo-pages');
   assert.equal(meta(html, 'property', 'og:title'), 'Promo Pages for Small Businesses | JLC Solutions');
+  assert.equal(meta(html, 'property', 'fb:app_id'), '1210210438620763');
   assert.equal((html.match(/name="description"/g) ?? []).length, 1, 'the shell description is replaced, not duplicated');
   assert.equal(meta(html, 'name', 'robots'), undefined);
 });

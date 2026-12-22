@@ -71,6 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     ...(NOINDEX.has(route.page) ? ['<meta name="robots" content="noindex">'] : [`<link rel="canonical" href="${escapeHtml(canonical)}">`]),
     '<meta property="og:type" content="website">',
     '<meta property="og:site_name" content="JLC Solutions">',
+    '<meta property="fb:app_id" content="1210210438620763">',
     `<meta property="og:url" content="${escapeHtml(canonical)}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
