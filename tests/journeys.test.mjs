@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 const { onRequest: orders } = await bundle('functions/api/orders/[[path]].ts');
@@ -55,9 +56,9 @@ const status = (id) => q(`SELECT status FROM orders WHERE id = ${id}`)[0].status
 const ok = async (res) => { assert.equal(res.status, 200, await res.clone().text()); return res.json(); };
 
 const place = async (extra = {}) => {
-  const body = await ok(await send(invitations, '/api/invitations/checkout', { body: {
+  const body = await ok(await draftCheckout((path, b) => send(invitations, path, { body: b }), {
     designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', termsAccepted: true, turnstileToken: 'good-token',
-    details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra } }));
+    details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra }));
   await settle();
   return { ...body, id: q(`SELECT id FROM orders WHERE reference = '${body.reference}'`)[0].id };
 };

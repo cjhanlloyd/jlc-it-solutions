@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 
@@ -21,12 +22,13 @@ beforeEach(() => {
   r2.map.set('settings/qr.png', { body: 'qr', bytes: new Uint8Array([1]), httpMetadata: { contentType: 'image/png' } });
 });
 const place = async () => {
-  const res = await invitations({
-    request: new Request('https://shop.test/api/invitations/checkout', { method: 'POST', body: JSON.stringify({
-      designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
-      turnstileToken: 'x', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } } }) }),
+  const send = (path, body) => invitations({
+    request: new Request('https://shop.test' + path, { method: 'POST', body: JSON.stringify(body) }),
     env: { DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 's', JWT_SECRET: 'j' }, waitUntil(p) { background.push(p); },
   });
+  const res = await draftCheckout(send, {
+      designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
+      turnstileToken: 'x', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } } });
   await Promise.all(background);
   return res;
 };

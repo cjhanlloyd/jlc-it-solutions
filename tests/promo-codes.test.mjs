@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { applyPromo, validatePromoInput, normalizeCode, promoLabel } = await bundle('shared/promo.ts');
 
@@ -78,17 +79,20 @@ const addPromo = (o = {}) => {
     .run(p.code, p.discount_type, p.discount_value, p.min_purchase_centavos, p.starts_at, p.expires_at, p.max_uses, p.active);
 };
 const checkout = async (extra = {}) => {
-  const res = await invitations({
-    request: new Request('https://shop.test/api/invitations/checkout', { method: 'POST', body: JSON.stringify({
-      designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
-      turnstileToken: 'x', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra }) }),
+  const send = (path, body) => invitations({
+    request: new Request('https://shop.test' + path, { method: 'POST', body: JSON.stringify(body) }),
     env: env(), waitUntil(p) { bg.push(p); },
   });
+  const res = await draftCheckout(send, {
+      designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
+      turnstileToken: 'x', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra });
   await Promise.all(bg); bg = [];
   return res;
 };
 const orders = () => db.exec.prepare('SELECT * FROM orders').all();
 const count = (t) => db.exec.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
+// Invitations that left the draft stage: a refused checkout leaves only the draft behind
+const ordered = () => count("invitations WHERE status != 'draft'");
 const check = (body, ip = '1.1.1.1') => invitations({
   request: new Request('https://shop.test/api/invitations/promo', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ designSlug: 'classic-elegance', ...body }) }),
   env: env(), waitUntil() {},
@@ -138,11 +142,11 @@ test('refused at checkout without calling the check endpoint: nothing is created
     db.exec.exec('DELETE FROM promo_codes; DELETE FROM orders; DELETE FROM invitations');
     addPromo(o);
     if (o.max_uses) db.exec.exec("INSERT INTO invitations (id, design_id, slug, color_scheme, details, photos, status, event_date, manage_token_hash) VALUES (900, 1, 'old', '{}', '{}', '[]', 'pending', '2027-01-01', 'h'); INSERT INTO orders (product_id, customer_email, amount_centavos, status, reference, provider, promo_code) VALUES (900, 'a@b.c', 1, 'pending_payment', 'JLC-OLD', 'manual_gcash', 'SAVE10')");
-    const before = [count('orders'), count('invitations')];
+    const before = [count('orders'), ordered()];
     const res = await checkout({ promoCode: 'SAVE10' });
     assert.equal(res.status, 400, msg);
     assert.equal((await res.json()).error, msg);
-    assert.deepEqual([count('orders'), count('invitations')], before);
+    assert.deepEqual([count('orders'), ordered()], before);
   }
   assert.equal((await checkout({ promoCode: 'GHOST' })).status, 400);
 });
@@ -155,12 +159,12 @@ test('a cancelled order does not count against the limit', async () => {
   assert.equal((await checkout({ promoCode: 'SAVE10' })).status, 200);
 });
 
-test('two parallel checkouts with max_uses 1 create exactly one order and leave no stray invitation', async () => {
+test('two parallel checkouts with max_uses 1 create exactly one order and leave the other draft', async () => {
   addPromo({ max_uses: 1 });
   const results = await Promise.all([checkout({ promoCode: 'SAVE10' }), checkout({ promoCode: 'SAVE10' })]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   assert.equal((await results.find((r) => r.status === 409).json()).error, 'This promo code has reached its limit.');
-  assert.deepEqual([count('orders'), count('invitations'), count('order_events')], [1, 1, 1]);
+  assert.deepEqual([count('orders'), ordered(), count('order_events')], [1, 1, 1]);
 });
 
 test('alert and customer emails show the promo lines; order views return the fields', async () => {

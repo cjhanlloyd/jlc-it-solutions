@@ -8,7 +8,7 @@ import { emailAndRotateToken } from '../../../server/invitation-links';
 import { notify } from '../../../server/order-emails';
 import { newReference } from '../../../server/orders';
 import { activeProvider, loadPaymentSettings } from '../../../server/payments';
-import { guestFeatures, guestGift, manageFeature, manageFeatures, photoError, putPhoto, PHOTO_RE } from '../../../server/event-features';
+import { guestFeatures, guestGift, manageFeature, manageFeatures, photoError, putPhoto, PHOTO_RE, PREMIUM_KEYS } from '../../../server/event-features';
 import { guestPass, manageCheckin, newCheckinCode } from '../../../server/checkin';
 import { guestPhotoUpload, listGuestPhotos, mediaPreview, moderateGuestPhotos } from '../../../server/guest-photos';
 import { turnstileError } from '../../../server/turnstile';
@@ -311,13 +311,15 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   return json({ token, slug }, 201);
 }
 
+// Body: { draftToken, email, name, phone?, promoCode?, termsAccepted, turnstileToken }. Everything ordered comes from the
+// stored draft, re-checked here against its real package; a refusal names the editor tab to fix.
 async function checkout(context: EventContext<Env, any, any>, origin: string): Promise<Response> {
   const { request, env } = context;
   const settings = await loadPaymentSettings(env.DB);
   const provider = activeProvider(settings);
   if (provider.ready(settings)) return json({ error: 'Online ordering is paused while we update payment details. Please contact us.' }, 503);
 
-  const body: any = await request.json().catch(() => ({}));
+  const body: any = (await request.json().catch(() => null)) || {};
   const email = String(body.email ?? '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return json({ error: 'Please enter a valid email address.' }, 400);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -330,53 +332,44 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
 
   if (body.termsAccepted !== true) return json({ error: 'Please accept the terms to continue.' }, 400);
 
-  const design = await env.DB.prepare('SELECT * FROM products_designs WHERE slug = ? AND active = 1').bind(String(body.designSlug ?? '')).first<any>();
-  if (!design) return json({ error: 'That design is not available.' }, 400);
+  const inv = await env.DB.prepare("SELECT * FROM invitations WHERE manage_token_hash = ? AND status IN ('draft', 'pending', 'live')")
+    .bind(await sha256(String(body.draftToken ?? ''))).first<any>();
+  if (!inv) return NOT_FOUND();
+  const ORDERED = 'This invitation has already been ordered.';
+  if (inv.status !== 'draft') return json({ error: ORDERED }, 409);
 
-  // Only the key comes from the body; the amount always comes from the stored package.
-  const key = typeof body.packageKey === 'string' && body.packageKey.length <= 30 ? body.packageKey : undefined;
-  const pkg = pickPackage(packagesOf(design), key)!; // packagesOf always has a template
+  const refuse = (tab: 'details' | 'design' | 'photos' | 'features', error: string) => json({ error, tab }, 400);
+  const design = await env.DB.prepare('SELECT * FROM products_designs WHERE id = ? AND active = 1').bind(inv.design_id).first<any>();
+  const occasion = design && occasionOf(design.product_type);
+  if (!occasion) return refuse('design', 'That design is not available.');
+  // Never pickPackage here: a removed package must not be swapped for another one at another price
+  const pkg = packagesOf(design).find((p) => p.key === inv.package_key);
+  if (!pkg) return refuse('design', 'That package is not available.');
   const custom = pkg.kind === 'custom';
-  const notes = custom && typeof body.designerNotes === 'string' ? body.designerNotes.trim() : '';
-  if (custom && (!notes || notes.length > 1500)) return json({ error: "Please tell the designer what you'd like (up to 1,500 characters)." }, 400);
+  const notes = custom ? String(inv.designer_notes ?? '').trim() : '';
+  if (custom && !notes) return refuse('details', "Please tell the designer what you'd like (up to 1,500 characters).");
+  const tier: Tier = tierOf(pkg);
 
-  const tier: Tier = tierOf(pkg); // from the stored package only, never the body
-  const occasion = occasionOf(design.product_type);
-  if (!occasion) return json({ error: 'That design is not available.' }, 400);
-
-  const v = occasion.validateDetails(body.details);
-  if (v.ok === false) return json({ error: v.error }, 400);
+  const v = occasion.validateDetails(parse(inv.details, {}));
+  if (v.ok === false) return refuse('details', v.error);
   const details = v.details;
   // Not in validateDetails: admin sample dates would go stale
-  if (details.eventDate < todayUtc()) return json({ error: pastDate(occasion) }, 400);
+  if (details.eventDate < todayUtc()) return refuse('details', pastDate(occasion));
   const isPromo = occasion.productType === 'promo_page';
-  if (isPromo) { const e = endDateError(details.eventDate, todayUtc(), tier); if (e) return json({ error: e }, 400); }
+  if (isPromo) { const e = endDateError(details.eventDate, todayUtc(), tier); if (e) return refuse('details', e); }
 
-  const photos: unknown = body.photos ?? [];
-  if (!Array.isArray(photos)) return json({ error: 'Photos must be a list.' }, 400);
-  if (photos.length > photoLimit(tier)) return json({ error: `Too many photos (max ${photoLimit(tier)}).` }, 400);
-  for (const p of photos) {
-    const err = photoError(p);
-    if (err) return json({ error: err }, 400);
-  }
-  const ex = validateExtras(body.extras ?? {}, tier);
-  if ('error' in ex) return json({ error: ex.error }, 400);
-  const giftQr: unknown = body.giftQr ?? undefined;
-  if (giftQr !== undefined) {
-    const err = giftQrError(giftQr);
-    if (err) return json({ error: err }, 400);
-  }
-  const logo: unknown = body.logo ?? undefined;
-  if (logo !== undefined) {
-    const err = isPromo ? logoError(logo) : 'Only promo pages have a logo.';
-    if (err) return json({ error: err }, 400);
-  }
-  // cover.photo is an index into photos here; it becomes the photo's R2 key once stored
-  const sv = validateStyle(body.style, { photoCount: photos.length, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: false });
-  if ('error' in sv) return json({ error: sv.error }, 400);
-  const sch = schemeFor(design.color_schemes, body.colorScheme, sv.style);
-  if ('error' in sch) return json({ error: sch.error }, 400);
-  const { scheme } = sch;
+  // The images themselves were checked when they were saved; only the count depends on the package
+  const photos: string[] = parse(inv.photos, []) as string[];
+  if (photos.length > photoLimit(tier)) return refuse('photos', `Too many photos (max ${photoLimit(tier)}).`);
+  const extras: any = parse(inv.extras, {});
+  // A switched-off Premium feature left from before a downgrade holds no Premium content
+  if (tier !== 'premium') for (const k of PREMIUM_KEYS) if (extras[k] && extras[k].enabled !== true) delete extras[k];
+  const ex = validateExtras(extras, tier);
+  if ('error' in ex) return refuse('features', ex.error);
+  const sv = validateStyle(parse(inv.style, {}), { photoKeys: photos, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: !!inv.music_key });
+  if ('error' in sv) return refuse('design', sv.error);
+  const sch = schemeFor(design.color_schemes, (parse(inv.color_scheme, {}) as any).name, sv.style);
+  if ('error' in sch) return refuse('design', sch.error);
 
   const trackingToken = randomToken();
   const reference = newReference();
@@ -393,48 +386,39 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const total = pkg.priceCentavos - discount;
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => (b % 36).toString(36)).join('');
   const slug = makeSlug(occasion.slugBase(details), suffix);
-  // One transaction for customer, invitation, order and its first event. Rows before photos, so the R2 keys
-  // can use the real invitation id. The manage token is random and unused: delivery emails a fresh one.
+  // One transaction for customer, invitation, order and its first event. The invitation only moves if it is still
+  // the draft validated above (status, updated_at) and the promo code has a use left; the order follows that change.
+  // created_at becomes the purchase time: the promo end-date window counts from it.
   // shortcut: a reference collision (1 in ~887M per pair) fails the unique index → 500; retry if orders grow huge.
-  const [, inv, ord] = await env.DB.batch([
+  const [, moved, ord] = await env.DB.batch([
     env.DB.prepare('INSERT INTO customers (email, name, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name, phone = COALESCE(excluded.phone, phone)')
       .bind(email, name, phone || null),
-    env.DB.prepare("INSERT INTO invitations (design_id, slug, color_scheme, details, photos, status, event_date, manage_token_hash, tier, extras) VALUES (?, ?, ?, ?, '[]', 'pending', ?, ?, ?, ?)")
-      .bind(design.id, slug, JSON.stringify(scheme), JSON.stringify(details), details.eventDate, await sha256(randomToken()), tier, JSON.stringify(ex.extras)),
-    env.DB.prepare("INSERT INTO orders (product_id, customer_email, amount_centavos, status, terms_accepted_at, reference, customer_id, provider, payment_deadline, tracking_token_hash, updated_at, package_key, package_name, package_kind, designer_notes, promo_code, discount_centavos) SELECT last_insert_rowid(), ?, ?, 'pending_payment', ?, ?, (SELECT id FROM customers WHERE email = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ? IS NULL OR (SELECT max_uses FROM promo_codes WHERE code = ?) IS NULL OR (SELECT COUNT(*) FROM orders WHERE promo_code = ? AND status != 'cancelled') < (SELECT max_uses FROM promo_codes WHERE code = ?)")
-      .bind(email, total, now.toISOString(), reference, email, provider.key,
+    env.DB.prepare("UPDATE invitations SET status = 'pending', slug = ?, color_scheme = ?, details = ?, event_date = ?, tier = ?, extras = ?, created_at = ?, updated_at = ? WHERE id = ? AND status = 'draft' AND updated_at IS ? AND (? IS NULL OR (SELECT max_uses FROM promo_codes WHERE code = ?) IS NULL OR (SELECT COUNT(*) FROM orders WHERE promo_code = ? AND status != 'cancelled') < (SELECT max_uses FROM promo_codes WHERE code = ?))")
+      .bind(slug, JSON.stringify(sch.scheme), JSON.stringify(details), details.eventDate, tier, JSON.stringify(ex.extras), now.toISOString().slice(0, 19).replace('T', ' '), now.toISOString(), inv.id, inv.updated_at, promoCode, promoCode, promoCode, promoCode),
+    env.DB.prepare("INSERT INTO orders (product_id, customer_email, amount_centavos, status, terms_accepted_at, reference, customer_id, provider, payment_deadline, tracking_token_hash, updated_at, package_key, package_name, package_kind, designer_notes, promo_code, discount_centavos) SELECT ?, ?, ?, 'pending_payment', ?, ?, (SELECT id FROM customers WHERE email = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0")
+      .bind(inv.id, email, total, now.toISOString(), reference, email, provider.key,
         new Date(now.getTime() + settings.deadlineHours * 3_600_000).toISOString(), await sha256(trackingToken), now.toISOString(), pkg.key, pkg.name,
-        custom ? 'custom' : 'template', custom ? notes : null, promoCode, discount, promoCode, promoCode, promoCode, promoCode),
+        custom ? 'custom' : 'template', custom ? notes : null, promoCode, discount),
     env.DB.prepare("INSERT INTO order_events (order_id, at, actor, kind, from_status, to_status, note, visible) SELECT last_insert_rowid(), ?, 'customer', 'status', NULL, 'pending_payment', 'Order placed', 1 WHERE changes() > 0")
       .bind(now.toISOString()),
   ]);
-  const invitationId = inv.meta.last_row_id;
-  if (!ord.meta.changes) { // the promo code's limit was reached between the check and the insert: nothing else was created
-    await env.DB.prepare('DELETE FROM invitations WHERE id = ?').bind(invitationId).run();
-    return json({ error: PROMO_MESSAGE.used_up }, 409);
+  if (!moved.meta.changes) { // nothing was ordered: say what got there first
+    const cur = await env.DB.prepare('SELECT status, updated_at FROM invitations WHERE id = ?').bind(inv.id).first<any>();
+    const error = cur?.status !== 'draft' ? ORDERED : cur.updated_at !== inv.updated_at ? 'Your draft changed while ordering. Please check it and try again.' : PROMO_MESSAGE.used_up;
+    return json({ error }, 409);
   }
   const orderId = ord.meta.last_row_id;
 
-  const keys: string[] = [];
-  let giftKey: string | null = null;
-  let logoKey: string | null = null;
   let start;
   try {
-    for (const [n, p] of (photos as string[]).entries()) keys.push(await putPhoto(env, invitationId, n, p));
-    if (giftQr !== undefined) giftKey = await putPhoto(env, invitationId, 'gift', giftQr as string);
-    if (logo !== undefined) logoKey = await putPhoto(env, invitationId, 'logo', logo as string);
-    await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
-      .bind(JSON.stringify(keys), JSON.stringify(coverIndexToKey(sv.style, keys)), giftKey, logoKey, invitationId).run();
     start = await provider.start({ id: orderId, reference, amountCentavos: total, email, itemName: isPromo ? `Promo Page: ${design.name}` : `${occasion.label} invitation: ${design.name}` }, { env, origin });
     if (start.kind === 'redirect') await env.DB.prepare('UPDATE orders SET paymongo_checkout_id = ? WHERE id = ?').bind(start.providerRef, orderId).run();
   } catch (e) {
     console.error('checkout failed:', e instanceof Error ? e.message : e);
-    const doomed = [...keys, ...(giftKey ? [giftKey] : []), ...(logoKey ? [logoKey] : [])];
-    if (doomed.length) await env.PHOTOS.delete(doomed);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM order_events WHERE order_id = ?').bind(orderId),
       env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(orderId),
-      env.DB.prepare('DELETE FROM invitations WHERE id = ?').bind(invitationId),
+      env.DB.prepare("UPDATE invitations SET status = 'draft', slug = ?, created_at = ? WHERE id = ?").bind(inv.slug, inv.created_at, inv.id),
     ]);
     return json({ error: 'We could not place your order. Please try again in a moment.' }, 502);
   }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 import { promo } from '../shared/occasions/promo.ts';
 import { occasionForDetails } from '../shared/occasions/index.ts';
 import { endDateError, validateItem } from '../shared/promo-pages.ts';
@@ -123,7 +124,7 @@ beforeEach(() => {
 const ctx = (request) => ({ request, env: { DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 'turnstile-secret' }, waitUntil(p) { background.push(p); } });
 const call = (method, path, body, token) => invitations(ctx(new Request('https://shop.test' + path, {
   method, body: body === undefined ? undefined : JSON.stringify(body), headers: token === undefined ? {} : { 'X-Manage-Token': token } })));
-const checkout = (extra = {}) => call('POST', '/api/invitations/checkout', {
+const checkout = (extra = {}) => draftCheckout((path, body) => call('POST', path, body), {
   designSlug: 'noel', colorScheme: 'Red', email: 'biz@example.com', name: 'Juan', termsAccepted: true, turnstileToken: 'good-token',
   details: full(), photos: [], ...extra });
 const q = (s, ...a) => db.exec.prepare(s).all(...a);
@@ -149,7 +150,7 @@ test('checkout refuses a bad logo, a logo on an invitation, and an end date past
   assert.equal(late.status, 400);
   assert.match((await late.json()).error, /at most 45 days/);
   assert.equal((await checkout({ details: full({ eventDate: inDays(45) }) })).status, 200);
-  assert.equal(q('SELECT COUNT(*) AS n FROM invitations')[0].n, 1);
+  assert.equal(q("SELECT COUNT(*) AS n FROM invitations WHERE status != 'draft'")[0].n, 1);
 });
 
 test('premium package allows 75 days', async () => {

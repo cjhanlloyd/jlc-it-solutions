@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 const { onRequest: orders } = await bundle('functions/api/orders/[[path]].ts');
@@ -34,10 +35,11 @@ beforeEach(() => {
 const env = () => ({ DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 'x', JWT_SECRET: SECRET, PAYMONGO_WEBHOOK_SECRET: 'whsk' });
 const ctx = (request) => ({ request, env: env(), waitUntil() {} });
 const q = (sql) => db.exec.prepare(sql).all();
-const checkout = (extra = {}) => invitations(ctx(new Request('https://shop.test/api/invitations/checkout', { method: 'POST', body: JSON.stringify({
+const send = (path, body) => invitations(ctx(new Request('https://shop.test' + path, { method: 'POST', body: JSON.stringify(body) })));
+const checkout = (extra = {}) => draftCheckout(send, {
   designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'bride@example.com', name: 'Maria Cruz', termsAccepted: true, turnstileToken: 'good-token',
   details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra,
-}) })));
+});
 const placed = async (extra) => {
   const res = await checkout(extra);
   assert.equal(res.status, 200, await res.clone().text());
@@ -57,22 +59,29 @@ const approve = async (o) => {
 const status = (o) => q(`SELECT status FROM orders WHERE id = ${o.id}`)[0].status;
 
 test('custom checkout without notes, blank notes or notes over 1,500 → 400, nothing created', async () => {
-  for (const designerNotes of [undefined, '', '   ', 42, 'x'.repeat(1501)]) {
+  for (const designerNotes of [undefined, '', '   ']) {
     const res = await checkout({ packageKey: 'bespoke', designerNotes });
     assert.equal(res.status, 400, String(designerNotes));
-    assert.deepEqual(await res.json(), { error: NOTES_ERR });
+    assert.deepEqual(await res.json(), { error: NOTES_ERR, tab: 'details' });
   }
+  // wrong type and too long never reach checkout: the draft refuses them
+  for (const designerNotes of [42, 'x'.repeat(1501)]) assert.equal((await checkout({ packageKey: 'bespoke', designerNotes })).status, 400);
   assert.equal(q('SELECT * FROM orders').length, 0);
 });
 
 test('custom checkout with notes → custom order at the stored custom price, notes trimmed', async () => {
-  await placed({ packageKey: 'bespoke', designerNotes: `  ${'n'.repeat(1500)}  `, amountCentavos: 1 });
+  await placed({ packageKey: 'bespoke', designerNotes: `  ${'n'.repeat(1496)}  `, amountCentavos: 1 });
   const [o] = q('SELECT package_kind, designer_notes, amount_centavos, package_key FROM orders');
-  assert.deepEqual({ ...o }, { package_kind: 'custom', designer_notes: 'n'.repeat(1500), amount_centavos: 500000, package_key: 'bespoke' });
+  assert.deepEqual({ ...o }, { package_kind: 'custom', designer_notes: 'n'.repeat(1496), amount_centavos: 500000, package_key: 'bespoke' });
 });
 
 test('template checkout ignores designerNotes (stored NULL, kind template)', async () => {
-  await placed({ designerNotes: 'please make it pink' });
+  // notes left on the draft from a custom package it no longer has
+  const { token } = await (await send('/api/invitations/draft', { designSlug: 'classic-elegance', turnstileToken: 'good-token',
+    seed: { details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } } } })).json();
+  db.exec.exec("UPDATE invitations SET designer_notes = 'please make it pink'");
+  const res = await send('/api/invitations/checkout', { draftToken: token, email: 'bride@example.com', name: 'Maria Cruz', termsAccepted: true, turnstileToken: 'good-token' });
+  assert.equal(res.status, 200);
   assert.deepEqual({ ...q('SELECT package_kind, designer_notes FROM orders')[0] }, { package_kind: 'template', designer_notes: null });
 });
 

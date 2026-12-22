@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 
@@ -176,7 +177,7 @@ test('reserve checks Turnstile, the name, the rate limit, the invitation and the
 test('checkout accepts attire extras, stores them, and rejects bad or Premium-only ones', async () => {
   db.exec.exec("UPDATE payment_settings SET gcash_account_name = 'JLC', gcash_number = '0917', qr_key = 'settings/qr.png'");
   const body = (extras) => ({ designSlug: 'classic', colorScheme: 'Blush', email: 'b@example.com', name: 'Maria', termsAccepted: true, turnstileToken: 'good-token', details, photos: [PNG], extras });
-  const post = (b) => call('POST', '/api/invitations/checkout', b);
+  const post = (b) => draftCheckout((path, body) => call('POST', path, body), b);
   const ok = await post(body({ attire: { motif: 'Garden', palette: ['#d8a7b1'], notes: 'Formal' } }));
   assert.equal(ok.status, 200);
   const row = q('SELECT extras FROM invitations ORDER BY id DESC LIMIT 1')[0];

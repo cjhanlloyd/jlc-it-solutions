@@ -13,7 +13,7 @@ const parse = (s: string, fallback: unknown) => { try { return JSON.parse(s); } 
 
 // Rule: Standard invitations never expose or keep Premium extras. The organiser GET and the guest payload omit them,
 // and a save drops Premium keys that merely repeat the stored value (a client resending the whole object); new ones are rejected.
-const PREMIUM_KEYS = ['guestPhotos', 'booth', 'checkin'] as const;
+export const PREMIUM_KEYS = ['guestPhotos', 'booth', 'checkin'] as const;
 
 export const guestPhotosOn = (inv: any) => tierOf(inv) === 'premium' && parse(inv.extras, {})?.guestPhotos?.enabled === true;
 const GUEST_PHOTOS_SHOWN = 200;

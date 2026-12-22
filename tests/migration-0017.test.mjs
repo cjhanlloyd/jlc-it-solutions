@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1, makeR2, applyMigration } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: pub } = await bundle('functions/api/invitations/[[path]].ts');
 globalThis.fetch = async (url) => {
@@ -57,8 +58,8 @@ test('checkout of a Standard design charges 29900', async () => {
   r2.map.set('settings/qr.png', { body: 'qr', bytes: new Uint8Array([1]), httpMetadata: { contentType: 'image/png' } });
   const body = { designSlug: 'garden-wedding', packageKey: 'standard', colorScheme: 'Sage Garden', email: 'a@example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
     turnstileToken: 'good-token', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } } };
-  const res = await pub({ request: new Request('https://shop.test/api/invitations/checkout', { method: 'POST', body: JSON.stringify(body) }),
-    env: { DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 's', JWT_SECRET: 'j' }, waitUntil() {} });
+  const res = await draftCheckout((path, b) => pub({ request: new Request('https://shop.test' + path, { method: 'POST', body: JSON.stringify(b) }),
+    env: { DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 's', JWT_SECRET: 'j' }, waitUntil() {} }), body);
   assert.equal(res.status, 200);
   assert.equal(db.exec.prepare('SELECT amount_centavos FROM orders').get().amount_centavos, 29900);
 });

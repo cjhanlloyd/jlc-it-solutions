@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 const { onRequest: orders } = await bundle('functions/api/orders/[[path]].ts');
@@ -41,7 +42,7 @@ const checkoutBody = (extra = {}) => ({
   designSlug: 'classic-elegance', colorScheme: 'Blush', email: 'Bride@Example.com', name: 'Maria Cruz', phone: '0917', termsAccepted: true,
   turnstileToken: 'good-token', details: { partner1: 'Maria', partner2: 'Juan', eventDate: '2027-06-12', ceremony: { name: 'St. Joseph' } }, ...extra,
 });
-const checkout = async (extra) => invitations(ctx(req('/api/invitations/checkout', { method: 'POST', body: checkoutBody(extra) })));
+const checkout = async (extra) => draftCheckout((path, body) => invitations(ctx(req(path, { method: 'POST', body }))), checkoutBody(extra));
 const placed = async (extra) => {
   const res = await checkout(extra);
   assert.equal(res.status, 200);
@@ -58,7 +59,8 @@ test('checkout with GCash not set up → 503 and nothing created', async () => {
   const res = await checkout();
   assert.equal(res.status, 503);
   assert.deepEqual(await res.json(), { error: 'Online ordering is paused while we update payment details. Please contact us.' });
-  for (const t of ['orders', 'invitations', 'customers', 'order_events']) assert.equal(q(`SELECT * FROM ${t}`).length, 0, t);
+  for (const t of ['orders', 'customers', 'order_events']) assert.equal(q(`SELECT * FROM ${t}`).length, 0, t);
+  assert.equal(q('SELECT status FROM invitations')[0].status, 'draft');
 });
 
 test('checkout needs a name of up to 80 characters', async () => {
@@ -277,7 +279,7 @@ test('checkout with a custom package and no designer notes → 400, nothing crea
   withPackages();
   const res = await checkout({ packageKey: 'bespoke' });
   assert.equal(res.status, 400);
-  assert.deepEqual(await res.json(), { error: "Please tell the designer what you'd like (up to 1,500 characters)." });
+  assert.deepEqual(await res.json(), { error: "Please tell the designer what you'd like (up to 1,500 characters).", tab: 'details' });
   assert.equal(q('SELECT * FROM orders').length, 0);
 });
 

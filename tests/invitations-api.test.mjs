@@ -8,6 +8,7 @@ import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { validateDetails as validateWeddingDetails } from '../shared/occasions/wedding.ts';
 const validateRaw = (d) => validateWeddingDetails(d).ok;
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 
@@ -49,6 +50,7 @@ const env = () => ({ DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 'turnstile-secret
 const ctx = (request) => ({ request, env: env(), waitUntil(p) { background.push(p); } });
 const get = (path) => invitations(ctx(new Request('https://shop.test' + path)));
 const post = (path, body) => invitations(ctx(new Request('https://shop.test' + path, { method: 'POST', body: JSON.stringify(body) })));
+const order = (body) => draftCheckout(post, body);
 const call = (method, path, body, token) => invitations(ctx(new Request('https://shop.test' + path, {
   method, body: body === undefined ? undefined : JSON.stringify(body), headers: token === undefined ? {} : { 'X-Manage-Token': token } })));
 const q = (sql, ...a) => db.exec.prepare(sql).all(...a);
@@ -91,19 +93,19 @@ test('designs lists active designs with public fields only', async () => {
 
 // --- Checkout validation (the GCash success path is in orders-api.test.mjs) ---
 test('checkout without termsAccepted → 400', async () => {
-  const res = await post('/api/invitations/checkout', goodCheckout({ termsAccepted: undefined }));
+  const res = await order(goodCheckout({ termsAccepted: undefined }));
   assert.equal(res.status, 400);
   assert.equal(q('SELECT * FROM orders').length, 0);
 });
 
 test('checkout with a bad Turnstile token → 400', async () => {
-  const res = await post('/api/invitations/checkout', goodCheckout({ turnstileToken: 'bad' }));
+  const res = await order(goodCheckout({ turnstileToken: 'bad' }));
   assert.equal(res.status, 400);
   assert.equal(q('SELECT * FROM orders').length, 0);
 });
 
 test('checkout ignores amount in the body and charges the DB price; photos go to inv/<id>/', async () => {
-  const res = await post('/api/invitations/checkout', goodCheckout({ amount: 1, amountCentavos: 1 }));
+  const res = await order(goodCheckout({ amount: 1, amountCentavos: 1 }));
   assert.equal(res.status, 200);
   assert.equal(q('SELECT amount_centavos FROM orders')[0].amount_centavos, 99900);
   const i = inv();
@@ -116,23 +118,23 @@ test('checkout ignores amount in the body and charges the DB price; photos go to
 });
 
 test('checkout with 7 photos → 400', async () => {
-  const res = await post('/api/invitations/checkout', goodCheckout({ photos: Array(7).fill(PNG) }));
+  const res = await order(goodCheckout({ photos: Array(7).fill(PNG) }));
   assert.equal(res.status, 400);
   assert.equal(r2.map.size, 0);
 });
 
 test('checkout rejects non-image data URLs and unknown color schemes', async () => {
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ photos: ['data:text/html;base64,PGI+'] }))).status, 400);
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ colorScheme: 'Neon' }))).status, 400);
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ designSlug: 'hidden' }))).status, 400);
+  assert.equal((await order(goodCheckout({ photos: ['data:text/html;base64,PGI+'] }))).status, 400);
+  assert.equal((await order(goodCheckout({ colorScheme: 'Neon' }))).status, 400);
+  assert.equal((await order(goodCheckout({ designSlug: 'hidden' }))).status, 400);
   assert.equal(q('SELECT * FROM invitations').length, 0);
 });
 
 test('checkout with a past wedding date → 400, nothing created', async () => {
-  const res = await post('/api/invitations/checkout', goodCheckout({ details: { ...weddingDetails, eventDate: '2020-01-01' } }));
+  const res = await order(goodCheckout({ details: { ...weddingDetails, eventDate: '2020-01-01' } }));
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /past/);
-  assert.equal(q('SELECT * FROM invitations').length, 0);
+  assert.equal(q("SELECT * FROM invitations WHERE status != 'draft'").length, 0);
 });
 
 // --- Manage, RSVP, resend ---
@@ -306,21 +308,21 @@ test('designs list hides unknown occasions', async () => {
 });
 
 test('birthday checkout stores birthday details and slug', async () => {
-  const res = await post('/api/invitations/checkout', bdayCheckout());
+  const res = await order(bdayCheckout());
   assert.equal(res.status, 200);
   assert.equal(JSON.parse(inv().details).celebrant, 'Mia');
   assert.match(inv().slug, /^mia-7th-birthday-[a-z0-9]+$/);
 });
 
 test('birthday checkout with wedding details → 400; unknown-occasion design → 400; birthday past date wording', async () => {
-  let res = await post('/api/invitations/checkout', bdayCheckout({ details: weddingDetails }));
+  let res = await order(bdayCheckout({ details: weddingDetails }));
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /Celebrant/);
-  res = await post('/api/invitations/checkout', goodCheckout({ designSlug: 'baptism' }));
+  res = await order(goodCheckout({ designSlug: 'baptism' }));
   assert.equal(res.status, 400);
-  res = await post('/api/invitations/checkout', bdayCheckout({ details: { ...bdayDetails, eventDate: '2020-01-01' } }));
+  res = await order(bdayCheckout({ details: { ...bdayDetails, eventDate: '2020-01-01' } }));
   assert.equal((await res.json()).error, 'The party date cannot be in the past.');
-  assert.equal(q('SELECT * FROM invitations').length, 0);
+  assert.equal(q("SELECT * FROM invitations WHERE status != 'draft'").length, 0);
 });
 
 test('birthday manage: renaming the celebrant → 400 with the birthday message; manage JSON has productType', async () => {
@@ -381,21 +383,21 @@ const nothingStored = () => {
 };
 
 test('checkout without a style stores {} and the named scheme, as before', async () => {
-  assert.equal((await post('/api/invitations/checkout', goodCheckout())).status, 200);
+  assert.equal((await order(goodCheckout())).status, 200);
   assert.deepEqual(style(), {});
   assert.deepEqual(JSON.parse(inv().color_scheme), JSON.parse(SCHEMES)[0]);
 });
 
 test('checkout stores the style with the cover index turned into its R2 key', async () => {
   const s = { v: 1, font: 'modern', cover: { photo: 1, ...COVER } };
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ photos: [PNG, JPG], style: s }))).status, 200);
+  assert.equal((await order(goodCheckout({ photos: [PNG, JPG], style: s }))).status, 200);
   assert.deepEqual(JSON.parse(inv().photos), ['inv/1/0.png', 'inv/1/1.jpg']);
   assert.deepEqual(style(), { v: 1, font: 'modern', cover: { photo: 'inv/1/1.jpg', ...COVER } });
 });
 
 test("checkout with colorScheme 'Custom' stores 'Custom' with the derived colours and keeps style.colors", async () => {
   const colors = { primary: '#336699', accent: '#d4af37' };
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ colorScheme: 'Custom', style: { v: 1, colors } }))).status, 200);
+  assert.equal((await order(goodCheckout({ colorScheme: 'Custom', style: { v: 1, colors } }))).status, 200);
   const scheme = JSON.parse(inv().color_scheme);
   assert.equal(scheme.name, 'Custom');
   assert.equal(scheme.accent, '#d4af37');
@@ -423,7 +425,7 @@ test('checkout: every invalid style → 400 and nothing stored', async () => {
     { style: 'dark' },
   ];
   for (const extra of bad) {
-    const res = await post('/api/invitations/checkout', goodCheckout(extra));
+    const res = await order(goodCheckout(extra));
     assert.equal(res.status, 400, JSON.stringify(extra));
     nothingStored();
   }
@@ -547,21 +549,21 @@ test('guest API returns style with the cover as an index into its photos list; {
 const manage = (extra) => call('POST', '/api/invitations/manage', { ...editBody(), ...extra }, TOKEN);
 
 test('checkout stores the gift QR at inv/<id>/gift.<ext>; without one gift_qr stays NULL', async () => {
-  assert.equal((await post('/api/invitations/checkout', goodCheckout({ giftQr: PNG }))).status, 200);
+  assert.equal((await order(goodCheckout({ giftQr: PNG }))).status, 200);
   assert.equal(inv().gift_qr, 'inv/1/gift.png');
   assert.ok(r2.map.has('inv/1/gift.png'));
   assert.ok(!JSON.parse(inv().photos).includes('inv/1/gift.png'));
 });
 
 test('checkout without a gift QR leaves gift_qr NULL', async () => {
-  assert.equal((await post('/api/invitations/checkout', goodCheckout())).status, 200);
+  assert.equal((await order(goodCheckout())).status, 200);
   assert.equal(inv().gift_qr, null);
 });
 
 test('checkout with a bad gift QR → 400 with a clear message and nothing stored', async () => {
   for (const [giftQr, msg] of [['data:text/html;base64,PGI+', 'Gift QR code must be a JPEG, PNG or WebP image.'], [42, 'Gift QR code must be a JPEG, PNG or WebP image.'],
     ['data:image/png;base64,' + 'A'.repeat(3_000_000), 'The gift QR code is too large.']]) {
-    const res = await post('/api/invitations/checkout', goodCheckout({ giftQr }));
+    const res = await order(goodCheckout({ giftQr }));
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error, msg);
   }
@@ -647,7 +649,7 @@ const editedDebut = () => ({ ...toDebutDraft(DEBUT_DETAILS), roses: 'Ana\nBea', 
 test('checkout and manage save a wedding entourage typed as text, stored as lists', async () => {
   const posted = checkWeddingDraft(editedWedding());
   assert.equal(posted.ok, true);
-  const res = await post('/api/invitations/checkout', goodCheckout({ details: posted.details }));
+  const res = await order(goodCheckout({ details: posted.details }));
   assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   assert.deepEqual(JSON.parse(inv().details).entourage, ENT_LIST);
   sql("UPDATE invitations SET status = 'live' WHERE id = 1");
@@ -666,7 +668,7 @@ test('checkout and manage save debut traditions typed as text, including the cot
   sql("INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type) VALUES (5, 'blush-debut', 'Blush', 'blush', 99900, ?, 1, 0, 'debut_invitation')", SCHEMES);
   const posted = checkDebutDraft(editedDebut());
   assert.equal(posted.ok, true);
-  const res = await post('/api/invitations/checkout', goodCheckout({ designSlug: 'blush-debut', details: posted.details }));
+  const res = await order(goodCheckout({ designSlug: 'blush-debut', details: posted.details }));
   assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   const d = JSON.parse(inv().details);
   assert.deepEqual([d.roses, d.cotillion], [['Ana', 'Bea'], ['Paolo', 'Miguel']]);
@@ -690,7 +692,7 @@ test('a debut typed in the studio checks out and saves once its draft is checked
   const checked = checkDebutDraft(draft);
   assert.equal(checked.ok, true);
   sql("INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type) VALUES (5, 'blush-debut', 'Blush', 'blush', 99900, ?, 1, 0, 'debut_invitation')", SCHEMES);
-  const res = await post('/api/invitations/checkout', goodCheckout({ designSlug: 'blush-debut', details: checked.details }));
+  const res = await order(goodCheckout({ designSlug: 'blush-debut', details: checked.details }));
   assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   assert.deepEqual(JSON.parse(inv().details).roses, ['Ana', 'Bea']);
   sql("UPDATE invitations SET status = 'live', manage_token_hash = ? WHERE id = 1", hash(TOKEN));

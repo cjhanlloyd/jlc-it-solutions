@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
+import { draftCheckout } from './helpers/checkout.mjs';
 
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
 const { onRequestGet: photoRoute } = await bundle('functions/photos/[[key]].ts', 'photo.mjs');
@@ -36,7 +37,7 @@ beforeEach(() => {
 const ctx = (request) => ({ request, env: { DB: db, PHOTOS: r2, TURNSTILE_SECRET_KEY: 's' }, waitUntil() {} });
 const call = (method, path, body, token) => invitations(ctx(new Request('https://shop.test' + path, {
   method, body: body === undefined ? undefined : JSON.stringify(body), headers: token ? { 'X-Manage-Token': token } : {} })));
-const checkout = (design, extra = {}) => call('POST', '/api/invitations/checkout', {
+const checkout = (design, extra = {}) => draftCheckout((path, body) => call('POST', path, body), {
   designSlug: design, colorScheme: 'Blush', email: 'a@b.com', name: 'Maria', termsAccepted: true, turnstileToken: 'good-token', details, photos: [PNG], ...extra });
 const q = (s, ...a) => db.exec.prepare(s).all(...a);
 const count = (t) => q(`SELECT COUNT(*) AS n FROM ${t}`)[0].n;
