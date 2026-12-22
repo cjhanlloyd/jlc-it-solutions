@@ -7,13 +7,21 @@ const MAGIC: Record<string, (b: Uint8Array) => boolean> = {
   webp: (b) => String.fromCharCode(...b.subarray(0, 4)) === 'RIFF' && String.fromCharCode(...b.subarray(8, 12)) === 'WEBP',
 };
 
+// A plain loop: Uint8Array.from with a callback is ~30x slower and pushed MB-sized uploads past the Worker CPU limit (error 1102)
+export function base64Bytes(b64: string): Uint8Array {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
 // 'type' = not a JPEG, PNG or WebP data URL; 'size' = decoded over maxBytes.
 export function decodeImage(image: unknown, maxBytes: number): { type: 'jpeg' | 'png' | 'webp'; ext: string; bytes: Uint8Array } | 'type' | 'size' {
   const m = typeof image === 'string' ? DATA_URL_RE.exec(image) : null;
   if (!m) return 'type';
   // Checked before decoding so an oversized upload is not decoded at all
   if (m[2].length * 3 / 4 > maxBytes + 2) return 'size';
-  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const bytes = base64Bytes(m[2]);
   if (bytes.length > maxBytes) return 'size';
   if (!MAGIC[m[1]](bytes)) return 'type';
   const type = m[1] as 'jpeg' | 'png' | 'webp';

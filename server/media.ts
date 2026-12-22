@@ -1,4 +1,4 @@
-import { decodeImage } from './images';
+import { base64Bytes, decodeImage } from './images';
 
 // Portal-managed public images (designs, testimonials, brand) live under media/ in the shared PHOTOS bucket.
 const MAX_BYTES = 2_000_000;
@@ -28,7 +28,7 @@ export async function putAudio(photos: R2Bucket, dataUrl: unknown): Promise<{ ke
   if (!m) return { error: 'Upload an MP3 file' };
   // Size from the base64 length, before decoding
   if (Math.floor((m[1].length * 3) / 4) > MAX_AUDIO_BYTES) return { error: 'Audio must be 8 MB or smaller' };
-  const bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+  const bytes = base64Bytes(m[1]);
   if (audioType(bytes) !== 'mp3') return { error: 'Upload an MP3 file' };
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   const key = `media/music/${Date.now()}-${rand}.mp3`;

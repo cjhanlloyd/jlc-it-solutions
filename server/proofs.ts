@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 // Design proofs for custom orders: decode an uploaded file, store it in R2, list and stream proofs.
 // Keys live under proofs/, which /photos and /media never serve.
-import { decodeImage } from './images';
+import { base64Bytes, decodeImage } from './images';
 import { sqlUtcToIso } from './orders';
 import { SECURITY_HEADERS } from './security-headers';
 
@@ -17,7 +17,7 @@ export function decodeProof(input: unknown): Proof | 'type' | 'size' {
     return typeof img === 'string' ? img : { bytes: img.bytes, contentType: `image/${img.type}`, ext: img.ext };
   }
   if (m[1].length * 3 / 4 > PROOF_BYTES + 2) return 'size';
-  const bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+  const bytes = base64Bytes(m[1]);
   if (bytes.length > PROOF_BYTES) return 'size';
   if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') return 'type';
   return { bytes, contentType: 'application/pdf', ext: 'pdf' };
