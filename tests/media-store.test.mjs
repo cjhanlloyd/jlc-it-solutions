@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './helpers/bundle.mjs';
 
+const { legacyDraft, clearLegacy, legacySeed } = await bundle('src/invitations/studio/draft.ts');
 const { saveMedia, loadMedia, tagOrder, clearOrder, clearSlug, paidForStudio, withTimeout, lateRestore } = await bundle('src/invitations/studio/media-store.ts');
 
 let data, failPut;
@@ -142,4 +143,73 @@ test('lateRestore uses stored media only if the customer has added no photos mea
   assert.equal(lateRestore(m, []), m);
   assert.equal(lateRestore(m, ['mine']), null);
   assert.equal(lateRestore(null, []), null);
+});
+
+// Drafts the old customiser left in the browser: text in sessionStorage, photos in IndexedDB.
+const session = () => {
+  const m = new Map();
+  globalThis.sessionStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  return m;
+};
+const stored = (slug, extra = {}) => JSON.stringify({ slug, draft: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern' }, email: '', hadPhotos: true, attire: { motif: 'Garden' }, gallery: 'masonry', ...extra });
+
+test('legacyDraft joins the session text with the photos kept on the device', async () => {
+  session().set('jlc_inv_draft:wed', stored('wed'));
+  await saveMedia('wed', media);
+  assert.deepEqual(await legacyDraft('wed'), {
+    draftForm: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern' }, attire: { motif: 'Garden' }, gallery: 'masonry',
+    photos: media.photos, giftQr: 'data:qr', logo: 'data:logo', cover: media.cover,
+  });
+  assert.equal(await legacyDraft('other'), null);
+});
+
+test('legacyDraft reads either half alone, and the order-tagged text when the session is gone', async () => {
+  const s = session();
+  s.set('jlc_inv_draft:text', stored('text'));
+  assert.deepEqual((await legacyDraft('text')).photos, []);
+  await saveMedia('wed', media);
+  assert.equal((await legacyDraft('wed')).draftForm, undefined);
+  await tagOrder('wed', 'JLC-1', stored('wed'));
+  assert.equal((await legacyDraft('wed')).draftForm.partner1, 'Maria');
+  s.set('jlc_inv_draft:bad', '{not json');
+  assert.equal(await legacyDraft('bad'), null);
+  delete globalThis.sessionStorage; // private mode: photos still come back
+  assert.equal((await legacyDraft('wed')).photos.length, 2);
+});
+
+test('clearLegacy removes this work, its copies under other designs, and its photos, nothing else', async () => {
+  const s = session();
+  s.set('jlc_inv_draft:wed', stored('wed'));
+  s.set('jlc_inv_draft:garden', stored('garden')); // the same work, after switching design
+  s.set('jlc_inv_draft:debut', stored('debut', { draft: { name: 'Ana' } }));
+  await saveMedia('wed', media);
+  await clearLegacy('wed');
+  assert.deepEqual([...s.keys()], ['jlc_inv_draft:debut']);
+  assert.equal(await legacyDraft('wed'), null);
+});
+
+const form = { toDraft: (d = {}) => ({ partner1: '', ...d }), check: (d) => ({ ok: true, details: { partner1: d.partner1 } }) };
+const old = { draftForm: { partner1: 'Maria' }, scheme: 'Sage', style: { v: 1, font: 'modern', intro: false }, attire: { motif: ' Garden ' }, gallery: 'masonry', photos: media.photos, giftQr: 'data:qr', logo: null, cover: media.cover };
+
+test('legacySeed carries everything the tier allows', () => {
+  assert.deepEqual(legacySeed(old, form, 'standard', 0), {
+    seed: {
+      details: { partner1: 'Maria' }, draftForm: { partner1: 'Maria' }, colorScheme: 'Sage', style: { v: 1, font: 'modern', cover: media.cover },
+      extras: { attire: { motif: 'Garden' }, gallery: { layout: 'masonry' } }, photos: media.photos, giftQr: 'data:qr',
+    },
+    dropped: [],
+  });
+  const many = legacySeed({ ...old, photos: Array(8).fill('data:a'), cover: { ...media.cover, photo: 7 } }, form, 'standard', 0);
+  assert.equal(many.seed.photos.length, 6);
+  assert.equal(many.seed.style.cover, undefined);
+  assert.deepEqual(many.dropped, ['some photos']);
+});
+
+test('legacySeed leaves out one more part each time the server refuses it', () => {
+  const keys = (level) => Object.keys(legacySeed(old, form, 'standard', level).seed).sort();
+  assert.deepEqual(keys(1), ['details', 'draftForm', 'giftQr', 'photos']);
+  assert.deepEqual(keys(2), ['colorScheme', 'details', 'draftForm', 'extras', 'style']);
+  assert.deepEqual(keys(3), ['details', 'draftForm']);
+  assert.deepEqual(keys(4), []);
+  assert.deepEqual(legacySeed(old, form, 'standard', 4).dropped, ['your details', 'your design choices', 'your photos']);
 });

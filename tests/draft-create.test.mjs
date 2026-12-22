@@ -6,6 +6,7 @@ import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
 
 const { onRequest } = await bundle('functions/api/invitations/[[path]].ts');
+const { legacySeed } = await bundle('src/invitations/studio/draft.ts');
 
 globalThis.fetch = async (url, init) => {
   if (String(url).includes('/turnstile/v0/siteverify')) return Response.json({ success: new URLSearchParams(init.body).get('response') === 'good-token' });
@@ -103,4 +104,13 @@ test('a failed upload removes the row and the photos already stored', async (t) 
   r2.put = async (key, ...a) => { if (key.endsWith('/1.png')) throw new Error('R2 down'); return put(key, ...a); };
   assert.equal((await start({ seed: { photos: [PNG, PNG] } })).status, 500);
   nothingLeft();
+});
+
+test('the old customiser work, as the editor seeds it, is accepted', async () => {
+  const cover = { photo: 0, x: 50, y: 40, zoom: 1, tone: 'dark', strength: 0.35, fade: false };
+  const old = { draftForm: { partner1: 'Maria' }, scheme: 'Blush', style: { v: 1, font: 'modern', intro: false }, attire: { motif: 'Garden', palette: [], notes: '' }, gallery: 'masonry', photos: [PNG], giftQr: PNG, logo: null, cover };
+  const { seed } = legacySeed(old, { toDraft: (d) => d, check: () => ({ ok: false }) }, 'standard', 0);
+  assert.equal((await start({ seed })).status, 201);
+  const [row] = rows();
+  assert.deepEqual([JSON.parse(row.photos).length, JSON.parse(row.extras).gallery.layout, JSON.parse(row.style).font], [1, 'masonry', 'modern']);
 });

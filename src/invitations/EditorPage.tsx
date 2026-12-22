@@ -24,6 +24,7 @@ import PreviewOpening from './studio/PreviewOpening';
 import { useTracks } from './studio/PremiumExtras';
 import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
 import { switchTo } from './studio/review';
+import { clearLegacy, legacyDraft, legacySeed, type LegacyDraft } from './studio/draft';
 import AttireTab, { type AttirePhoto } from './features/AttireTab';
 import GiftsTab, { type GiftItem } from './features/GiftsTab';
 import ScheduleTab from './features/ScheduleTab';
@@ -116,6 +117,9 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const turnstileRef = React.useRef(turnstile);
   turnstileRef.current = turnstile;
   const keyOf = React.useRef(new Map<string, string[]>()); // data URL → the keys the server stored it under
+  const [legacy, setLegacy] = React.useState<LegacyDraft | null>(null); // the old customiser's work, until the customer answers
+  const [carry, setCarry] = React.useState<number | null>(null); // carrying it over: how many times the server refused it
+  const carrying = React.useRef(false);
 
   const loaded = typeof data === 'object' && data !== null ? data : null;
   const stage = loaded?.stage;
@@ -189,6 +193,9 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
         if (!des || !formOf(des.productType)) return setData('missing');
         document.title = `Customise ${des.name} | JLC Solutions`;
         d = newDraft(des, new URLSearchParams(window.location.search).get('package'));
+        const old = await legacyDraft(slug!);
+        if (!alive) return;
+        setLegacy(old);
       }
       adoptLoaded(d);
     })();
@@ -201,7 +208,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const schemes: Scheme[] = (stage === 'draft' && design ? design.colorSchemes : loaded?.design.colorSchemes?.length ? loaded.design.colorSchemes : loaded ? [loaded.colorScheme] : []) as Scheme[];
   const base = schemes.find((s) => s.name === scheme) ?? loaded?.colorScheme ?? schemes[0];
   const chosen = scheme === 'Custom' && style.colors && base ? { ...base, name: 'Custom' } : base;
-  const editable = !!loaded && loaded.lock !== 'all' && !!draft;
+  const editable = !!loaded && loaded.lock !== 'all' && !!draft && !legacy; // editing waits for the answer about earlier work
 
   // Every saved field as it is now; useAutosave sends the ones that changed
   const payload: Changes = {
@@ -252,6 +259,41 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     ...('giftQr' in body ? { giftQr: one(body.giftQr) } : {}), ...('logo' in body ? { logo: one(body.logo) } : {}),
   });
 
+  function startDraft(token: string) {
+    authRef.current = { 'X-Manage-Token': token };
+    setDraftToken(token);
+    if (slug) remember(slug, token);
+    window.history.replaceState(window.history.state, '', `/edit#${encodeURIComponent(token)}`);
+  }
+
+  // The old customiser's work becomes a new draft. A refused seed is sent again without the refused part,
+  // once the anti-spam widget has a fresh token; the browser copy goes only once all of it is on the server.
+  React.useEffect(() => {
+    if (carry === null || carrying.current || !turnstile.token || !legacy || !form || !pkg) return;
+    carrying.current = true;
+    const fail = (msg: string) => { setCarry(null); setNotice(msg); };
+    (async () => {
+      const { seed, dropped } = legacySeed(legacy, form, tier, carry);
+      const res = await fetch('/api/invitations/draft', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ turnstileToken: turnstile.token, designSlug, packageKey: pkg.key, seed }),
+      });
+      turnstile.reset(); // single use
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 400 && carry < 4 && !/anti-spam/i.test(body.error)) return setCarry(carry + 1);
+      if (!res.ok) return fail(body.error || 'Something went wrong. Please try again.');
+      startDraft(body.token);
+      if (!dropped.length) await clearLegacy(slug!);
+      const got = await fetch('/api/invitations/manage', { headers: authRef.current! }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!got) return window.location.reload(); // the address is the new draft's now
+      adoptLoaded(got);
+      setLegacy(null);
+      setCarry(null);
+      if (dropped.length) setNotice(`We could not bring over ${dropped.join(' and ')}. Please add them again.`);
+    })().catch(() => fail('We could not reach the server. Please check your connection and try again.'))
+      .finally(() => { carrying.current = false; });
+  }, [carry, turnstile.token]);
+
   async function createDraft(changes: Changes): Promise<Response> {
     const token = turnstileRef.current.token;
     if (!token) return json(503, { error: 'Waiting for the anti-spam check…' });
@@ -263,11 +305,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     });
     turnstileRef.current.reset(); // single use
     if (!res.ok) return res;
-    const { token: draft } = await res.clone().json();
-    authRef.current = { 'X-Manage-Token': draft };
-    setDraftToken(draft);
-    if (slug) remember(slug, draft);
-    window.history.replaceState(window.history.state, '', `/edit#${encodeURIComponent(draft)}`);
+    startDraft((await res.clone().json()).token);
     // The stored photo keys, so later saves keep them instead of uploading again
     const got = await fetch('/api/invitations/manage', { headers: authRef.current }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (got) { adopt(seed, got); setData((d) => (typeof d === 'object' && d ? { ...d, slug: got.slug } : d)); }
@@ -435,6 +473,15 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
               {autosave.state === 'error' && <button type="button" onClick={autosave.retry} className="font-bold text-slate-900 underline cursor-pointer">Retry</button>}
             </div>
           )}
+          {legacy && (
+            <Alert kind="info">
+              <p>We found your earlier work. Continue with it?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={carry !== null || !turnstile.token} onClick={() => { setNotice(''); setCarry(0); }} className="min-h-11 rounded-full bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60 cursor-pointer">{carry !== null ? 'Bringing it over…' : 'Yes, continue'}</button>
+                <button type="button" disabled={carry !== null} onClick={() => { void clearLegacy(slug!); setLegacy(null); setNotice(''); }} className="min-h-11 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-60 cursor-pointer">No, start fresh</button>
+              </div>
+            </Alert>
+          )}
           {!authRef.current && <div ref={turnstile.ref} className="min-h-[65px]" />}
           {turnstile.error && !authRef.current && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
 
@@ -486,7 +533,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
             </fieldset>
             <div className="border-t border-slate-200 pt-6 space-y-2">
               {stage === 'draft' && check.ok === false && <p className="text-xs text-amber-800">Still needed: {check.error}.</p>}
-              <button type="button" onClick={previewAndCheckout} className={`w-full px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer ${btn}`}>
+              <button type="button" onClick={previewAndCheckout} disabled={!!legacy} className={`disabled:opacity-60 w-full px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer ${btn}`}>
                 {stage === 'draft' ? 'Preview & checkout' : 'Preview as a guest'}
               </button>
             </div>

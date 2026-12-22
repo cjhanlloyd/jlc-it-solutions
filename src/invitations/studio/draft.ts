@@ -2,6 +2,8 @@
 import { validateStyle, type InvitationStyle } from '../../../shared/invitation-style.ts';
 import { savedFor } from '../forms/restore.ts';
 import { validateExtras, type Extras, type GalleryLayout } from '../../../shared/extras.ts';
+import { forTier, photoLimit, type Tier } from '../../../shared/tiers.ts';
+import { clearSlug, loadMedia, withTimeout } from './media-store.ts';
 
 export type Saved = { slug: string; draft: any; scheme: string; style: InvitationStyle; email: string; name?: string; phone?: string; hadPhotos: boolean; attire?: Extras['attire']; gallery?: GalleryLayout };
 
@@ -26,3 +28,62 @@ export function parseDraft(raw: string | null, slug: string): Saved | null {
 // restores the latest work rather than what was there before the switch.
 export const draftEntries = (prefix: string, slugs: string[], state: Omit<Saved, 'slug' | 'hadPhotos'> & { photos: string[]; hadPhotos?: boolean }): [string, string][] =>
   slugs.map((slug) => [prefix + slug, serializeDraft({ ...state, slug })]);
+
+// What the old customiser left in this browser, so the editor can offer to carry it over.
+const KEY = 'jlc_inv_draft:'; // sessionStorage, + design slug
+const session = (slug: string): string | null => { try { return sessionStorage.getItem(KEY + slug); } catch { return null; } };
+
+export async function legacyDraft(slug: string) {
+  const m = await withTimeout(loadMedia(slug), 1500); // some browsers never answer indexedDB.open
+  const saved = parseDraft(session(slug), slug) ?? parseDraft(m?.draft ?? null, slug);
+  if (!saved && !m) return null;
+  return {
+    draftForm: saved?.draft, scheme: saved?.scheme, style: saved?.style ?? {}, attire: saved?.attire, gallery: saved?.gallery,
+    photos: m?.photos ?? [], giftQr: m?.giftQr ?? null, logo: m?.logo ?? null, cover: m?.cover,
+  };
+}
+export type LegacyDraft = NonNullable<Awaited<ReturnType<typeof legacyDraft>>>;
+
+// The old studio wrote the same work under every design visited; those copies go too.
+export async function clearLegacy(slug: string): Promise<void> {
+  try {
+    const work = (raw: string | null) => { try { return JSON.stringify({ ...JSON.parse(raw!), slug: undefined }); } catch { return raw; } };
+    const mine = work(session(slug));
+    for (const k of Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)!)) {
+      if (k === KEY + slug || (k.startsWith(KEY) && work(sessionStorage.getItem(k)) === mine)) sessionStorage.removeItem(k);
+    }
+  } catch { /* private mode */ }
+  await clearSlug(slug);
+}
+
+// The new draft's seed. level counts the server's refusals: 1 leaves out the design choices, 2 the images instead,
+// 3 both, 4 everything, so the customer can always carry on. dropped names what stayed behind.
+export function legacySeed(old: LegacyDraft, form: { toDraft(d?: any): any; check(d: any): { ok: boolean; details?: any } }, tier: Tier, level: number) {
+  const dropped: string[] = [];
+  const seed: Record<string, unknown> = {};
+  if (old.draftForm) {
+    if (level < 4) {
+      seed.draftForm = form.toDraft(old.draftForm);
+      const c = form.check(seed.draftForm);
+      if (c.ok) seed.details = c.details;
+    } else dropped.push('your details');
+  }
+  const photos = old.photos.slice(0, photoLimit(tier));
+  const looks = level !== 1 && level < 3;
+  const images = level < 2;
+  if (looks) {
+    const cover = images && old.cover && Number(old.cover.photo) < photos.length ? old.cover : undefined;
+    seed.style = forTier({ ...old.style, ...(cover ? { cover } : {}) }, tier);
+    if (old.scheme && (old.scheme !== 'Custom' || old.style.colors)) seed.colorScheme = old.scheme;
+    const attire = Object.fromEntries(Object.entries(old.attire ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v?.length));
+    const extras: Extras = { ...(Object.keys(attire).length ? { attire } : {}), ...(old.gallery && old.gallery !== 'grid' ? { gallery: { layout: old.gallery } } : {}) };
+    if (Object.keys(extras).length) seed.extras = extras;
+  } else dropped.push('your design choices');
+  if (images) {
+    if (photos.length) seed.photos = photos;
+    if (old.giftQr) seed.giftQr = old.giftQr;
+    if (old.logo) seed.logo = old.logo;
+    if (photos.length < old.photos.length) dropped.push('some photos');
+  } else if (old.photos.length || old.giftQr || old.logo) dropped.push('your photos');
+  return { seed, dropped };
+}
