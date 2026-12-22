@@ -14,6 +14,8 @@ type Admin = { email: string; role: string };
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
 const NOT_FOUND = () => json({ error: 'Track not found.' }, 404);
+const CATEGORIES = ['wedding', 'debut', 'birthday', 'general'];
+const badCategory = (v: unknown) => v !== undefined && !CATEGORIES.includes(v as string);
 const text = (v: unknown, min: number, max: number) => typeof v === 'string' && v.trim().length >= min && v.trim().length <= max;
 
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
@@ -24,8 +26,8 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     if (!can(me.role, 'designs.manage')) return json({ error: 'Your role cannot do this.' }, 403);
     const route = `${request.method} ${path}`;
     if (route === 'GET ') {
-      const { results } = await env.DB.prepare('SELECT id, title, credit, r2_key, active, sort_order, created_at FROM music_tracks ORDER BY sort_order, id').all<any>();
-      return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, url: mediaUrl(t.r2_key), active: !!t.active, sortOrder: t.sort_order, createdAt: t.created_at })) });
+      const { results } = await env.DB.prepare('SELECT id, title, credit, category, r2_key, active, sort_order, created_at FROM music_tracks ORDER BY sort_order, id').all<any>();
+      return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, category: t.category, url: mediaUrl(t.r2_key), active: !!t.active, sortOrder: t.sort_order, createdAt: t.created_at })) });
     }
     if (route === 'POST ') return await action(env, me, (await request.json().catch(() => null)) ?? {});
     return json({ error: 'Not found.' }, 404);
@@ -44,11 +46,12 @@ async function action(env: Env, me: Admin, b: any): Promise<Response> {
   if (b.action === 'create') {
     if (!text(b.title, 1, 80)) return json({ error: 'Title must be 1 to 80 characters.' }, 400);
     if (b.credit !== undefined && b.credit !== '' && !text(b.credit, 0, 120)) return json({ error: 'Credit must be 120 characters or fewer.' }, 400);
+    if (badCategory(b.category)) return json({ error: 'Category must be wedding, debut, birthday or general.' }, 400);
     const put = await putAudio(env.PHOTOS, b.file);
     if ('error' in put) return json({ error: put.error }, 400);
     try {
-      const r = await env.DB.prepare('INSERT INTO music_tracks (title, credit, r2_key, sort_order) VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM music_tracks))')
-        .bind(b.title.trim(), String(b.credit ?? '').trim(), put.key).run();
+      const r = await env.DB.prepare('INSERT INTO music_tracks (title, credit, category, r2_key, sort_order) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM music_tracks))')
+        .bind(b.title.trim(), String(b.credit ?? '').trim(), b.category ?? 'general', put.key).run();
       await audit(`added music track ${b.title.trim()}`);
       return json({ ok: true, id: r.meta.last_row_id });
     } catch (e) {
@@ -58,7 +61,9 @@ async function action(env: Env, me: Admin, b: any): Promise<Response> {
   }
   if (b.action === 'update') {
     if (!isId(b.id) || !text(b.title, 1, 80) || !(b.credit === undefined || text(b.credit, 0, 120)) || typeof b.active !== 'boolean') return json({ error: 'A track id, a title (1 to 80 characters), a credit and an active flag are required.' }, 400);
-    const r = await env.DB.prepare('UPDATE music_tracks SET title = ?, credit = ?, active = ? WHERE id = ?').bind(b.title.trim(), String(b.credit ?? '').trim(), b.active ? 1 : 0, b.id).run();
+    if (badCategory(b.category)) return json({ error: 'Category must be wedding, debut, birthday or general.' }, 400);
+    // Leaving category out keeps the stored one
+    const r = await env.DB.prepare('UPDATE music_tracks SET title = ?, credit = ?, active = ?, category = COALESCE(?, category) WHERE id = ?').bind(b.title.trim(), String(b.credit ?? '').trim(), b.active ? 1 : 0, b.category ?? null, b.id).run();
     if (!r.meta.changes) return NOT_FOUND();
     await audit(`updated music track ${b.id} (${b.title.trim()}, ${b.active ? 'active' : 'hidden'})`);
     return json({ ok: true });

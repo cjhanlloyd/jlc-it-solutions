@@ -18,7 +18,7 @@ test('0011 adds invitations.tier (default standard) and music_tracks', () => {
   const db = makeD1();
   const cols = db.exec.prepare('SELECT name, dflt_value FROM pragma_table_info(?)');
   assert.equal(cols.all('invitations').find((c) => c.name === 'tier')?.dflt_value, "'standard'");
-  assert.deepEqual(cols.all('music_tracks').map((c) => c.name), ['id', 'title', 'credit', 'r2_key', 'active', 'sort_order', 'created_at']);
+  assert.deepEqual(cols.all('music_tracks').map((c) => c.name), ['id', 'title', 'credit', 'r2_key', 'active', 'sort_order', 'created_at', 'category']);
 });
 
 test('0012 prices and tiers all eight designs with valid packages, and is re-runnable', () => {

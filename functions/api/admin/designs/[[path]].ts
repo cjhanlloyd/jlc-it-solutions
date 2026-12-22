@@ -24,6 +24,7 @@ const SELECT = 'SELECT d.*, (SELECT COUNT(*) FROM orders o JOIN invitations i ON
 const summary = (d: any) => ({
   id: d.id, slug: d.slug, name: d.name, productType: d.product_type, layoutKey: d.layout_key, active: !!d.active, featured: !!d.featured,
   sortOrder: d.sort_order, fromPriceCentavos: d.price_centavos, previewImages: parse(d.preview_images, []), samplePhotos: parse(d.sample_photos, []), packages: parse(d.packages, []), orderCount: d.orderCount,
+  defaultMusic: d.default_music ?? null,
 });
 
 export const onRequest: PagesFunction<Env> = async (context) => {
@@ -64,6 +65,14 @@ async function action(env: Env, me: Admin, b: any): Promise<Response> {
     const r = await env.DB.prepare(`UPDATE products_designs SET ${b.field} = ? WHERE id = ? RETURNING slug`).bind(b.value ? 1 : 0, b.id).first<any>();
     if (!r) return NOT_FOUND();
     await audit(`set ${b.field} ${b.value} on design ${r.slug}`);
+    return json({ ok: true });
+  }
+  if (b.action === 'music') {
+    if (!isId(b.id) || !(b.trackId === null || isId(b.trackId))) return json({ error: 'A design id and a track id (or null) are required.' }, 400);
+    if (b.trackId !== null && !await env.DB.prepare('SELECT 1 FROM music_tracks WHERE id = ?').bind(b.trackId).first()) return json({ error: 'That music track does not exist.' }, 400);
+    const r = await env.DB.prepare('UPDATE products_designs SET default_music = ? WHERE id = ? RETURNING slug').bind(b.trackId, b.id).first<any>();
+    if (!r) return NOT_FOUND();
+    await audit(`set default music ${b.trackId ?? 'none'} on design ${r.slug}`);
     return json({ ok: true });
   }
   if (b.action === 'reorder') {

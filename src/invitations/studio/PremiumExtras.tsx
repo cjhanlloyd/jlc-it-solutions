@@ -3,7 +3,13 @@ import React from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { InvitationStyle } from '../../../shared/invitation-style';
 
-export type Track = { id: number; title: string; credit: string; url: string };
+export type Track = { id: number; title: string; credit: string; url: string; category?: string };
+const CATEGORY_LABEL: Record<string, string> = { wedding: 'Wedding', debut: 'Debut', birthday: 'Birthday', general: 'General' };
+// The invitation's own occasion first, then General, then the rest; empty groups are left out
+export const trackGroups = (tracks: Track[], occasion?: string): [string, Track[]][] => {
+  const order = [...new Set([occasion, 'general', 'wedding', 'debut', 'birthday', ...tracks.map((t) => t.category ?? 'general')].filter(Boolean) as string[])];
+  return order.map((c) => [c, tracks.filter((t) => (t.category ?? 'general') === c)] as [string, Track[]]).filter(([, l]) => l.length);
+};
 export type Tracks = Track[] | null | 'offline'; // null = loading
 
 // Fetched once per page, and only when a Premium package is active; a failure just hides the picker.
@@ -23,7 +29,7 @@ export function useTracks(enabled: boolean): Tracks {
 
 const focusCls = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900';
 
-export default function PremiumExtras({ tracks, style, onStyle, active = true, custom, ownMusic }: { tracks: Tracks; style: InvitationStyle; onStyle: (s: InvitationStyle) => void; active?: boolean; custom?: { title: string; url: string } | null; ownMusic?: React.ReactNode }) {
+export default function PremiumExtras({ tracks, style, onStyle, active = true, custom, ownMusic, occasion }: { tracks: Tracks; style: InvitationStyle; onStyle: (s: InvitationStyle) => void; active?: boolean; custom?: { title: string; url: string } | null; ownMusic?: React.ReactNode; occasion?: string }) {
   const audio = React.useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = React.useState<number | null>(null);
   const stop = React.useCallback(() => { audio.current?.pause(); setPlaying(null); }, []);
@@ -86,7 +92,9 @@ export default function PremiumExtras({ tracks, style, onStyle, active = true, c
                 </button>
               </div>
             )}
-            {tracks.map((t) => (
+            {trackGroups(tracks, occasion).map(([cat, list]) => (<React.Fragment key={cat}>
+            <p className="pt-1 text-xs font-bold uppercase tracking-wide text-slate-600">{CATEGORY_LABEL[cat] ?? cat}</p>
+            {list.map((t) => (
               <div key={t.id} className="flex items-center gap-2 rounded-xl border border-slate-200 p-2">
                 <label className="flex min-w-0 flex-1 items-center gap-3 text-sm text-slate-800 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-slate-900">
                   <input type="radio" name="studio-music" className={radio} checked={style.music === t.id} onChange={() => onStyle({ ...style, music: t.id })} />
@@ -98,6 +106,7 @@ export default function PremiumExtras({ tracks, style, onStyle, active = true, c
                 </button>
               </div>
             ))}
+            </React.Fragment>))}
             {!tracks.length && <p className="text-xs text-slate-600">No music is available yet.</p>}
           </>
         )}

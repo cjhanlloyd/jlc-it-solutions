@@ -80,9 +80,11 @@ function authFromAddress(): Auth | null {
 const EXTRAS_FAILED = 'We could not remove the Premium features (guest photos, photo booth, check-in) from your draft. Please try again.';
 
 // A design's empty draft, shaped like the manage GET
+// A Premium draft starts with the design's default track; the server does the same when the first save carries no style
+const defaultStyle = (d: Design, pkg: ReturnType<typeof resolveOrderPackage>): InvitationStyle => (tierOf(pkg) === 'premium' && d.defaultMusic ? { music: d.defaultMusic } : {});
 const newDraft = (d: Design, packageKey: string | null): Manage => ({
   stage: 'draft', lock: 'none', packageKey: resolveOrderPackage(d.packages, packageKey ?? undefined)?.key ?? null, slug: '', productType: d.productType, askKids: false, title: '',
-  design: { slug: d.slug, name: d.name, layoutKey: d.layoutKey, colorSchemes: d.colorSchemes }, colorScheme: d.colorSchemes[0], style: {}, details: {}, photos: [], rsvps: [],
+  design: { slug: d.slug, name: d.name, layoutKey: d.layoutKey, colorSchemes: d.colorSchemes }, colorScheme: d.colorSchemes[0], style: defaultStyle(d, resolveOrderPackage(d.packages, packageKey ?? undefined)), details: {}, photos: [], rsvps: [],
 });
 
 type Props = { btn: string; slug?: string; auth?: Auth | null; initial?: Manage };
@@ -412,10 +414,13 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
       setStyle((s) => forTier(s, 'standard'));
       void dropPremiumExtras();
     }
+    if (tier !== 'premium' && tierOf(next) === 'premium' && design!.defaultMusic) setStyle((s) => (s.music === undefined ? { ...s, music: design!.defaultMusic! } : s));
     setPackageKey(key);
   };
   const switchDesign = (to: Design) => {
     const next = switchTo(to, { packageKey: pkg!.key, scheme: chosen.name ?? '', style });
+    // Music still on the old design's default follows the new design's default
+    if (tier === 'premium' && style.music !== undefined && style.music === design?.defaultMusic) setStyle(({ music: _m, ...s }) => (to.defaultMusic ? { ...s, music: to.defaultMusic } : s));
     setDesignSlug(to.slug);
     setPackageKey(next.packageKey);
     setScheme(next.scheme);
@@ -533,7 +538,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
                 {stage === 'draft' && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
               </>)}
               {panel('design', <DesignTab designs={stage === 'draft' ? designs!.filter((x) => x.productType === d.productType) : undefined} slug={designSlug} packageKey={pkg?.key} onSwitch={stage === 'draft' ? switchDesign : undefined}
-                schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks}
+                schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks} occasion={d.productType.split('_')[0]}
                 customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
                 opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />)}
               {panel('photos', <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />)}

@@ -196,6 +196,8 @@ export default function DesignEditor({ session, id }: { session: Session; id: nu
             <div className="mt-4"><ImagesEditor images={form.samples} onChange={(samples) => set({ samples })} label="Sample photo" hint="JPEG, PNG or WebP. Photos are resized before upload; portrait photos work best for the cover." /></div>
           </Card>
 
+          {id && form.productType !== 'promo_page' && <DefaultMusic session={session} id={id} />}
+
           <Card>
             <h2 className="font-display text-lg font-semibold">Packages</h2>
             <p className="mt-1 text-sm text-slate-600">The lowest Template price is the design's “From” price.</p>
@@ -234,5 +236,37 @@ export default function DesignEditor({ session, id }: { session: Session; id: nu
         </aside>
       </div>
     </form>
+  );
+}
+
+// The track a new Premium invitation of this design starts with; saved on change, apart from the main form.
+function DefaultMusic({ session, id }: { session: Session; id: number }) {
+  const [tracks, setTracks] = useState<{ id: number; title: string; category: string; active: boolean }[] | null>(null);
+  const [value, setValue] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    Promise.all([session.api<{ tracks: any[] }>('/api/admin/music'), session.api<{ design: { defaultMusic: number | null } }>(`/api/admin/designs/${id}`)])
+      .then(([m, d]) => { setTracks(m.tracks); setValue(d.design.defaultMusic ? String(d.design.defaultMusic) : ''); })
+      .catch((e: Error) => setNote(e.message));
+  }, [session, id]);
+  async function change(v: string) {
+    const before = value;
+    setValue(v);
+    setNote('');
+    try { await session.api('/api/admin/designs', { action: 'music', id, trackId: v ? Number(v) : null }); setNote('Saved.'); }
+    catch (e) { setValue(before); setNote((e as Error).message); }
+  }
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-semibold">Default music</h2>
+      <p className="mt-1 text-sm text-slate-600">New Premium invitations of this design start with this track. Customers can preview, change or turn it off.</p>
+      <div className="mt-4 max-w-md">
+        <Select label="Track" value={value} disabled={!tracks} onChange={(e) => change(e.target.value)}>
+          <option value="">No default music</option>
+          {tracks?.map((t) => <option key={t.id} value={t.id}>{t.title} ({t.category}){t.active ? '' : ' – hidden'}</option>)}
+        </Select>
+        {note && <p role="status" className="mt-2 text-sm text-slate-700">{note}</p>}
+      </div>
+    </Card>
   );
 }

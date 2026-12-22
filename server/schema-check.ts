@@ -32,6 +32,7 @@ export const MIGRATION_MARKERS: Marker[] = [
   { migration: '0022_promo_templates', dataOnly: true }, // data only: four more promo designs
   { migration: '0023_review_requests', table: 'orders', column: 'review_requested_at' },
   { migration: '0024_server_drafts', table: 'invitations', column: 'designer_notes' },
+  { migration: '0025_music_categories', table: 'music_tracks', column: 'category' },
 ];
 
 /** Names of migrations whose marker is missing, in order, without duplicates. */

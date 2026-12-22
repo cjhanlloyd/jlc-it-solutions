@@ -70,12 +70,13 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
   const route = `${request.method} ${url.pathname.replace(/\/+$/, '')}`;
   try {
     if (route === 'GET /api/invitations/music') {
-      const { results } = await env.DB.prepare('SELECT id, title, credit, r2_key FROM music_tracks WHERE active = 1 ORDER BY sort_order, id').all<any>();
-      return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, url: mediaUrl(t.r2_key) })) });
+      const { results } = await env.DB.prepare('SELECT id, title, credit, category, r2_key FROM music_tracks WHERE active = 1 ORDER BY sort_order, id').all<any>();
+      return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, category: t.category, url: mediaUrl(t.r2_key) })) });
     }
     if (route === 'GET /api/invitations/designs') {
       const { results } = await env.DB.prepare(
-        'SELECT id, slug, name, product_type, layout_key, price_centavos, packages, color_schemes, preview_images, sample_photos, sample_details, description, featured FROM products_designs WHERE active = 1 ORDER BY sort_order, id',
+        // A default track is offered only while it is active, so a new draft never starts with a track the server would refuse
+        'SELECT id, slug, name, product_type, layout_key, price_centavos, packages, color_schemes, preview_images, sample_photos, sample_details, description, featured, (SELECT m.id FROM music_tracks m WHERE m.id = products_designs.default_music AND m.active = 1) AS default_music FROM products_designs WHERE active = 1 ORDER BY sort_order, id',
       ).all<any>();
       return json({ designs: (results || []).filter((d) => occasionOf(d.product_type)).map((d) => {
         const packages = packagesOf(d);
@@ -83,7 +84,7 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
           slug: d.slug, name: d.name, productType: d.product_type, layoutKey: d.layout_key,
           packages, fromPriceCentavos: fromPrice(packages), priceCentavos: fromPrice(packages), // priceCentavos: older clients
           colorSchemes: parse(d.color_schemes, []), previewImages: parse(d.preview_images, []), samplePhotos: parse(d.sample_photos, []), sampleDetails: parse(d.sample_details, {}),
-          description: d.description, featured: !!d.featured,
+          description: d.description, featured: !!d.featured, defaultMusic: d.default_music ?? null,
         };
       }) });
     }
@@ -289,7 +290,10 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   const ex = validateExtras(seed.extras ?? {}, tier);
   if ('error' in ex) return bad(ex.error);
   const list = photos as string[];
-  const sv = validateStyle(seed.style, { photoCount: list.length, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: false });
+  const trackIds = await activeTrackIds(env.DB);
+  // A Premium draft whose style the customer has not touched yet starts with the design's default track (if still active)
+  const style = seed.style === undefined && tier === 'premium' && !isPromo && trackIds.includes(design.default_music) ? { music: design.default_music } : seed.style;
+  const sv = validateStyle(style, { photoCount: list.length, tier, trackIds, hasCustomMusic: false });
   if ('error' in sv) return bad(sv.error);
   let scheme: object = (parse(design.color_schemes, []) as any[])[0] ?? {};
   if (seed.colorScheme !== undefined || sv.style.colors) {

@@ -56,7 +56,7 @@ test('create stores the mp3 under media/music/, lists it for admins and the publ
   const [t] = await list();
   assert.deepEqual([t.id, t.title, t.credit, t.active], [id, 'Waltz', 'Some Artist', true]);
   assert.equal(t.url, '/media/' + keys[0].slice('media/'.length));
-  assert.deepEqual(await publicList(), [{ id, title: 'Waltz', credit: 'Some Artist', url: t.url }]);
+  assert.deepEqual(await publicList(), [{ id, title: 'Waltz', credit: 'Some Artist', category: 'general', url: t.url }]);
   assert.equal((await post({ action: 'update', id, title: 'Waltz 2', credit: '', active: false })).status, 200);
   assert.deepEqual(await publicList(), []);
   assert.equal((await list())[0].title, 'Waltz 2');

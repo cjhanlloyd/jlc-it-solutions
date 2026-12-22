@@ -114,3 +114,14 @@ test('the old customiser work, as the editor seeds it, is accepted', async () =>
   const [row] = rows();
   assert.deepEqual([JSON.parse(row.photos).length, JSON.parse(row.extras).gallery.layout, JSON.parse(row.style).font], [1, 'masonry', 'modern']);
 });
+
+test("a Premium draft starts with the design's active default track unless the seed carries a style", async () => {
+  db.exec.prepare("INSERT INTO music_tracks (id, title, credit, r2_key, active) VALUES (5, 'Canon', '', 'media/music/a.mp3', 1), (6, 'Old', '', 'media/music/b.mp3', 0)").run();
+  db.exec.prepare('UPDATE products_designs SET default_music = 5 WHERE id = 1').run();
+  assert.equal((await start({ packageKey: 'premium' })).status, 201);
+  assert.equal((await start({ packageKey: 'premium', seed: { style: {} } })).status, 201);
+  assert.equal((await start({ packageKey: 'standard' })).status, 201);
+  db.exec.prepare('UPDATE products_designs SET default_music = 6 WHERE id = 1').run();
+  assert.equal((await start({ packageKey: 'premium' })).status, 201);
+  assert.deepEqual(rows().map((r) => JSON.parse(r.style).music), [5, undefined, undefined, undefined]);
+});
