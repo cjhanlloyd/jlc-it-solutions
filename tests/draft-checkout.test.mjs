@@ -85,11 +85,31 @@ test('a downgrade to Standard with Premium content is refused with the tab to fi
   const refusal = async () => { const r = await checkout(token); assert.equal(r.status, 400); stillDraft(); return r.json(); };
   assert.deepEqual(await refusal(), { error: 'Too many photos (max 6).', tab: 'photos' });
   sql("UPDATE invitations SET photos = '[]' WHERE id = 1");
-  assert.deepEqual(await refusal(), { error: 'Photo booth is a Premium feature.', tab: 'features' });
+  assert.deepEqual(await refusal(), { error: 'Photo booth is a Premium feature.', tab: 'booth' });
   sql("UPDATE invitations SET extras = '{}' WHERE id = 1");
   assert.deepEqual(await refusal(), { error: 'Opening animation and music are Premium features.', tab: 'design' });
   sql("UPDATE invitations SET style = '{\"music\":\"custom\"}', music_key = 'inv/1/music.mp3' WHERE id = 1");
   assert.equal((await refusal()).tab, 'design');
+});
+
+test('a refused extra names its own editor tab', async () => {
+  const token = await draft();
+  for (const [extras, tab] of [
+    [{ booth: { enabled: true } }, 'booth'],
+    [{ checkin: { enabled: true } }, 'checkin'],
+    [{ guestPhotos: { enabled: true } }, 'photos'],
+    [{ attire: { palette: ['nope'] } }, 'attire'],
+    [{ gifts: { methods: 'nope' } }, 'gifts'],
+    [{ events: 'nope' }, 'events'],
+    [{ livestream: { url: 'nope' } }, 'events'],
+    [{ gallery: { layout: 'nope' } }, 'photos'],
+  ]) {
+    sql('UPDATE invitations SET extras = ?', JSON.stringify(extras));
+    const res = await checkout(token);
+    assert.equal(res.status, 400, tab);
+    assert.equal((await res.json()).tab, tab, JSON.stringify(extras));
+    stillDraft();
+  }
 });
 
 test('a Premium toggle that is switched off is not Premium content: dropped, not refused', async () => {

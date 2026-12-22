@@ -311,6 +311,9 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   return json({ token, slug }, 201);
 }
 
+// Editor tab holding each extras group. Guest photos and the gallery have no tab name of their own in the refusal list.
+const EXTRAS_TABS = [['attire', 'attire'], ['gallery', 'photos'], ['guestPhotos', 'photos'], ['gifts', 'gifts'], ['booth', 'booth'], ['checkin', 'checkin'], ['events', 'events'], ['livestream', 'events']] as const;
+
 // Body: { draftToken, email, name, phone?, promoCode?, termsAccepted, turnstileToken }. Everything ordered comes from the
 // stored draft, re-checked here against its real package; a refusal names the editor tab to fix.
 async function checkout(context: EventContext<Env, any, any>, origin: string): Promise<Response> {
@@ -338,7 +341,7 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const ORDERED = 'This invitation has already been ordered.';
   if (inv.status !== 'draft') return json({ error: ORDERED }, 409);
 
-  const refuse = (tab: 'details' | 'design' | 'photos' | 'features', error: string) => json({ error, tab }, 400);
+  const refuse = (tab: 'details' | 'design' | 'photos' | 'attire' | 'gifts' | 'events' | 'music' | 'booth' | 'checkin', error: string) => json({ error, tab }, 400);
   const design = await env.DB.prepare('SELECT * FROM products_designs WHERE id = ? AND active = 1').bind(inv.design_id).first<any>();
   const occasion = design && occasionOf(design.product_type);
   if (!occasion) return refuse('design', 'That design is not available.');
@@ -365,7 +368,14 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   // A switched-off Premium feature left from before a downgrade holds no Premium content
   if (tier !== 'premium') for (const k of PREMIUM_KEYS) if (extras[k] && extras[k].enabled !== true) delete extras[k];
   const ex = validateExtras(extras, tier);
-  if ('error' in ex) return refuse('features', ex.error);
+  if ('error' in ex) {
+    // The validator names no key, so ask it about one group at a time
+    for (const [k, tab] of EXTRAS_TABS) {
+      const one = validateExtras({ [k]: extras[k] }, tier);
+      if ('error' in one) return refuse(tab, one.error);
+    }
+    return refuse('details', ex.error); // not one group's fault: a settings object no save could have stored
+  }
   const sv = validateStyle(parse(inv.style, {}), { photoKeys: photos, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: !!inv.music_key });
   if ('error' in sv) return refuse('design', sv.error);
   const sch = schemeFor(design.color_schemes, (parse(inv.color_scheme, {}) as any).name, sv.style);
