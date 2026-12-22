@@ -20,7 +20,7 @@ globalThis.fetch = async (url, init) => {
 };
 
 const DAY = 86_400_000;
-const inDays = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+const inDays = (n) => new Date(Date.now() + 8 * 3600_000 + n * DAY).toISOString().slice(0, 10); // Manila date, like the server
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const TOKEN = 'manage-token-1';
 const PNG = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64');
