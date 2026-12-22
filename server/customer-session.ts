@@ -10,6 +10,9 @@ export async function customerFromToken(db: D1Database, token: string | null): P
 // Guest-facing owner tools (guests, RSVPs, check-in, orders) only work on a live invitation.
 export const isLive = (inv: { status: string }): boolean => inv.status === 'live';
 
+// The 409 for any manage write while inv.lock is 'all'.
+export const DESIGNER_LOCKED = 'Your designer is working on this invitation. Request changes from your order page.';
+
 // A custom order in these statuses is with the designer: nothing may be edited.
 const DESIGNER_HAS_IT = ['payment_confirmed', 'in_production', 'for_review', 'revision_requested', 'completed'];
 

@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { randomToken, sha256 } from '../../../server/crypto';
-import { findManagedInvitation, isLive } from '../../../server/customer-session';
+import { DESIGNER_LOCKED, findManagedInvitation, isLive } from '../../../server/customer-session';
 import { EMAIL_RE } from '../../../server/email';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
 import { emailAndRotateToken } from '../../../server/invitation-links';
@@ -64,6 +64,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   const url = new URL(request.url);
   const route = `${request.method} ${url.pathname.replace(/\/+$/, '')}`;
   try {
+    // Every manage write, checked once here so no handler can forget it
+    if (/^POST \/api\/invitations\/manage(\/|$)/.test(route) && (await findManagedInvitation(env.DB, request))?.lock === 'all') return json({ error: DESIGNER_LOCKED }, 409);
     if (route === 'GET /api/invitations/music') {
       const { results } = await env.DB.prepare('SELECT id, title, credit, r2_key FROM music_tracks WHERE active = 1 ORDER BY sort_order, id').all<any>();
       return json({ tracks: (results || []).map((t) => ({ id: t.id, title: t.title, credit: t.credit, url: mediaUrl(t.r2_key) })) });
@@ -169,6 +171,35 @@ const giftQrError = (p: unknown): string | null =>
   typeof p !== 'string' || !PHOTO_RE.test(p) ? 'Gift QR code must be a JPEG, PNG or WebP image.'
     : p.length > LIMITS.photoChars ? 'The gift QR code is too large.' : null;
 
+// draftForm and designer notes as createDraft and manageEdit store them; undefined means not sent.
+function draftFields(rawForm: unknown, rawNotes: unknown, kind?: Package['kind']): { error: string } | { draftForm?: string; notes?: string } {
+  const draftForm = rawForm === undefined ? undefined : JSON.stringify(rawForm);
+  if (draftForm !== undefined && (!rawForm || typeof rawForm !== 'object' || Array.isArray(rawForm) || new TextEncoder().encode(draftForm).length > 32 * 1024)) return { error: 'The draft form is invalid or too large.' };
+  if (rawNotes === undefined) return { draftForm };
+  if (typeof rawNotes !== 'string' || rawNotes.length > 1500) return { error: 'Designer notes can be up to 1,500 characters.' };
+  const notes = rawNotes.trim();
+  if (notes && kind !== 'custom') return { error: 'Only custom packages have designer notes.' };
+  return { draftForm, notes };
+}
+
+// The images a save carries. current: stored photo keys that may be kept (none for a new draft);
+// keepOver: a downgraded draft may keep more photos than its tier allows (checkout refuses them).
+function mediaError(photos: unknown, giftQr: unknown, logo: unknown, opts: { tier: Tier; isPromo: boolean; current?: string[]; keepOver?: boolean }): string | null {
+  const { tier, isPromo, current, keepOver } = opts;
+  if (!Array.isArray(photos)) return 'Photos must be a list.';
+  const kept = keepOver && current && photos.length <= current.length && photos.every((p) => current.includes(p));
+  if (photos.length > photoLimit(tier) && !kept) return `Too many photos (max ${photoLimit(tier)}).`;
+  for (const p of photos) {
+    if (current?.includes(p)) continue;
+    if (current && typeof p === 'string' && !p.startsWith('data:')) return 'Unknown photo.';
+    const err = photoError(p);
+    if (err) return err;
+  }
+  // null removes and undefined keeps, so neither is checked
+  return (giftQr == null ? null : giftQrError(giftQr))
+    ?? (logo == null ? null : isPromo ? logoError(logo) : 'Only promo pages have a logo.');
+}
+
 // The promo row and its use count (orders not cancelled), applied to a price. The price always comes from the stored package.
 async function checkPromo(db: D1Database, raw: unknown, price: number, now: Date): Promise<{ ok: false; error: string } | { ok: true; promo: any; discountCentavos: number; totalCentavos: number }> {
   const code = normalizeCode(raw);
@@ -215,29 +246,20 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   const seed: any = body.seed ?? {};
   const isObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!isObject(seed)) return bad('The draft could not be read.');
-  const draftForm = seed.draftForm === undefined ? null : JSON.stringify(seed.draftForm);
-  if (draftForm !== null && (!isObject(seed.draftForm) || new TextEncoder().encode(draftForm).length > 32 * 1024)) return bad('The draft form is invalid or too large.');
+  const fields = draftFields(seed.draftForm, seed.designerNotes ?? '', pkg.kind);
+  if ('error' in fields) return bad(fields.error);
+  const { draftForm = null, notes } = fields;
   const v = occasion.validateDetails(seed.details);
   const details = v.ok === false ? null : v.details;
   const photos: unknown = seed.photos ?? [];
-  if (!Array.isArray(photos)) return bad('Photos must be a list.');
-  if (photos.length > photoLimit(tier)) return bad(`Too many photos (max ${photoLimit(tier)}).`);
-  for (const p of photos) {
-    const err = photoError(p);
-    if (err) return bad(err);
-  }
-  const ex = validateExtras(seed.extras ?? {}, tier);
-  if ('error' in ex) return bad(ex.error);
   const giftQr: unknown = seed.giftQr ?? undefined;
   const logo: unknown = seed.logo ?? undefined;
-  const imageError = (giftQr === undefined ? null : giftQrError(giftQr))
-    ?? (logo === undefined ? null : isPromo ? logoError(logo) : 'Only promo pages have a logo.');
+  const imageError = mediaError(photos, giftQr, logo, { tier, isPromo });
   if (imageError) return bad(imageError);
-  const rawNotes: unknown = seed.designerNotes ?? '';
-  if (typeof rawNotes !== 'string' || rawNotes.length > 1500) return bad('Designer notes can be up to 1,500 characters.');
-  const notes = rawNotes.trim();
-  if (notes && pkg.kind !== 'custom') return bad('Only custom packages have designer notes.');
-  const sv = validateStyle(seed.style, { photoCount: photos.length, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: false });
+  const ex = validateExtras(seed.extras ?? {}, tier);
+  if ('error' in ex) return bad(ex.error);
+  const list = photos as string[];
+  const sv = validateStyle(seed.style, { photoCount: list.length, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: false });
   if ('error' in sv) return bad(sv.error);
   let scheme: object = (parse(design.color_schemes, []) as any[])[0] ?? {};
   if (seed.colorScheme !== undefined || sv.style.colors) {
@@ -257,7 +279,7 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   const extraKeys: string[] = [];
   const put = async (into: string[], n: number | string, p: unknown) => { const k = await putPhoto(env, id, n, p as string); into.push(k); return k; };
   try {
-    for (const [n, p] of photos.entries()) await put(keys, n, p);
+    for (const [n, p] of list.entries()) await put(keys, n, p);
     const giftKey = giftQr === undefined ? null : await put(extraKeys, 'gift', giftQr);
     const logoKey = logo === undefined ? null : await put(extraKeys, 'logo', logo);
     await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
@@ -409,51 +431,67 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
 // Body: { details, photos, style?, colorScheme? }. photos is the full desired list; each entry is either one of this
 // invitation's current R2 keys (kept) or a new image data URL (uploaded). Removed keys are deleted.
 // style.cover.photo is an index into the new photos list or a kept key; without a style the stored cover follows its photo.
-// colorScheme may switch between the design's schemes and 'Custom' (with style.colors); the design stays fixed.
+// colorScheme may switch between the design's schemes and 'Custom' (with style.colors).
+// Before the invitation is live every field is optional and draftForm is stored; a draft may also change
+// designSlug (same occasion), packageKey and designerNotes. Once ordered those are fixed.
 async function manageEdit(request: Request, env: Env, inv: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
-  if (['design', 'designSlug'].some((k) => k in body)) return json({ error: 'The design cannot be changed after payment.' }, 400);
+  const live = inv.stage === 'live', draft = inv.stage === 'draft';
+  if (live && ['design', 'designSlug'].some((k) => k in body)) return json({ error: 'The design cannot be changed after payment.' }, 400);
+  if (inv.stage === 'pending' && ['design', 'designSlug', 'packageKey', 'designerNotes'].some((k) => k in body)) return json({ error: 'The design, package and designer notes are fixed once you have ordered.' }, 409);
 
   const occasion = occasionOf(inv.product_type);
   if (!occasion) return NOT_FOUND();
-  const v = occasion.validateDetails(body.details);
-  if (v.ok === false) return json({ error: v.error }, 400);
-  const old = parse(inv.details, {});
-  if (occasion.lockedFieldsChanged(old, v.details)) return json({ error: occasion.lockedMessage }, 400);
-  // An unchanged past date (the wedding already happened) must not block other edits
-  if (v.details.eventDate !== old.eventDate && v.details.eventDate < todayUtc()) return json({ error: pastDate(occasion) }, 400);
+  // A draft may move to another design of the same occasion, or another of its design's packages
+  let design: any = null;
+  let pkg: Package | undefined;
+  const repick = draft && ('designSlug' in body || 'packageKey' in body);
+  if (repick || (draft && 'designerNotes' in body)) {
+    const slug = body.designSlug ?? inv.design_slug;
+    design = slug === inv.design_slug
+      ? await env.DB.prepare('SELECT * FROM products_designs WHERE id = ?').bind(inv.design_id).first<any>()
+      : await env.DB.prepare('SELECT * FROM products_designs WHERE slug = ? AND active = 1 AND product_type = ?').bind(String(slug), inv.product_type).first<any>();
+    if (!design) return json({ error: 'That design is not available.' }, 400);
+    const packages = packagesOf(design);
+    pkg = 'packageKey' in body ? packages.find((p) => p.key === body.packageKey) : pickPackage(packages, inv.package_key ?? undefined)!;
+    if (!pkg) return json({ error: 'That package is not available.' }, 400);
+  }
+  const fields = draftFields(live ? undefined : body.draftForm, draft ? body.designerNotes : undefined, pkg?.kind);
+  if ('error' in fields) return json({ error: fields.error }, 400);
 
-  const tier = tierOf(inv);
+  // A draft keeps only valid details (draftForm is the editor's source of truth) and checkout checks the dates.
+  const old = parse(inv.details, {});
+  let details = old;
+  if (live || body.details !== undefined) {
+    const v = occasion.validateDetails(body.details);
+    if (v.ok === false) {
+      if (!draft) return json({ error: v.error }, 400);
+    } else details = v.details;
+  }
+
+  const tier: Tier = repick ? tierOf(pkg!) : tierOf(inv);
   const isPromo = occasion.productType === 'promo_page';
-  // The window counts from the purchase day, so the end date cannot be pushed out by editing
-  if (isPromo && v.details.eventDate !== old.eventDate) {
-    const e = endDateError(v.details.eventDate, String(inv.created_at).slice(0, 10), tier);
-    if (e) return json({ error: e }, 400);
+  if (!draft) {
+    if (occasion.lockedFieldsChanged(old, details)) return json({ error: occasion.lockedMessage }, 400);
+    // An unchanged past date (the wedding already happened) must not block other edits
+    if (details.eventDate !== old.eventDate) {
+      if (details.eventDate < todayUtc()) return json({ error: pastDate(occasion) }, 400);
+      // The window counts from the purchase day, so the end date cannot be pushed out by editing
+      const e = isPromo ? endDateError(details.eventDate, String(inv.created_at).slice(0, 10), tier) : null;
+      if (e) return json({ error: e }, 400);
+    }
   }
   const current: string[] = parse(inv.photos, []);
-  const photos: unknown = body.photos ?? [];
-  if (!Array.isArray(photos)) return json({ error: 'Photos must be a list.' }, 400);
-  if (photos.length > photoLimit(tier)) return json({ error: `Too many photos (max ${photoLimit(tier)}).` }, 400);
-  for (const p of photos) {
-    if (current.includes(p as string)) continue;
-    if (typeof p === 'string' && !p.startsWith('data:')) return json({ error: 'Unknown photo.' }, 400);
-    const err = photoError(p);
-    if (err) return json({ error: err }, 400);
-  }
+  // A live save sends the whole list; before that an absent list keeps the stored photos
+  const photos: any = body.photos ?? (live ? [] : current);
 
   // giftQr: absent keeps the stored QR, null removes it, a data URL replaces it
   const giftQr: unknown = inv.gift_qr && body.giftQr === inv.gift_qr ? undefined : body.giftQr; // the stored key means keep
-  if (giftQr !== undefined && giftQr !== null) {
-    const err = giftQrError(giftQr);
-    if (err) return json({ error: err }, 400);
-  }
 
   // logo: absent keeps the stored logo, null removes it, a data URL replaces it
   const logo: unknown = inv.logo_key && body.logo === inv.logo_key ? undefined : body.logo;
-  if (logo !== undefined && logo !== null) {
-    const err = isPromo ? logoError(logo) : 'Only promo pages have a logo.';
-    if (err) return json({ error: err }, 400);
-  }
+  const imageError = mediaError(photos, giftQr, logo, { tier, isPromo, current, keepOver: draft });
+  if (imageError) return json({ error: imageError }, 400);
 
   const stored: InvitationStyle = parse(inv.style, {});
   let style = stored;
@@ -467,9 +505,12 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   let scheme: string = inv.color_scheme; // untouched unless the scheme name or custom colours change
   const name = 'colorScheme' in body ? body.colorScheme : parse(inv.color_scheme, {}).name;
   if ('colorScheme' in body || name === 'Custom' || style.colors) {
-    const sch = schemeFor(inv.design_color_schemes, name, style);
+    const sch = schemeFor(design?.color_schemes ?? inv.design_color_schemes, name, style);
     if ('error' in sch) return json({ error: sch.error }, 400);
     scheme = JSON.stringify(sch.scheme);
+  } else if (design && design.id !== inv.design_id) { // keep a same-named scheme, else the new design's first
+    const list: any[] = parse(design.color_schemes, []);
+    scheme = JSON.stringify(list.find((s) => s?.name === name) ?? list[0] ?? {});
   }
 
   const added: string[] = [];
@@ -497,8 +538,10 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
       added.push(logoKey);
     }
     style = body.style !== undefined ? coverIndexToKey(style, keys) : remapCover(stored, current, keys);
-    await env.DB.prepare('UPDATE invitations SET details = ?, event_date = ?, photos = ?, style = ?, color_scheme = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
-      .bind(JSON.stringify(v.details), v.details.eventDate, JSON.stringify(keys), JSON.stringify(style), scheme, giftKey, logoKey, inv.id).run();
+    // Draft-only columns keep their value unless this save carries them
+    await env.DB.prepare('UPDATE invitations SET details = ?, event_date = ?, photos = ?, style = ?, color_scheme = ?, gift_qr = ?, logo_key = ?, updated_at = ?, draft_form = COALESCE(?, draft_form), designer_notes = CASE WHEN ? THEN ? ELSE designer_notes END, design_id = COALESCE(?, design_id), package_key = COALESCE(?, package_key), tier = COALESCE(?, tier) WHERE id = ?')
+      .bind(JSON.stringify(details), details.eventDate ?? '', JSON.stringify(keys), JSON.stringify(style), scheme, giftKey, logoKey, new Date().toISOString(),
+        fields.draftForm ?? null, fields.notes === undefined ? 0 : 1, fields.notes || null, design?.id ?? null, repick ? pkg!.key : null, repick ? tier : null, inv.id).run();
   } catch (e) {
     if (added.length) await env.PHOTOS.delete(added);
     throw e;
@@ -507,7 +550,7 @@ async function manageEdit(request: Request, env: Env, inv: any): Promise<Respons
   if (inv.gift_qr && inv.gift_qr !== giftKey) removed.push(inv.gift_qr);
   if (inv.logo_key && inv.logo_key !== logoKey) removed.push(inv.logo_key);
   if (removed.length) await env.PHOTOS.delete(removed);
-  return json({ ok: true, details: v.details, photos: keys, giftQr: giftKey, logo: logoKey, style });
+  return json({ ok: true, details, photos: keys, giftQr: giftKey, logo: logoKey, style });
 }
 
 const MAX_MUSIC_BYTES = 8_000_000;

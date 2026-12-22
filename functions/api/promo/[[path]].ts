@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 // Promo Page storefront: the owner's products, and guests' codes, taps and orders.
-import { findManagedInvitation, isLive } from '../../../server/customer-session';
+import { DESIGNER_LOCKED, findManagedInvitation, isLive } from '../../../server/customer-session';
 import { photoError, putPhoto, rand6 } from '../../../server/event-features';
 import { extrasOf, ifTable, photosInput, withPhotos } from '../../../server/item-photos';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
@@ -20,6 +20,7 @@ const DATE_RE = /^\d{4}-\d\d-\d\d$/;
 export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const route = `${request.method} ${new URL(request.url).pathname.replace(/\/+$/, '')}`;
   try {
+    if (/^POST \/api\/promo\/manage\//.test(route) && (await findManagedInvitation(env.DB, request))?.lock === 'all') return json({ error: DESIGNER_LOCKED }, 409);
     const m = route.match(/^POST \/api\/promo\/manage\/items(?:\/(order|\d+)(\/delete)?)?$/);
     if (m || route === 'GET /api/promo/manage/items') {
       const inv = await findManagedInvitation(env.DB, request);
