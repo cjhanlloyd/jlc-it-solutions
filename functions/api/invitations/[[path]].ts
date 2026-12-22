@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { randomToken, sha256 } from '../../../server/crypto';
+import { sendDraftEmail } from '../../../server/draft-email';
 import { findManagedInvitation, isLive, manageWrite } from '../../../server/customer-session';
 import { EMAIL_RE } from '../../../server/email';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
@@ -16,6 +17,8 @@ import { LIMITS, makeSlug, validateRsvp } from '../../../shared/invitation-field
 import { checkRsvpEvents, currentRsvpEvents, eventOptions, rsvpEventsText, type EventOption } from '../../../shared/extras';
 import { coverIndexToKey, deriveScheme, remapCover, validateStyle, type InvitationStyle } from '../../../shared/invitation-style';
 import { audioType, mediaUrl } from '../../../server/media';
+import { r2Response } from '../../../server/r2-response';
+import { SECURITY_HEADERS } from '../../../server/security-headers';
 import { occasionOf } from '../../../shared/occasions';
 import { applyPromo, MESSAGE as PROMO_MESSAGE, normalizeCode, promoLabel } from '../../../shared/promo';
 import { fromPrice, pickPackage, validatePackages, type Package } from '../../../shared/packages';
@@ -127,6 +130,19 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
       return request.method === 'GET' ? json(await listGuestPhotos(env.DB, inv.id)) : await moderateGuestPhotos(env, inv.id, await request.json().catch(() => ({})));
     }
 
+    // The editor's images before the invitation is live (/photos/ serves live ones only)
+    const fileKey = route.match(/^GET \/api\/invitations\/manage\/file\/(.+)$/)?.[1];
+    if (fileKey) {
+      const inv = await findManagedInvitation(env.DB, request);
+      const key = decodeSegment(fileKey);
+      if (!inv || !key?.startsWith(`inv/${inv.id}/`)) return NOT_FOUND();
+      return (await r2Response(env.PHOTOS, key, request, { ...SECURITY_HEADERS, 'Cache-Control': 'private, no-store' })) ?? NOT_FOUND();
+    }
+    if (route === 'POST /api/invitations/manage/draft-email') {
+      const inv = await findManagedInvitation(env.DB, request);
+      return inv ? await sendDraftEmail(env.DB, request, inv) : NOT_FOUND();
+    }
+
     const guestSlug = route.match(/^GET \/api\/invitations\/i\/([^/]+)$/)?.[1];
     if (guestSlug) return await guest(env, decodeSegment(guestSlug), url.searchParams.get('g'), url.origin);
 
@@ -150,6 +166,8 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
         ...(options.length ? { events: r.attending ? currentRsvpEvents(r.events, options) : null } : {}) }));
       if (url.pathname.endsWith('.csv')) return csv(rsvps, inv.slug, !!occasion?.askKids, options);
       return json({
+        // What the editor needs to resume a draft
+        stage: inv.stage, lock: inv.lock, packageKey: inv.package_key ?? null, draftForm: parse(inv.draft_form, null), designerNotes: inv.designer_notes ?? null, draftEmail: inv.draft_email ?? null,
         slug: inv.slug, status: inv.status, productType: inv.product_type, askKids: !!occasion?.askKids,
         title: occasion?.title(parse(inv.details, {})) ?? '', design: { slug: inv.design_slug, name: inv.design_name, layoutKey: inv.layout_key, colorSchemes: parse(inv.design_color_schemes, []) },
         // style.cover.photo is one of the photos keys
