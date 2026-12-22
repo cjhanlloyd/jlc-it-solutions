@@ -42,7 +42,7 @@ import { viewEvents } from './event-view';
 import { fetchDesigns, type Design } from '../site/designs-api';
 import { track } from '../site/track';
 import { useAutosave } from './editor/useAutosave';
-import { editorTabs, firstUnsaved, goneError, LIVE_MSG, type Lock, type Stage, type TabId } from './editor/tabs';
+import { editorTabs, firstUnsaved, goneError, LIVE_MSG, standardExtras, type Lock, type Stage, type TabId } from './editor/tabs';
 import PackageSwitch from './editor/PackageSwitch';
 import PremiumGate from './editor/PremiumGate';
 import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
@@ -59,7 +59,6 @@ type Auth = Record<string, string>;
 type Changes = Record<string, unknown>;
 
 const DRAFT_KEY = 'jlc_draft:'; // + design slug → draft token, so the design's customise page resumes the draft
-const PREMIUM_EXTRAS = ['guestPhotos', 'booth', 'checkin'];
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const remember = (slug: string, token: string | null) => { try { if (token) localStorage.setItem(DRAFT_KEY + slug, token); else localStorage.removeItem(DRAFT_KEY + slug); } catch { /* private mode */ } };
 const recall = (slug: string) => { try { return localStorage.getItem(DRAFT_KEY + slug); } catch { return null; } };
@@ -79,6 +78,7 @@ function authFromAddress(): Auth | null {
 }
 
 // A design's empty draft, shaped like the manage GET
+const EXTRAS_FAILED = 'We could not remove the Premium features (guest photos, photo booth, check-in) from your draft. Please try again.';
 const newDraft = (d: Design, packageKey: string | null): Manage => ({
   stage: 'draft', lock: 'none', packageKey: resolveOrderPackage(d.packages, packageKey ?? undefined)?.key ?? null, slug: '', productType: d.productType, askKids: false, title: '',
   design: { slug: d.slug, name: d.name, layoutKey: d.layoutKey, colorSchemes: d.colorSchemes }, colorScheme: d.colorSchemes[0], style: {}, details: {}, photos: [], rsvps: [],
@@ -396,15 +396,20 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const premiumPkg = design?.packages.find((p) => tierOf(p) === 'premium' && p.kind === pkg?.kind) ?? design?.packages.find((p) => tierOf(p) === 'premium');
 
   const open = (t: TabId, msg = '') => { setStep('edit'); setView('edit'); setTab(t); setNotice(msg); window.scrollTo({ top: 0 }); setTimeout(() => document.getElementById(`ed-tab-${t}`)?.focus(), 0); };
+  // A Standard draft keeps no Premium extras. If removing them fails, the customer is told and checkout tries again.
+  const dropPremiumExtras = async (): Promise<boolean> => {
+    const clean = standardExtras(extras);
+    if (!clean) return true;
+    const r = await postJson(api, '/extras', { extras: clean }).catch(() => null);
+    if (r?.ok) { setExtras((await r.json()).extras); return true; }
+    setNotice(EXTRAS_FAILED);
+    return false;
+  };
   const switchPackage = (key: string) => {
     const next = design!.packages.find((p) => p.key === key);
     if (tier === 'premium' && tierOf(next) !== 'premium') {
       setStyle((s) => forTier(s, 'standard'));
-      // A Standard draft keeps no Premium extras (checkout would refuse them, and their tabs are closed on Standard)
-      if (PREMIUM_EXTRAS.some((k) => k in extras)) {
-        const clean = Object.fromEntries(Object.entries(extras).filter(([k]) => !PREMIUM_EXTRAS.includes(k)));
-        void postJson(api, '/extras', { extras: clean }).then(async (r) => { if (r.ok) setExtras((await r.json()).extras); });
-      }
+      void dropPremiumExtras();
     }
     setPackageKey(key);
   };
@@ -422,6 +427,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   // Checkout needs the saved draft, so pending changes (and the draft itself) are saved first
   const toCheckout = async () => {
     if (!await autosave.flush() || !authRef.current) return open(tab, `We could not save your draft yet: ${autosave.message || 'please try again'}.`);
+    if (tier !== 'premium' && !await dropPremiumExtras()) return open(tab, EXTRAS_FAILED);
     setStep('checkout');
     setView('edit');
     window.scrollTo({ top: 0 });

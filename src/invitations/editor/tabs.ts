@@ -33,3 +33,8 @@ export const firstUnsaved = (tabs: EditorTab[], dirty: Partial<Record<TabId, boo
 export const LIVE_MSG = 'Your invitation is live — open it from the link in your email.';
 // A save or reload answered 404. Going live replaces the order's token, so while pending that is the likely cause.
 export const goneError = (stage: Stage | undefined): string => (stage === 'pending' ? LIVE_MSG : 'This link no longer works. Reload the page to see why.');
+
+// The extras behind the Premium tabs. A Standard draft keeps none (checkout refuses them, and those tabs are closed on Standard).
+const PREMIUM_EXTRAS = ['guestPhotos', 'booth', 'checkin'];
+export const standardExtras = <T extends Record<string, unknown>>(extras: T): Partial<T> | null =>
+  PREMIUM_EXTRAS.some((k) => k in extras) ? Object.fromEntries(Object.entries(extras).filter(([k]) => !PREMIUM_EXTRAS.includes(k))) as Partial<T> : null;

@@ -1,7 +1,7 @@
 // The one editor's tab list and where a checkout refusal sends the customer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editorTabs, firstUnsaved, goneError, LIVE_MSG, refusalTab } from '../src/invitations/editor/tabs.ts';
+import { editorTabs, firstUnsaved, goneError, LIVE_MSG, refusalTab, standardExtras } from '../src/invitations/editor/tabs.ts';
 
 test('an invitation has every tab in order, Premium ones marked, on Standard too', () => {
   const tabs = editorTabs({ productType: 'wedding_invitation', tier: 'standard', stage: 'draft', lock: 'none' });
@@ -43,4 +43,10 @@ test('a 404 while ordered means the invitation went live (its token was replaced
   assert.equal(LIVE_MSG, 'Your invitation is live — open it from the link in your email.');
   assert.equal(goneError('draft'), 'This link no longer works. Reload the page to see why.');
   assert.equal(goneError('live'), 'This link no longer works. Reload the page to see why.');
+});
+
+test('a Standard draft keeps every extra but the Premium ones; nothing to clean gives null', () => {
+  assert.deepEqual(standardExtras({ attire: { motif: 'Garden' }, booth: { enabled: true }, checkin: {}, guestPhotos: { enabled: false } }), { attire: { motif: 'Garden' } });
+  assert.equal(standardExtras({ attire: { motif: 'Garden' } }), null);
+  assert.equal(standardExtras({}), null);
 });
