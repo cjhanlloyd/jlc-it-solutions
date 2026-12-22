@@ -7,6 +7,7 @@ import React from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Briefcase, Camera, Check, CheckCircle, CheckCircle2, Code, Cpu, FileText, Loader, Mail, Network, Phone, Plus, RotateCcw, Send, ShieldCheck, Upload, User, Workflow, Wrench, X } from 'lucide-react';
 import { fetchDesigns } from '../site/designs-api';
 import { useTurnstile } from '../invitations/turnstile';
+import { track } from '../site/track';
 import { Service, BrandingSettings, ContactMethod, ContentSettings } from '../types.js';
 
 interface InquiryFormProps {
@@ -170,6 +171,7 @@ export default function InquiryForm({ services, branding, content, preselectedSe
       }
 
       setSuccessInquiryId(data.id);
+      track('generate_lead');
 
       // Seed a local visual simulation of the email that has been sent
       setSentEmailPreview({

@@ -7,6 +7,7 @@ import { useInvitationFonts } from '../invitations/kit';
 import { formOf } from '../invitations/forms';
 import { occasionLabel } from '../invitations/occasions';
 import { pickPackage, type Package } from '../../shared/packages';
+import { track } from './track';
 import { fetchDesigns, type Design } from './designs-api';
 import { INCLUDES } from './home-content';
 import { PremiumBadge, sampleOf } from './DesignCard';
@@ -106,6 +107,7 @@ export default function DesignPage({ slug }: { slug: string }) {
       if (!d) { document.title = 'Design not found | JLC Solutions'; return; }
       setSchemeName(d.colorSchemes[0]?.name ?? '');
       setPkgKey(pickPackage(d.packages)?.key ?? '');
+      track('view_item', d, pickPackage(d.packages)?.priceCentavos);
       document.title = `${d.name} | JLC Solutions`;
       document.querySelector('meta[name="description"]')?.setAttribute('content',
         d.description.trim() || `${occasionLabel(d.productType)} invitation design — personalise it, scan to pay, share one link.`);
