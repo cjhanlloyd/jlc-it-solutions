@@ -170,3 +170,11 @@ test('an unknown guide is a real 404', async () => {
   assert.equal(res.status, 404);
   assert.equal(meta(await res.text(), 'name', 'robots'), 'noindex');
 });
+
+test('no _routes.json exclusion hides a design page from the page function', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { exclude } = JSON.parse(readFileSync(new URL('../public/_routes.json', import.meta.url), 'utf8'));
+  // Cloudflare's "/x/*" also matches "/x" itself
+  const hides = (path) => exclude.some((p) => p === path || (p.endsWith('/*') && (path === p.slice(0, -2) || path.startsWith(p.slice(0, -1)))));
+  for (const slug of ['debut', 'birthday', 'wedding']) assert.equal(hides(`/designs/${slug}`), false, `/designs/${slug} is excluded`);
+});
