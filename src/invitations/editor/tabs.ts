@@ -29,3 +29,7 @@ export function refusalTab(tab: unknown, error: string): TabId | null {
 
 // Feature tabs keep their own Save buttons: the first one (in tab order) holding edits it has not saved.
 export const firstUnsaved = (tabs: EditorTab[], dirty: Partial<Record<TabId, boolean>>): EditorTab | null => tabs.find((t) => dirty[t.id]) ?? null;
+
+export const LIVE_MSG = 'Your invitation is live — open it from the link in your email.';
+// A save or reload answered 404. Going live replaces the order's token, so while pending that is the likely cause.
+export const goneError = (stage: Stage | undefined): string => (stage === 'pending' ? LIVE_MSG : 'This link no longer works. Reload the page to see why.');

@@ -42,7 +42,7 @@ import { viewEvents } from './event-view';
 import { fetchDesigns, type Design } from '../site/designs-api';
 import { track } from '../site/track';
 import { useAutosave } from './editor/useAutosave';
-import { editorTabs, firstUnsaved, type Lock, type Stage, type TabId } from './editor/tabs';
+import { editorTabs, firstUnsaved, goneError, LIVE_MSG, type Lock, type Stage, type TabId } from './editor/tabs';
 import PackageSwitch from './editor/PackageSwitch';
 import PremiumGate from './editor/PremiumGate';
 import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
@@ -61,7 +61,6 @@ type Changes = Record<string, unknown>;
 const DRAFT_KEY = 'jlc_draft:'; // + design slug → draft token, so the design's customise page resumes the draft
 const PREMIUM_EXTRAS = ['guestPhotos', 'booth', 'checkin'];
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-const LIVE_MSG = 'Your invitation is live — open it from the link in your email.';
 const remember = (slug: string, token: string | null) => { try { if (token) localStorage.setItem(DRAFT_KEY + slug, token); else localStorage.removeItem(DRAFT_KEY + slug); } catch { /* private mode */ } };
 const recall = (slug: string) => { try { return localStorage.getItem(DRAFT_KEY + slug); } catch { return null; } };
 const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -123,6 +122,8 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
 
   const loaded = typeof data === 'object' && data !== null ? data : null;
   const stage = loaded?.stage;
+  const stageRef = React.useRef(stage);
+  stageRef.current = stage;
   const design = designs?.find((d) => d.slug === designSlug) ?? null;
   const pkg = design ? resolveOrderPackage(design.packages, packageKey) : null;
   const tier: Tier = stage === 'draft' && pkg ? tierOf(pkg) : loaded?.tier ?? 'standard';
@@ -326,7 +327,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     if (res.ok) {
       const got = await res.clone().json().catch(() => ({}));
       adopt(body, 'photos' in sent ? got : { giftQr: got.giftQr, logo: got.logo });
-    } else if (res.status === 404) return json(404, { error: 'This link no longer works. Reload the page to see why.' });
+    } else if (res.status === 404) return json(404, { error: goneError(stage) });
     return res;
   }
 
@@ -357,7 +358,8 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
       autosave.change({});
       if (!await autosave.flush() || !authRef.current) return json(503, { error: 'Please wait a moment while we save your draft, then try again.' });
     }
-    return fetch(`${prefix}${path}`, { ...init, headers: { ...init?.headers, ...authRef.current } });
+    const res = await fetch(`${prefix}${path}`, { ...init, headers: { ...init?.headers, ...authRef.current } });
+    return res.status === 404 && stageRef.current === 'pending' ? json(404, { error: LIVE_MSG }) : res;
   }, []);
   const api = React.useCallback((path: string, init?: RequestInit) => call('/api/invitations/manage', path, init), [call]);
   const promoApi = React.useCallback((path: string, init?: RequestInit) => call('/api/promo/manage', path, init), [call]);
