@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 // Promo Page storefront: the owner's products, and guests' codes, taps and orders.
-import { findManagedInvitation } from '../../../server/customer-session';
+import { findManagedInvitation, isLive } from '../../../server/customer-session';
 import { photoError, putPhoto, rand6 } from '../../../server/event-features';
 import { extrasOf, ifTable, photosInput, withPhotos } from '../../../server/item-photos';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
@@ -34,6 +34,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil })
     if (o) {
       const inv = await findManagedInvitation(env.DB, request);
       if (!inv || inv.product_type !== 'promo_page') return NOT_FOUND();
+      if (!isLive(inv)) return json({ error: 'Available once your invitation is live.' }, 409);
       if (o[2]) return await setStatus(env, inv, Number(o[2]), await request.json().catch(() => ({})));
       if (o[1] === 'insights') return await insights(env, inv);
       const rows = await ordersOf(env, inv);

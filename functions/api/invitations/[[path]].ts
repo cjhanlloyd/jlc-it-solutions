@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { randomToken, sha256 } from '../../../server/crypto';
-import { findManagedInvitation } from '../../../server/customer-session';
+import { findManagedInvitation, isLive } from '../../../server/customer-session';
 import { EMAIL_RE } from '../../../server/email';
 import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/guest-invitation';
 import { emailAndRotateToken } from '../../../server/invitation-links';
@@ -35,6 +35,7 @@ const parse = (s: string, fallback: unknown) => { try { return JSON.parse(s); } 
 // The RSVP choices of an invitation's current saved events
 const optionsOf = (inv: any, mainLabel = 'Event') => eventOptions(parse(inv.extras, {})?.events, mainLabel);
 const NOT_FOUND = () => json({ error: 'Invitation not found.' }, 404);
+const NOT_LIVE = () => json({ error: 'Available once your invitation is live.' }, 409);
 const pastDate = (o: { dateNoun: string }) => `The ${o.dateNoun} date cannot be in the past.`;
 // A bad stored row must never block or misprice checkout: fall back to one Standard package at price_centavos.
 function packagesOf(d: { id: number; packages: string; price_centavos: number }): Package[] {
@@ -105,7 +106,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const checkinSub = route.match(/^(GET|POST) \/api\/invitations\/manage\/checkin(?:\/(key|key\/revoke|mark))?$/);
     if (checkinSub && (checkinSub[2] ? checkinSub[1] === 'POST' : checkinSub[1] === 'GET')) {
       const inv = await findManagedInvitation(env.DB, request);
-      return inv ? await manageCheckin(checkinSub[2] ?? '', request, env, inv) : NOT_FOUND();
+      if (!inv) return NOT_FOUND();
+      if (checkinSub[2] && !isLive(inv)) return NOT_LIVE();
+      return await manageCheckin(checkinSub[2] ?? '', request, env, inv);
     }
     const photoSlug = route.match(/^POST \/api\/invitations\/i\/([^/]+)\/photos$/)?.[1];
     if (photoSlug) {
@@ -117,6 +120,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const inv = await findManagedInvitation(env.DB, request);
       if (!inv) return NOT_FOUND();
       if (mediaId) return await mediaPreview(env, inv.id, Number(mediaId), request);
+      if (!isLive(inv)) return NOT_LIVE();
       return request.method === 'GET' ? json(await listGuestPhotos(env.DB, inv.id)) : await moderateGuestPhotos(env, inv.id, await request.json().catch(() => ({})));
     }
 
@@ -128,6 +132,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       || route === 'POST /api/invitations/manage/music' || route === 'POST /api/invitations/manage/music/remove') {
       const inv = await findManagedInvitation(env.DB, request);
       if (!inv) return NOT_FOUND();
+      if (!isLive(inv) && /\/(guests|rsvps\.csv)$/.test(route)) return NOT_LIVE();
       if (route.endsWith('/music')) return await uploadMusic(request, env, inv);
       if (route.endsWith('/music/remove')) return await removeMusic(env, inv);
       if (url.pathname.replace(/\/+$/, '').endsWith('/guests')) return request.method === 'POST' ? await manageGuests(request, env, inv) : await listGuests(env, inv);

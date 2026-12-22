@@ -7,14 +7,42 @@ export async function customerFromToken(db: D1Database, token: string | null): P
   return row ? { email: row.email } : null;
 }
 
-// The invitation a manage request may reach: by manage token, or by a customer session plus X-Invitation-Id.
-// The session way needs a delivered order with the session's email and a live invitation. null → caller answers 404.
+// Guest-facing owner tools (guests, RSVPs, check-in, orders) only work on a live invitation.
+export const isLive = (inv: { status: string }): boolean => inv.status === 'live';
+
+// A custom order in these statuses is with the designer: nothing may be edited.
+const DESIGNER_HAS_IT = ['payment_confirmed', 'in_production', 'for_review', 'revision_requested', 'completed'];
+
+// The invitation a manage request may reach, with its stage and edit lock. null → caller answers 404.
+// By manage token (draft, pending or live); by order reference + tracking token until the order is delivered,
+// cancelled or refunded; or by a customer session plus X-Invitation-Id (delivered order with that email, live only).
 export async function findManagedInvitation(db: D1Database, request: Request): Promise<any | null> {
+  const inv = await reachable(db, request);
+  if (!inv) return null;
+  // shortcut: one extra query per manage request for the latest order; join it above if that ever matters.
+  const order = inv.status === 'draft' ? null
+    : await db.prepare('SELECT status, package_kind FROM orders WHERE product_id = ? ORDER BY id DESC LIMIT 1').bind(inv.id).first<any>();
+  const lock = inv.status === 'draft' ? 'none'
+    : order?.package_kind === 'custom' && DESIGNER_HAS_IT.includes(order.status) ? 'all' : 'names';
+  return { ...inv, stage: inv.status as 'draft' | 'pending' | 'live', lock: lock as 'none' | 'names' | 'all' };
+}
+
+async function reachable(db: D1Database, request: Request): Promise<any | null> {
   const cols = 'i.*, d.slug AS design_slug, d.name AS design_name, d.layout_key, d.product_type, d.color_schemes AS design_color_schemes';
   const from = 'FROM invitations i JOIN products_designs d ON d.id = i.design_id';
+  const editable = "i.status IN ('draft', 'pending', 'live')";
   const token = request.headers.get('X-Manage-Token');
   if (token) {
-    const inv = await db.prepare(`SELECT ${cols} ${from} WHERE i.manage_token_hash = ? AND i.status = 'live'`).bind(await sha256(token)).first<any>();
+    const inv = await db.prepare(`SELECT ${cols} ${from} WHERE i.manage_token_hash = ? AND ${editable}`).bind(await sha256(token)).first<any>();
+    if (inv) return inv;
+  }
+  const reference = request.headers.get('X-Order-Reference');
+  const orderToken = request.headers.get('X-Order-Token');
+  if (reference && orderToken) {
+    const inv = await db.prepare(
+      `SELECT ${cols} ${from} JOIN orders o ON o.product_id = i.id WHERE o.reference = ? AND o.tracking_token_hash = ?
+       AND o.status NOT IN ('delivered', 'cancelled', 'refunded') AND ${editable}`,
+    ).bind(reference, await sha256(orderToken)).first<any>();
     if (inv) return inv;
   }
   const idText = request.headers.get('X-Invitation-Id') ?? '';
