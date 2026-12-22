@@ -1,12 +1,14 @@
 // Premium: upload your own song from the manage page (raw file body; the server checks the bytes and the rights box).
 import React from 'react';
+import { useReportDirty } from '../features/shared';
 
 export type CustomMusic = { key: string; title: string };
 const MAX = 8_000_000;
 const field = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900';
 
-export default function OwnMusic({ api, current, onChange }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void }) {
+export default function OwnMusic({ api, current, onChange, onDirty }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void; onDirty?: (dirty: boolean) => void }) {
   const [file, setFile] = React.useState<File | null>(null);
+  useReportDirty(onDirty, !!file); // a chosen song not uploaded yet
   const [url, setUrl] = React.useState<string | null>(null);
   const [title, setTitle] = React.useState('');
   const [rights, setRights] = React.useState(false);

@@ -6,12 +6,14 @@ import { LIMITS } from '../../../shared/invitation-fields';
 import { Alert, inputCls, photoSrc } from '../kit';
 import { resizePhoto } from '../studio/resize';
 import AttireFields, { cleanAttire } from './AttireFields';
-import { btnCls, OFFLINE, postJson, type Api, type DetailsFields } from './shared';
+import { btnCls, OFFLINE, postJson, useReportDirty, useSaved, type Api, type DetailsFields } from './shared';
 
 export type AttirePhoto = { id: number; key: string; caption: string };
 
-export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields }) {
+export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void }) {
   const [attire, setAttire] = React.useState(extras.attire ?? {});
+  const saved = useSaved(attire);
+  useReportDirty(onDirty, saved.dirty);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [caption, setCaption] = React.useState('');
@@ -30,9 +32,10 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos, det
     e.preventDefault();
     const { attire: _old, ...rest } = extras;
     const clean = cleanAttire(attire);
-    let saved = false;
-    await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved = true; });
-    if (!saved) return;
+    const snap = saved.snapshot;
+    let ok = false;
+    await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); ok = true; });
+    if (!ok) return;
     setBusy(true);
     const r = await details.save();
     // The attire is already saved here; say what is left when the shared details save is refused

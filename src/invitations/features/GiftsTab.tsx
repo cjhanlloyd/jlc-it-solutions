@@ -3,18 +3,20 @@ import React from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EXTRAS_LIMITS, GIFT_ITEMS_MAX, type Extras, type GiftMethod } from '../../../shared/extras';
 import { Alert, inputCls, labelCls, peso } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, type Api, type DetailsFields } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api, type DetailsFields } from './shared';
 import GiftsFields from '../studio/GiftsFields';
 
 export type GiftItem = { id: number; name: string; note: string; link: string | null; priceCentavos: number | null; reservedName: string | null; reservedAt: string | null; sortOrder: number };
 type Draft = { id?: number; name: string; note: string; link: string; price: string };
 const EMPTY: Draft = { name: '', note: '', link: '', price: '' };
 
-export default function GiftsTab({ api, extras, onExtras, items, onItems, details }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields }) {
+export default function GiftsTab({ api, extras, onExtras, items, onItems, details, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void }) {
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
   const [methods, setMethods] = React.useState<GiftMethod[]>(extras.gifts?.methods ?? []);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const saved = useSaved(methods);
+  useReportDirty(onDirty, saved.dirty || JSON.stringify(draft) !== JSON.stringify(EMPTY)); // a half-typed gift counts too
 
   // Resolves true when the server accepted the change
   async function run(fn: () => Promise<Response>, ok?: (b: any) => void | Promise<void>, done?: string): Promise<boolean> {
@@ -46,7 +48,8 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
     e.preventDefault();
     const clean = methods.map((m) => ({ label: m.label.trim(), accountNumber: m.accountNumber.trim(), ...(m.accountName?.trim() ? { accountName: m.accountName.trim() } : {}) }));
     const { gifts: _g, ...rest } = extras;
-    return run(() => postJson(api, '/extras', { extras: clean.length ? { ...rest, gifts: { methods: clean } } : rest }), (b) => onExtras(b.extras), 'Cash gift details saved.');
+    const snap = saved.snapshot;
+    return run(() => postJson(api, '/extras', { extras: clean.length ? { ...rest, gifts: { methods: clean } } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); }, 'Cash gift details saved.');
   };
   // The note and QR go through the details save; it sends the QR only when it was replaced or removed
   const saveNote = async (e: React.FormEvent) => {

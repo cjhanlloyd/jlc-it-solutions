@@ -1,7 +1,7 @@
 // The one editor's tab list and where a checkout refusal sends the customer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editorTabs, refusalTab } from '../src/invitations/editor/tabs.ts';
+import { editorTabs, firstUnsaved, refusalTab } from '../src/invitations/editor/tabs.ts';
 
 test('an invitation has every tab in order, Premium ones marked, on Standard too', () => {
   const tabs = editorTabs({ productType: 'wedding_invitation', tier: 'standard', stage: 'draft', lock: 'none' });
@@ -28,4 +28,11 @@ test('a checkout refusal opens the named tab; guest photo errors open Guest phot
   assert.equal(refusalTab('photos', 'Guest photos are a Premium feature.'), 'guest-photos');
   assert.equal(refusalTab('nonsense', 'x'), 'details');
   assert.equal(refusalTab(undefined, 'x'), null);
+});
+
+test('the first tab, in tab order, with unsaved changes', () => {
+  const tabs = editorTabs({ productType: 'wedding_invitation', tier: 'premium', stage: 'draft', lock: 'none' });
+  assert.equal(firstUnsaved(tabs, {}), null);
+  assert.equal(firstUnsaved(tabs, { gifts: false, booth: true, attire: true })?.label, 'Attire');
+  assert.equal(firstUnsaved(tabs, { events: true })?.id, 'events');
 });

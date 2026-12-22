@@ -4,14 +4,16 @@ import { Plus, Trash2 } from 'lucide-react';
 import { EVENTS_MAX, type ExtraEvent, type Extras } from '../../../shared/extras';
 import { LIMITS } from '../../../shared/invitation-fields';
 import { Alert, inputCls, labelCls } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, type Api } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api } from './shared';
 
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
-export default function ScheduleTab({ api, extras, onExtras }: { api: Api; extras: Extras; onExtras: (e: Extras) => void }) {
+export default function ScheduleTab({ api, extras, onExtras, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void }) {
   const [events, setEvents] = React.useState<ExtraEvent[]>(extras.events ?? []);
   const [url, setUrl] = React.useState(extras.livestream?.url ?? '');
   const [note, setNote] = React.useState(extras.livestream?.note ?? '');
+  const saved = useSaved({ events, url, note });
+  useReportDirty(onDirty, saved.dirty);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const set = (i: number, patch: Partial<ExtraEvent>) => setEvents(events.map((e, j) => (j === i ? { ...e, ...patch } : e)));
@@ -22,10 +24,11 @@ export default function ScheduleTab({ api, extras, onExtras }: { api: Api; extra
     const { events: _e, livestream: _l, ...rest } = extras;
     const clean = events.map((v) => ({ id: v.id, label: v.label, date: v.date, venue: v.venue, ...(v.time ? { time: v.time } : {}), ...(v.address?.trim() ? { address: v.address.trim() } : {}), ...(v.mapUrl?.trim() ? { mapUrl: v.mapUrl.trim() } : {}) }));
     const next = { ...rest, ...(clean.length ? { events: clean } : {}), ...(url.trim() ? { livestream: { url: url.trim(), ...(note.trim() ? { note: note.trim() } : {}) } } : {}) };
+    const snap = saved.snapshot;
     try {
       const res = await postJson(api, '/extras', { extras: next });
       const b = await res.json().catch(() => ({}));
-      if (res.ok) { onExtras(b.extras); setMsg({ kind: 'success', text: 'Saved. Your guests see these right away.' }); }
+      if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: 'Saved. Your guests see these right away.' }); }
       else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
     } catch { setMsg({ kind: 'error', text: OFFLINE }); }
     setBusy(false);

@@ -1,7 +1,7 @@
 // Manage page, Products: add, edit, delete and reorder the products a promo page sells.
 import React from 'react';
-import { Alert, Field, inputCls, peso } from '../invitations/kit';
-import { OFFLINE, btnCls, ghostBtn, postJson, type Api, type Msg } from '../invitations/features/shared';
+import { Alert, Field, inputCls, peso, photoSrc } from '../invitations/kit';
+import { OFFLINE, btnCls, ghostBtn, postJson, useReportDirty, type Api, type Msg } from '../invitations/features/shared';
 import { resizePhoto } from '../invitations/studio/resize';
 import { ITEM_AVAILABILITY, ITEM_MODES, ITEM_TAGS, PROMO_LIMITS } from '../../shared/promo-pages.ts';
 
@@ -12,13 +12,17 @@ const draftOf = (i: Item): Draft => ({ name: i.name, description: i.description,
 const centavos = (s: string) => Math.round(Number(s) * 100);
 const LABEL: Record<string, string> = { new: 'New', bestseller: 'Bestseller', limited: 'Limited', available: 'Available', soldout: 'Sold out', hidden: 'Hidden', order: 'Order', reserve: 'Reserve' };
 
-export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' | 'premium' }) {
+// The server gives /photos/ URLs; before the page is live photoSrc swaps them for the editor's private ones (live: unchanged)
+const mediaSrc = (u: string) => (u.startsWith('/photos/') ? photoSrc(u.slice('/photos/'.length)) : u);
+
+export default function ProductsTab({ api, tier, onDirty }: { api: Api; tier: 'standard' | 'premium'; onDirty?: (dirty: boolean) => void }) {
   const [items, setItems] = React.useState<Item[] | null>(null);
   const [editing, setEditing] = React.useState<number | 'new' | null>(null);
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
   const [msg, setMsg] = React.useState<Msg | null>(null);
   const [busy, setBusy] = React.useState(false);
   const cap = PROMO_LIMITS.items[tier];
+  useReportDirty(onDirty, editing !== null); // a product form left open
 
   React.useEffect(() => {
     api('/items').then(async (r) => r.ok ? setItems((await r.json()).items) : setMsg({ kind: 'error', text: 'Could not load your products.' })).catch(() => setMsg({ kind: 'error', text: OFFLINE }));
@@ -82,7 +86,7 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
           </div>
           <div className="space-y-2">
             <Field label="Photo (optional)"><input className={inputCls} type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} /></Field>
-            {shown && <div className="flex items-center gap-3"><img src={shown} alt="Product preview" className="h-16 w-16 rounded-lg object-cover" /><button type="button" className={ghostBtn} onClick={() => set({ photo: null })}>Remove photo</button></div>}
+            {shown && <div className="flex items-center gap-3"><img src={mediaSrc(shown)} alt="Product preview" className="h-16 w-16 rounded-lg object-cover" /><button type="button" className={ghostBtn} onClick={() => set({ photo: null })}>Remove photo</button></div>}
           </div>
           <ExtraPhotos premium={tier === 'premium'} photos={extraList} onAdd={(f) => addExtra(f, extraList)} onChange={extras} />
           <div className="flex flex-wrap gap-2">
@@ -96,7 +100,7 @@ export default function ProductsTab({ api, tier }: { api: Api; tier: 'standard' 
         <ul className="divide-y divide-slate-100">
           {items.map((i, idx) => (
             <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
-              {i.photo ? <img src={i.photo} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <span className="h-12 w-12 rounded-lg bg-slate-100" aria-hidden="true" />}
+              {i.photo ? <img src={mediaSrc(i.photo)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <span className="h-12 w-12 rounded-lg bg-slate-100" aria-hidden="true" />}
               <div className="min-w-0 flex-1 basis-40">
                 <p className="break-words font-semibold text-slate-900">{i.name}</p>
                 <p className="text-sm text-slate-700">{i.salePriceCentavos === null ? peso(i.priceCentavos) : `${peso(i.salePriceCentavos)} (was ${peso(i.priceCentavos)})`} · {LABEL[i.availability]} · {i.mode === 'order' ? 'Order' : 'Reserve'}{i.tag ? ` · ${LABEL[i.tag]}` : ''}</p>
@@ -125,7 +129,7 @@ export function ExtraPhotos({ premium, photos, onAdd, onChange }: { premium: boo
       <ul className="space-y-2">
         {photos.map((src, i) => (
           <li key={src.slice(-40) + i} className="flex flex-wrap items-center gap-2">
-            <img src={src} alt={`Product photo ${i + 2}`} className="h-16 w-16 rounded-lg object-cover" />
+            <img src={mediaSrc(src)} alt={`Product photo ${i + 2}`} className="h-16 w-16 rounded-lg object-cover" />
             <button type="button" className={ghostBtn} disabled={i === 0} onClick={() => swap(i, -1)} aria-label={`Move photo ${i + 2} earlier`}>Earlier</button>
             <button type="button" className={ghostBtn} disabled={i === photos.length - 1} onClick={() => swap(i, 1)} aria-label={`Move photo ${i + 2} later`}>Later</button>
             <button type="button" className={ghostBtn} onClick={() => onChange(photos.filter((_, n) => n !== i))} aria-label={`Remove photo ${i + 2}`}>Remove</button>

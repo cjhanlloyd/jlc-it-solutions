@@ -5,20 +5,23 @@ import { BOOTH_FRAMES, type BoothFrame, type Extras } from '../../../shared/extr
 import { FRAMES, type FrameOpts } from '../booth/frames';
 import FrameThumb from '../booth/FrameThumb';
 import { Alert } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, type Api } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api } from './shared';
 
-export default function BoothTab({ api, extras, onExtras, opts }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; opts: FrameOpts }) {
+export default function BoothTab({ api, extras, onExtras, opts, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; opts: FrameOpts; onDirty?: (dirty: boolean) => void }) {
   const enabled = extras.booth?.enabled === true;
   const [frame, setFrame] = React.useState<BoothFrame>(extras.booth?.frame ?? 'classic');
+  const saved = useSaved(frame);
+  useReportDirty(onDirty, saved.dirty);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   async function save(booth: { enabled: boolean; frame: BoothFrame }, done: string) {
     setBusy(true); setMsg(null);
+    const snap = JSON.stringify(booth.frame);
     try {
       const res = await postJson(api, '/extras', { extras: { ...extras, booth } });
       const b = await res.json().catch(() => ({}));
-      if (res.ok) { onExtras(b.extras); setMsg({ kind: 'success', text: done }); } else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
+      if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: done }); } else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
     } catch { setMsg({ kind: 'error', text: OFFLINE }); }
     setBusy(false);
   }

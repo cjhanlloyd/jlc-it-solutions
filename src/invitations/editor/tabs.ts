@@ -26,3 +26,6 @@ export function refusalTab(tab: unknown, error: string): TabId | null {
   if (tab === 'photos' && /guest photo/i.test(error)) return 'guest-photos';
   return REFUSAL_TABS.includes(tab) ? (tab as TabId) : 'details';
 }
+
+// Feature tabs keep their own Save buttons: the first one (in tab order) holding edits it has not saved.
+export const firstUnsaved = (tabs: EditorTab[], dirty: Partial<Record<TabId, boolean>>): EditorTab | null => tabs.find((t) => dirty[t.id]) ?? null;

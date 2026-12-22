@@ -41,7 +41,7 @@ import { viewEvents } from './event-view';
 import { fetchDesigns, type Design } from '../site/designs-api';
 import { track } from '../site/track';
 import { useAutosave } from './editor/useAutosave';
-import { editorTabs, type Lock, type Stage, type TabId } from './editor/tabs';
+import { editorTabs, firstUnsaved, type Lock, type Stage, type TabId } from './editor/tabs';
 import PackageSwitch from './editor/PackageSwitch';
 import PremiumGate from './editor/PremiumGate';
 import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
@@ -294,10 +294,21 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
 
   const autosave = useAutosave(save, payload, { delayMs: 800, enabled: editable });
 
+  // Feature tabs save with their own buttons; until they do, their edits are not in the draft (or the guest preview)
+  const [dirty, setDirty] = React.useState<Partial<Record<TabId, boolean>>>({});
+  const dirtyFor = (t: TabId) => (d: boolean) => setDirty((x) => (!!x[t] === d ? x : { ...x, [t]: d }));
+  const unsaved = Object.values(dirty).some(Boolean) || autosave.state !== 'saved';
+  React.useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
   // Feature tabs call the API themselves. Their changes need a draft, so a write starts one; reads before then find nothing.
   const call = React.useCallback(async (prefix: string, path: string, init?: RequestInit) => {
     if (!authRef.current) {
-      if (!init?.method || init.method === 'GET') return json(404, { error: 'Not found.' });
+      if (!init?.method || init.method === 'GET') return path === '/items' ? json(200, { items: [] }) : json(404, { error: 'Not found.' }); // no products yet
       autosave.change({});
       if (!await autosave.flush() || !authRef.current) return json(503, { error: 'Please wait a moment while we save your draft, then try again.' });
     }
@@ -363,7 +374,11 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     setView('edit');
     window.scrollTo({ top: 0 });
   };
+  // In-app links leave without a page unload, so they ask here
+  const confirmLeave = (e: React.MouseEvent) => { if (unsaved && !window.confirm('Some changes are not saved yet. Leave anyway?')) e.preventDefault(); };
   const previewAndCheckout = () => {
+    const u = firstUnsaved(tabs, dirty);
+    if (u) return open(u.id, `Save your changes in ${u.label} first.`);
     const p = stage === 'draft' ? checkoutProblem() : null;
     if (p) return open(...p);
     setNotice('');
@@ -404,12 +419,12 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           {stage !== 'live' && (
             <div className="space-y-3">
               {stage === 'draft' && design && (
-                <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
+                <Link href={`/designs/${encodeURIComponent(design.slug)}`} onClick={confirmLeave} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
               )}
               <h1 className="text-2xl font-extrabold text-slate-900 font-display">{stage === 'draft' ? design!.name : d.title || d.design.name}</h1>
               {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} />}
               {stage === 'pending' && (
-                <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} className="font-semibold underline">See your order</Link></Alert>
+                <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} onClick={confirmLeave} className="font-semibold underline">See your order</Link></Alert>
               )}
             </div>
           )}
@@ -456,16 +471,16 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
                 customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
                 opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />)}
               {panel('photos', <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />)}
-              {isPromo ? panel('products', <ProductsTab api={promoApi} tier={tier} />) : <>
-                {panel('attire', <AttireTab api={api} extras={extras} onExtras={setExtras} photos={attirePhotos} onPhotos={setAttirePhotos} details={details} />)}
-                {panel('gifts', <GiftsTab api={api} extras={extras} onExtras={setExtras} items={giftItems} onItems={setGiftItems} details={details} />)}
-                {panel('events', <ScheduleTab api={api} extras={extras} onExtras={setExtras} />)}
-                {panel('gallery', <GalleryTab api={api} extras={extras} onExtras={setExtras} />)}
+              {isPromo ? panel('products', <ProductsTab api={promoApi} tier={tier} onDirty={dirtyFor('products')} />) : <>
+                {panel('attire', <AttireTab api={api} extras={extras} onExtras={setExtras} photos={attirePhotos} onPhotos={setAttirePhotos} details={details} onDirty={dirtyFor('attire')} />)}
+                {panel('gifts', <GiftsTab api={api} extras={extras} onExtras={setExtras} items={giftItems} onItems={setGiftItems} details={details} onDirty={dirtyFor('gifts')} />)}
+                {panel('events', <ScheduleTab api={api} extras={extras} onExtras={setExtras} onDirty={dirtyFor('events')} />)}
+                {panel('gallery', <GalleryTab api={api} extras={extras} onExtras={setExtras} onDirty={dirtyFor('gallery')} />)}
                 {panel('music', tier === 'premium'
-                  ? <OwnMusic api={api} current={customMusic} onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} />
+                  ? <OwnMusic api={api} current={customMusic} onDirty={dirtyFor('music')} onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} />
                   : premiumGate('music'))}
                 {panel('guest-photos', tier === 'premium' ? <GuestPhotosTab api={api} extras={extras} onExtras={setExtras} /> : premiumGate('guest-photos'))}
-                {panel('booth', tier === 'premium' ? <BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} /> : premiumGate('booth'))}
+                {panel('booth', tier === 'premium' ? <BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} onDirty={dirtyFor('booth')} /> : premiumGate('booth'))}
                 {panel('checkin', tier === 'premium' ? <CheckinTab api={api} extras={extras} onExtras={setExtras} active={tab === 'checkin'} /> : premiumGate('checkin'))}
               </>}
             </fieldset>
