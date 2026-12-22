@@ -88,7 +88,7 @@ export default function DesignsPage() {
         )}
         {shown.length > 0 && (
           <ul className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((d) => <li key={d.slug}><DesignCard design={d} /></li>)}
+            {shown.map((d) => <li key={d.slug}><DesignCard design={d} heading="h2" /></li>)}
           </ul>
         )}
         <PricingCompare designs={list} />
