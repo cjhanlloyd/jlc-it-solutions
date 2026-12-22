@@ -35,7 +35,7 @@ import CheckinTab from './features/CheckinTab';
 import { postJson, type DetailsFields } from './features/shared';
 import { forTier, photoLimit, tierOf, type Tier } from '../../shared/tiers';
 import { PROMO_LIMITS } from '../../shared/promo-pages';
-import { resolveOrderPackage } from '../../shared/packages';
+import { repairedPackageKey, resolveOrderPackage } from '../../shared/packages';
 import { occasionOf } from '../../shared/occasions';
 import type { Extras } from '../../shared/extras';
 import { viewEvents } from './event-view';
@@ -343,6 +343,11 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [unsaved]);
+  // A draft whose stored package was removed shows the default one; it is in the autosave baseline, so send it here
+  React.useEffect(() => {
+    const key = stage === 'draft' && authRef.current ? repairedPackageKey(loaded?.packageKey, pkg) : null;
+    if (key) autosave.change({ packageKey: key });
+  }, [loaded]);
   // The site's own links (navbar, footer, "My invitations") ask too; on leaving, the last typing is saved if it can be
   const unsavedRef = React.useRef(unsaved);
   unsavedRef.current = unsaved;

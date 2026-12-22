@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePackages, fromPrice, pickPackage, resolveOrderPackage } from '../shared/packages.ts';
+import { validatePackages, fromPrice, pickPackage, repairedPackageKey, resolveOrderPackage } from '../shared/packages.ts';
 
 const P = (o = {}) => ({ key: 'standard', name: 'Standard', priceCentavos: 50000, inclusions: ['a'], kind: 'template', ...o });
 const err = (input) => { const r = validatePackages(input); assert.equal(r.ok, false); return r.error; };
@@ -61,6 +61,13 @@ test('resolveOrderPackage resolves custom keys, falls back to first template', (
   assert.equal(resolveOrderPackage(pk, 'nope').key, 'standard');
   assert.equal(resolveOrderPackage(pk).key, 'standard');
   assert.equal(resolveOrderPackage([P({ kind: 'custom' })], 'x'), null);
+});
+
+test('a draft whose stored package was removed sends the package it shows; an existing one sends nothing', () => {
+  const pk = [P(), P({ key: 'premium', tier: 'premium' })];
+  assert.equal(repairedPackageKey('gone', resolveOrderPackage(pk, 'gone')), 'standard');
+  assert.equal(repairedPackageKey('premium', resolveOrderPackage(pk, 'premium')), null);
+  assert.equal(repairedPackageKey('gone', null), null);
 });
 
 test('listPriceCentavos: kept when above the price, rejected when equal, lower or not an integer, absent stays absent', async () => {

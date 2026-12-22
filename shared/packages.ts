@@ -76,3 +76,6 @@ export function resolvePackage(packages: Package[], key?: string): Package | nul
 export function resolveOrderPackage(packages: Package[], key?: string): Package | null {
   return packages.find((p) => p.key === key) || packages.find((p) => p.kind === 'template') || null;
 }
+
+/** The key a loaded draft must save: the package the editor shows, when its stored one was removed (checkout refuses that). */
+export const repairedPackageKey = (stored: string | null | undefined, shown: Package | null): string | null => (shown && shown.key !== stored ? shown.key : null);
