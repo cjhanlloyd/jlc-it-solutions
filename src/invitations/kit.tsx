@@ -74,7 +74,11 @@ export function Section({ title, children }: { title: string; children: React.Re
 }
 
 // photos holds data URLs (new) and, on the manage page, R2 keys (already uploaded); src() turns either into an <img> src.
-export const photoSrc = (p: string) => (p.startsWith('data:') ? p : `/photos/${p}`);
+// Before an invitation is live, /photos/ does not serve it: the editor installs a resolver for the private file route
+// (which needs its auth headers, so it hands back data or blob URLs).
+let privateSrc: ((key: string) => string) | null = null;
+export const setPrivateMedia = (resolve: ((key: string) => string) | null) => { privateSrc = resolve; };
+export const photoSrc = (p: string) => (p.startsWith('data:') ? p : privateSrc ? privateSrc(p) : `/photos/${p}`);
 
 // Phone-only Edit / Preview switch; on large screens both panes show side by side.
 export function PaneToggle({ view, setView }: { view: 'edit' | 'preview'; setView: (v: 'edit' | 'preview') => void }) {

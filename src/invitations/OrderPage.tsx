@@ -6,7 +6,7 @@ import { Button, Card, Spinner, StatusPill, TextArea, TextField } from '../ui';
 import { isSafeLink } from '../../shared/links';
 import { optimizeImage } from '../components/admin/images';
 import { LIMITS } from '../../shared/invitation-fields';
-import { Alert, peso } from './kit';
+import { Alert, Link, peso } from './kit';
 import { timeLeft } from './countdown';
 import { LookupForm, orderKey } from './TrackPage';
 import { clearOrder, paidForStudio } from './studio/media-store';
@@ -124,6 +124,13 @@ export default function OrderPage({ reference }: { reference: string }) {
 
         {order.packageKind === 'custom' && order.proofs && order.proofs.length > 0 && (
           <ProofsCard order={order} proofs={order.proofs} token={token} reload={load} setNotice={setNotice} />
+        )}
+
+        {!['delivered', 'cancelled', 'refunded'].includes(order.status) && (
+          <Card className="space-y-2">
+            <p className="text-sm text-slate-700">You can keep editing your {order.packageKind === 'custom' ? 'details until your designer starts' : 'invitation while we check your payment'}.</p>
+            <Link href={`/edit?order=${encodeURIComponent(order.reference)}`} className="inline-flex w-full sm:w-auto items-center justify-center rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">Edit your invitation</Link>
+          </Card>
         )}
 
         {order.payment && <PaymentCard order={order} payment={order.payment} token={token} now={now} reload={load} setNotice={setNotice} />}

@@ -13,7 +13,7 @@ interface Env { DB: D1Database; ASSETS: Fetcher }
 const jsonLd = (data: object) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c')}</script>`;
 
 // Private or thin pages: served as usual but kept out of search results
-const NOINDEX = new Set<Route['page']>(['order', 'track', 'manage', 'account', 'checkin', 'pass', 'customise', 'notFound']);
+const NOINDEX = new Set<Route['page']>(['order', 'track', 'manage', 'edit', 'account', 'checkin', 'pass', 'customise', 'notFound']);
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);

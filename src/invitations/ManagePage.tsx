@@ -1,36 +1,16 @@
-// /manage#<token>: the couple edits their invitation and sees RSVPs. The token lives only in memory and goes in a header.
+// /manage#<token>: the couple edits their invitation (the one editor) and sees RSVPs. The token lives only in memory and goes in a header.
 // /manage?inv=<id>: the same page, reached from /account; the stored customer session authorises it instead.
 import React from 'react';
 import { ArrowLeft, Download, KeyRound } from 'lucide-react';
-import InvitationView from './InvitationView';
-import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, useInvitationFonts, useTurnstile } from './kit';
+import { Alert, Field, Link, inputCls, useInvitationFonts, useTurnstile } from './kit';
 import LinkBox, { primaryBtn } from './LinkBox';
 import QrCode from './QrCode';
 import GuestLinks from './GuestLinks';
-import ProductsTab from '../promo/ProductsTab';
 import OrdersTab from '../promo/OrdersTab';
 import InsightsTab from '../promo/InsightsTab';
-import EventFeatures from './features/EventFeatures';
+import EditorPage, { type Manage } from './EditorPage';
 import { readSession } from './customer-ui';
-import { formOf } from './forms';
-import type { Scheme } from './parts';
-import { effectiveScheme, resolveCoverIndex } from './style-render';
-import type { InvitationStyle } from '../../shared/invitation-style';
-import DesignTab from './studio/DesignTab';
-import PhotosTab from './studio/PhotosTab';
-import PreviewFrame from './studio/PreviewFrame';
-import { useTracks } from './studio/PremiumExtras';
-import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
-import { photoLimit, type Tier } from '../../shared/tiers';
-import { PROMO_LIMITS } from '../../shared/promo-pages';
-import { eventHeadcounts, rsvpEventsText, type Extras } from '../../shared/extras';
-import { viewEvents } from './event-view';
-import type { AttirePhoto } from './features/AttireTab';
-import type { GiftItem } from './features/GiftsTab';
-import type { Msg } from './features/shared';
-
-type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
-type Manage = { tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { name: string; layoutKey: string; colorSchemes?: Scheme[] }; colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; logo?: string; purchased?: string; customMusic?: CustomMusic | null; rsvps: Rsvp[]; eventOptions?: { id: string; label: string }[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[] };
+import { eventHeadcounts, rsvpEventsText } from '../../shared/extras';
 
 // Read once and drop the fragment from the address bar and history right away.
 let memoryToken: string | null = null;
@@ -89,27 +69,9 @@ export default function ManagePage({ btn }: { btn: string }) {
     return session ? { 'X-Customer-Token': session.token, 'X-Invitation-Id': invId } : null;
   });
   const [data, setData] = React.useState<Manage | null | 'missing' | 'offline'>(auth ? null : 'missing');
-  const [draft, setDraft] = React.useState<any>(null);
-  const [photos, setPhotos] = React.useState<string[]>([]);
-  const [giftQr, setGiftQr] = React.useState<string | null>(null); // stored key or a new data URL
-  const [logo, setLogo] = React.useState<string | null>(null); // promo pages: stored key or a new data URL
-  // style.cover.photo is kept as an index into photos while editing; the server stores it as the photo key.
-  const [style, setStyle] = React.useState<InvitationStyle>({});
-  const [scheme, setScheme] = React.useState('');
-  const [customMusic, setCustomMusic] = React.useState<CustomMusic | null>(null);
-  // Event features live here so the preview shows the tabs' saved changes
-  const [extras, setExtras] = React.useState<Extras>({});
-  const [attirePhotos, setAttirePhotos] = React.useState<AttirePhoto[]>([]);
-  const [giftItems, setGiftItems] = React.useState<GiftItem[]>([]);
-  const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
-  const [saving, setSaving] = React.useState(false);
-  const [positioning, setPositioning] = React.useState(false);
-  const [view, setView] = React.useState<'edit' | 'preview'>('edit');
+  const [msg, setMsg] = React.useState('');
   const [section, setSection] = React.useState<SectionId>('edit');
-
-  const tracks = useTracks(typeof data === 'object' && data?.tier === 'premium');
   const api = React.useCallback((path: string, init?: RequestInit) => fetch(`/api/invitations/manage${path}`, { ...init, headers: { ...init?.headers, ...auth } }), [auth]);
-
   const promoApi = React.useCallback((path: string, init?: RequestInit) => fetch(`/api/promo/manage${path}`, { ...init, headers: { ...init?.headers, ...auth } }), [auth]);
 
   React.useEffect(() => {
@@ -117,18 +79,7 @@ export default function ManagePage({ btn }: { btn: string }) {
     api('').then(async (res) => {
       if (res.status === 404) return setData('missing');
       if (!res.ok) return setData('offline');
-      const d: Manage = await res.json();
-      setData(d);
-      setDraft(formOf(d.productType)?.toDraft(d.details) ?? null);
-      setPhotos(d.photos);
-      setGiftQr(d.giftQr ?? null);
-      setLogo(d.logo ?? null);
-      setCustomMusic(d.customMusic ?? null);
-      setExtras(d.extras ?? {});
-      setAttirePhotos(d.attirePhotos ?? []);
-      setGiftItems(d.giftItems ?? []);
-      setStyle(resolveCoverIndex(d.style ?? {}, d.photos));
-      setScheme(d.colorScheme.name ?? '');
+      setData(await res.json());
     }).catch(() => setData('offline'));
   }, []);
 
@@ -162,60 +113,17 @@ export default function ManagePage({ btn }: { btn: string }) {
     );
   }
 
-  const form = formOf(data.productType);
-  if (!form || !draft) return <p className="py-24 px-4 text-center text-sm text-slate-600">This invitation type can't be edited online yet. Please contact us.</p>;
+  // A draft or ordered invitation opened here (its own token) is edited like on /edit; guests come once it is live
+  if (data.stage !== 'live') return <EditorPage btn={btn} auth={auth} initial={data} />;
   const isPromo = data.productType === 'promo_page';
   const guestUrl = `${window.location.origin}/${isPromo ? 'c' : 'i'}/${data.slug}`;
-  const check = form.check(draft);
-  // The end-date window counts from the purchase day (the server's rule), so the hint shows what is left of it
-  const daysLeft = data.purchased ? Math.max(0, PROMO_LIMITS.endDays[data.tier === 'premium' ? 'premium' : 'standard'] - Math.floor((Date.now() - Date.parse(data.purchased)) / 86_400_000)) : PROMO_LIMITS.endDays.standard;
   const kids = data.askKids;
   const yes = data.rsvps.filter((r) => r.attending);
   const evOpts = data.eventOptions ?? [];
-  const schemes = data.design.colorSchemes?.length ? data.design.colorSchemes : [data.colorScheme];
-  const chosen = scheme === 'Custom' && style.colors ? { ...data.colorScheme, name: 'Custom' } : schemes.find((s) => s.name === scheme) ?? data.colorScheme;
-
-  // Saves the details, photos, gift QR, design and scheme. The Attire & motif and Gifts tabs pass tabOnly: they save just the
-  // dress code, gift note and QR on top of the last saved invitation, so unsaved Edit details changes stay unsaved.
-  async function saveEdits(tabOnly = false): Promise<Msg> {
-    if (!tabOnly && check.ok === false) return { kind: 'error', text: `Please fix this first in Edit details: ${check.error}.` };
-    const gift = giftQr === null || giftQr?.startsWith('data:') ? { giftQr } : {};
-    const logoPart = isPromo && (logo === null || logo.startsWith('data:')) ? { logo } : {}; // a stored key means keep
-    // Without style the server keeps the stored one; photos must be the saved keys or they would be removed
-    const payload = tabOnly
-      ? { details: { ...data!.details, dressCode: draft.dressCode, giftsNote: draft.giftsNote }, photos: data!.photos, ...gift }
-      : { details: check.ok ? check.details : draft, photos, ...gift, ...logoPart, style, ...(chosen.name !== data!.colorScheme.name ? { colorScheme: chosen.name } : {}) };
-    try {
-      const res = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) {
-        const saved = form!.toDraft(body.details);
-        setDraft(tabOnly ? { ...draft, dressCode: saved.dressCode, giftsNote: saved.giftsNote } : saved);
-        setGiftQr(body.giftQr ?? null);
-        if (isPromo) setLogo(body.logo ?? null);
-        if (!tabOnly) {
-          setPhotos(body.photos);
-          setStyle(resolveCoverIndex(body.style ?? {}, body.photos));
-        }
-        setData({ ...data!, details: body.details, photos: body.photos, giftQr: body.giftQr, ...(isPromo ? { logo: body.logo ?? undefined } : {}), ...(tabOnly ? {} : { colorScheme: chosen, style: body.style }) });
-        return { kind: 'success', text: 'Saved. Your guests see the changes right away.' };
-      }
-      return { kind: 'error', text: res.status === 404 ? (invId ? 'We could not save: please sign in again from My account, then try again.' : 'This manage link no longer works. Request fresh links from this page after reloading.') : body.error || 'Something went wrong. Please try again.' };
-    } catch {
-      return { kind: 'error', text: 'We could not reach the server. Please check your connection and try again.' };
-    }
-  }
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setMsg(null);
-    setMsg(await saveEdits());
-    setSaving(false);
-  }
 
   async function downloadCsv() {
     const res = await api('/rsvps.csv').catch(() => null);
-    if (!res?.ok) return setMsg({ kind: 'error', text: 'Could not download the RSVPs. Please try again.' });
+    if (!res?.ok) return setMsg('Could not download the RSVPs. Please try again.');
     const url = URL.createObjectURL(await res.blob());
     const a = Object.assign(document.createElement('a'), { href: url, download: `rsvps-${data && typeof data === 'object' ? data.slug : 'invitation'}.csv` });
     a.click();
@@ -242,9 +150,9 @@ export default function ManagePage({ btn }: { btn: string }) {
 
         <SectionTabs sections={isPromo ? PROMO_SECTIONS : SECTIONS} section={section} setSection={setSection} />
 
+        {msg && <Alert>{msg}</Alert>}
         {isPromo ? (
           <>
-            <div id="mp-panel-products" role="tabpanel" aria-labelledby="mp-tab-products" hidden={section !== 'products'}><ProductsTab api={promoApi} tier={data.tier === 'premium' ? 'premium' : 'standard'} /></div>
             <div id="mp-panel-orders" role="tabpanel" aria-labelledby="mp-tab-orders" hidden={section !== 'orders'}><OrdersTab api={promoApi} slug={data.slug} /></div>
             <div id="mp-panel-insights" role="tabpanel" aria-labelledby="mp-tab-insights" hidden={section !== 'insights'}><InsightsTab api={promoApi} premium={data.tier === 'premium'} /></div>
           </>
@@ -291,62 +199,17 @@ export default function ManagePage({ btn }: { btn: string }) {
         )}
       </div>
 
-      {/* Edit invitation and Event features share the live preview; panels stay mounted so unsaved typing survives a tab switch */}
-      <div hidden={isPromo ? section !== 'edit' : section === 'guests'}>
-      <PaneToggle view={view} setView={setView} />
-      <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:px-8 lg:pb-8">
-        <div className={`${view === 'edit' ? 'block' : 'hidden'} lg:block`}>
-        {!isPromo && <div id="mp-panel-features" role="tabpanel" aria-labelledby="mp-tab-features" hidden={section !== 'features'}>
-          <EventFeatures api={api} initial={data} extras={extras} onExtras={setExtras} attirePhotos={attirePhotos} onAttirePhotos={setAttirePhotos} giftItems={giftItems} onGiftItems={setGiftItems}
-            details={{ dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr, set: (p) => setDraft({ ...draft, ...p }), setGiftQr, save: () => saveEdits(true) }} />
-        </div>}
-        <div id="mp-panel-edit" role="tabpanel" aria-labelledby="mp-tab-edit" hidden={section !== 'edit'}>
-        <form onSubmit={save} noValidate className="bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
-          <h2 className="text-lg font-extrabold text-slate-900 font-display">Edit details</h2>
-          <form.Form draft={draft} onChange={setDraft} lockNames {...(isPromo ? { logo, onLogo: setLogo, qr: giftQr, onQr: setGiftQr, maxDays: daysLeft } : {})} />
-          <section aria-label="Design" className="border-t border-slate-200 pt-6">
-            <DesignTab schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active tier={data.tier === 'premium' ? 'premium' : undefined} tracks={tracks}
-              customMusic={customMusic && { title: customMusic.title, url: `/photos/${customMusic.key}` }}
-              ownMusic={data.tier === 'premium' ? <OwnMusic api={api} current={customMusic} onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} /> : undefined} />
-          </section>
-          <section aria-label="Photos and cover" className="border-t border-slate-200 pt-6">
-            <PhotosTab limit={photoLimit(data.tier ?? 'standard')} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={effectiveScheme(chosen, style).primary} />
-          </section>
-          {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
-          <button type="submit" disabled={saving} className={`w-full px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer disabled:opacity-60 ${btn}`}>
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </form>
-        </div>
-        </div>
-        <section aria-label="Live preview" className={`${view === 'preview' ? 'block' : 'hidden'} lg:block`}>
-          <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 bg-white">
-            {style.cover && (
-              <div className="flex justify-center pt-3">
-                <button type="button" aria-pressed={positioning} onClick={() => setPositioning((p) => !p)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${positioning ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
-                  {positioning ? 'Done positioning' : 'Position cover'}
-                </button>
-              </div>
-            )}
-            {/* The drag handle blocks scrolling, so it is only there while positioning. */}
-            <PreviewFrame cover={style.cover} onFocus={positioning ? (f) => style.cover && setStyle({ ...style, cover: { ...style.cover, ...f } }) : undefined}>
-              <InvitationView layoutKey={data.design.layoutKey} scheme={chosen} details={isPromo ? { ...form.preview(draft, form.toDraft(data.details)), logo: logo ? photoSrc(logo) : undefined } : form.preview(draft, form.toDraft(data.details))} photos={photos.map(photoSrc)} style={style} giftQr={giftQr ? photoSrc(giftQr) : undefined}
-                events={{ ...viewEvents({ extras, guestPhotos: data.guestPhotos }), attirePhotos: attirePhotos.map((p) => ({ url: photoSrc(p.key), caption: p.caption })), giftItems: giftItems.map((g) => ({ ...g, reserved: g.reservedAt != null })) }} />
-            </PreviewFrame>
-          </div>
-        </section>
-      </div>
-      </div>
+      {/* Stays mounted so unsaved typing survives a section switch */}
+      <div id="mp-panel-edit" role="tabpanel" aria-labelledby="mp-tab-edit" hidden={section !== 'edit'}><EditorPage btn={btn} auth={auth} initial={data} /></div>
     </div>
   );
 }
 
-const SECTIONS = [{ id: 'edit', label: 'Edit invitation' }, { id: 'features', label: 'Event features' }, { id: 'guests', label: 'Guests & RSVPs' }] as const;
-const PROMO_SECTIONS = [{ id: 'edit', label: 'Edit page' }, { id: 'products', label: 'Products' }, { id: 'orders', label: 'Orders' }, { id: 'insights', label: 'Insights' }] as const;
+const SECTIONS = [{ id: 'edit', label: 'Edit invitation' }, { id: 'guests', label: 'Guests & RSVPs' }] as const;
+const PROMO_SECTIONS = [{ id: 'edit', label: 'Edit page' }, { id: 'orders', label: 'Orders' }, { id: 'insights', label: 'Insights' }] as const;
 type SectionId = (typeof SECTIONS | typeof PROMO_SECTIONS)[number]['id'];
 
-// The manage page's three areas as one tablist (arrow keys move between tabs)
+// The manage page's areas as one tablist (arrow keys move between tabs)
 function SectionTabs({ sections, section, setSection }: { sections: readonly { id: SectionId; label: string }[]; section: SectionId; setSection: (s: SectionId) => void }) {
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;

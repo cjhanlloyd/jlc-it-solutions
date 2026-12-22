@@ -37,7 +37,7 @@ import SiteLoader from './site/SiteLoader.tsx';
 import ConsentBanner from './site/ConsentBanner.tsx';
 import HomePage from './site/HomePage.tsx';
 const DesignPage = React.lazy(() => import('./site/DesignPage.tsx'));
-const CustomiserPage = React.lazy(() => import('./invitations/CustomiserPage.tsx'));
+const EditorPage = React.lazy(() => import('./invitations/EditorPage.tsx'));
 const OrderPage = React.lazy(() => import('./invitations/OrderPage.tsx'));
 const TrackPage = React.lazy(() => import('./invitations/TrackPage.tsx'));
 const ManagePage = React.lazy(() => import('./invitations/ManagePage.tsx'));
@@ -219,8 +219,10 @@ export default function App() {
       case 'design':
         return <React.Fragment key={r.slug}><DesignPage slug={r.slug} /></React.Fragment>;
       case 'customise':
-        // shortcut: a design switch only replaces the URL; a later popstate or hashchange remounts on the new slug and photos are lost (details come back from the draft). Lift photos above the route if that matters.
-        return <React.Fragment key={r.slug}><CustomiserPage slug={r.slug} btn={btn} /></React.Fragment>;
+        // The first change creates a server draft and replaces the address with /edit#<token> (no popstate, so this stays mounted)
+        return <React.Fragment key={r.slug}><EditorPage slug={r.slug} btn={btn} /></React.Fragment>;
+      case 'edit':
+        return <EditorPage btn={btn} />;
       case 'services':
         return <ServicesPage branding={branding} content={content} services={services} faqs={faqs} processSteps={processSteps} projectGallery={projectGallery} onInquireService={handlePreselectServiceInquiry} onInquireClick={handleDirectInquiryClick} />;
       case 'about':

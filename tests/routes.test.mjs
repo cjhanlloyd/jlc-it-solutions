@@ -17,6 +17,7 @@ test('every public route', () => {
   assert.deepEqual(route('/contact'), { page: 'contact' });
   assert.deepEqual(route('/track'), { page: 'track' });
   assert.deepEqual(route('/manage'), { page: 'manage' });
+  assert.deepEqual(route('/edit'), { page: 'edit' });
   assert.deepEqual(route('/account'), { page: 'account' });
   assert.deepEqual(route('/reviews'), { page: 'reviews' });
   assert.deepEqual(route('/checkin', '#12.abc'), { page: 'checkin' });
@@ -77,7 +78,7 @@ test('plain anchors and unknown hashes keep the page', () => {
 });
 
 test('every page has a title and description', () => {
-  const pages = ['home', 'designs', 'promoPages', 'occasion', 'guides', 'guide', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
+  const pages = ['home', 'designs', 'promoPages', 'occasion', 'guides', 'guide', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'edit', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
   assert.deepEqual(Object.keys(PAGE_META).sort(), [...pages].sort());
   for (const p of pages) {
     assert.match(PAGE_META[p].title, / \| JLC Solutions$/, p);

@@ -1,0 +1,543 @@
+// The one editor, from the first change to the live invitation. What it allows depends on the invitation's stage:
+// draft (everything, plus package and design), pending (ordered: names, design and package fixed) and live (as the manage page).
+// /designs/<slug>/customise?package=<key>: a new draft is created on the first change (Turnstile), then the address becomes /edit#<token>.
+// /edit#<token>: a saved draft (the token stays in the address so a reload resumes it). /edit?order=<REF>: from the order page.
+// The manage page renders this for live invitations, passing its auth and the loaded data.
+import React from 'react';
+import { ArrowLeft } from 'lucide-react';
+import InvitationView from './InvitationView';
+import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, setPrivateMedia, useInvitationFonts, useTurnstile } from './kit';
+import { orderKey } from './TrackPage';
+import ProductsTab from '../promo/ProductsTab';
+import Shop, { SHOP_VIEW } from '../promo/Shop';
+import { bestDeal } from '../promo/cart';
+import { SAMPLE_ITEMS } from '../../shared/promo-samples';
+import { formOf } from './forms';
+import type { Scheme } from './parts';
+import type { LayoutKey } from './layouts';
+import { effectiveScheme, resolveCoverIndex } from './style-render';
+import type { InvitationStyle } from '../../shared/invitation-style';
+import DesignTab from './studio/DesignTab';
+import PhotosTab from './studio/PhotosTab';
+import PreviewFrame from './studio/PreviewFrame';
+import PreviewOpening from './studio/PreviewOpening';
+import { useTracks } from './studio/PremiumExtras';
+import OwnMusic, { type CustomMusic } from './studio/OwnMusic';
+import { switchTo } from './studio/review';
+import AttireTab, { type AttirePhoto } from './features/AttireTab';
+import GiftsTab, { type GiftItem } from './features/GiftsTab';
+import ScheduleTab from './features/ScheduleTab';
+import GalleryTab from './features/GalleryTab';
+import GuestPhotosTab from './features/GuestPhotosTab';
+import BoothTab from './features/BoothTab';
+import CheckinTab from './features/CheckinTab';
+import { postJson, type DetailsFields } from './features/shared';
+import { forTier, photoLimit, tierOf, type Tier } from '../../shared/tiers';
+import { PROMO_LIMITS } from '../../shared/promo-pages';
+import { resolveOrderPackage } from '../../shared/packages';
+import { occasionOf } from '../../shared/occasions';
+import type { Extras } from '../../shared/extras';
+import { viewEvents } from './event-view';
+import { fetchDesigns, type Design } from '../site/designs-api';
+import { track } from '../site/track';
+import { useAutosave } from './editor/useAutosave';
+import { editorTabs, type Lock, type Stage, type TabId } from './editor/tabs';
+import PackageSwitch from './editor/PackageSwitch';
+import PremiumGate from './editor/PremiumGate';
+import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
+import CheckoutStep from './editor/CheckoutStep';
+
+type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
+export type Manage = {
+  stage: Stage; lock: Lock; packageKey?: string | null; draftForm?: any; designerNotes?: string | null; draftEmail?: string | null;
+  tier?: Tier; slug: string; productType: string; askKids: boolean; title: string; design: { slug?: string; name: string; layoutKey: string; colorSchemes?: Scheme[] };
+  colorScheme: Scheme; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; logo?: string; purchased?: string; customMusic?: CustomMusic | null;
+  rsvps: Rsvp[]; eventOptions?: { id: string; label: string }[]; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: GiftItem[]; guestPhotos?: string[];
+};
+type Auth = Record<string, string>;
+type Changes = Record<string, unknown>;
+
+const DRAFT_KEY = 'jlc_draft:'; // + design slug → draft token, so the design's customise page resumes the draft
+const PREMIUM_EXTRAS = ['guestPhotos', 'booth', 'checkin'];
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const LIVE_MSG = 'Your invitation is live — open it from the link in your email.';
+const remember = (slug: string, token: string | null) => { try { if (token) localStorage.setItem(DRAFT_KEY + slug, token); else localStorage.removeItem(DRAFT_KEY + slug); } catch { /* private mode */ } };
+const recall = (slug: string) => { try { return localStorage.getItem(DRAFT_KEY + slug); } catch { return null; } };
+const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+// The auth an /edit address carries; the token stays in the hash so a reload resumes the draft.
+function authFromAddress(): Auth | null {
+  const order = new URLSearchParams(window.location.search).get('order');
+  if (order) {
+    let token = '';
+    try { token = sessionStorage.getItem(orderKey(order.toUpperCase())) ?? ''; } catch { /* private mode */ }
+    return token ? { 'X-Order-Reference': order.toUpperCase(), 'X-Order-Token': token } : null;
+  }
+  let token = '';
+  try { token = decodeURIComponent(window.location.hash.slice(1)); } catch { /* malformed */ }
+  return token ? { 'X-Manage-Token': token } : null;
+}
+
+// A design's empty draft, shaped like the manage GET
+const newDraft = (d: Design, packageKey: string | null): Manage => ({
+  stage: 'draft', lock: 'none', packageKey: resolveOrderPackage(d.packages, packageKey ?? undefined)?.key ?? null, slug: '', productType: d.productType, askKids: false, title: '',
+  design: { slug: d.slug, name: d.name, layoutKey: d.layoutKey, colorSchemes: d.colorSchemes }, colorScheme: d.colorSchemes[0], style: {}, details: {}, photos: [], rsvps: [],
+});
+
+type Props = { btn: string; slug?: string; auth?: Auth | null; initial?: Manage };
+
+export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Props) {
+  useInvitationFonts();
+  const orderRef = new URLSearchParams(window.location.search).get('order')?.toUpperCase() ?? null;
+  const authRef = React.useRef<Auth | null>(givenAuth !== undefined ? givenAuth : slug ? (recall(slug) ? { 'X-Manage-Token': recall(slug)! } : null) : authFromAddress());
+  const [draftToken, setDraftToken] = React.useState(authRef.current?.['X-Manage-Token'] ?? '');
+  const [designs, setDesigns] = React.useState<Design[] | null>(null);
+  const [data, setData] = React.useState<Manage | null | 'missing' | 'offline' | 'live'>(null);
+  const [draft, setDraft] = React.useState<any>(null);
+  const [photos, setPhotos] = React.useState<string[]>([]);
+  const [giftQr, setGiftQr] = React.useState<string | null>(null);
+  const [logo, setLogo] = React.useState<string | null>(null);
+  // style.cover.photo is an index into photos while editing; the server stores the photo key
+  const [style, setStyle] = React.useState<InvitationStyle>({});
+  const [scheme, setScheme] = React.useState('');
+  const [customMusic, setCustomMusic] = React.useState<CustomMusic | null>(null);
+  const [extras, setExtras] = React.useState<Extras>({});
+  const [attirePhotos, setAttirePhotos] = React.useState<AttirePhoto[]>([]);
+  const [giftItems, setGiftItems] = React.useState<GiftItem[]>([]);
+  const [notes, setNotes] = React.useState('');
+  const [packageKey, setPackageKey] = React.useState<string | undefined>();
+  const [designSlug, setDesignSlug] = React.useState('');
+  const [tab, setTab] = React.useState<TabId>('details');
+  const [view, setView] = React.useState<'edit' | 'preview'>('edit');
+  const [step, setStep] = React.useState<'edit' | 'preview' | 'checkout'>('edit');
+  const [notice, setNotice] = React.useState('');
+  const [positioning, setPositioning] = React.useState(false);
+  const turnstile = useTurnstile(); // only for creating the draft
+  const turnstileRef = React.useRef(turnstile);
+  turnstileRef.current = turnstile;
+  const keyOf = React.useRef(new Map<string, string[]>()); // data URL → the keys the server stored it under
+
+  const loaded = typeof data === 'object' && data !== null ? data : null;
+  const stage = loaded?.stage;
+  const design = designs?.find((d) => d.slug === designSlug) ?? null;
+  const pkg = design ? resolveOrderPackage(design.packages, packageKey) : null;
+  const tier: Tier = stage === 'draft' && pkg ? tierOf(pkg) : loaded?.tier ?? 'standard';
+  const tracks = useTracks(tier === 'premium' && loaded?.productType !== 'promo_page');
+
+  // Private media for anything not live: fetched once per key with the editor's auth.
+  const [, mediaLoaded] = React.useReducer((n: number) => n + 1, 0);
+  const media = React.useRef(new Map<string, string>());
+  const resolve = React.useCallback((key: string) => {
+    const urls = media.current;
+    const u = urls.get(key);
+    if (u !== undefined) return u || BLANK;
+    urls.set(key, '');
+    fetch(`/api/invitations/manage/file/${key}`, { headers: authRef.current ?? {} })
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      // The site's CSP allows data: images and blob: media only
+      .then((b) => (b.type.startsWith('audio/') ? URL.createObjectURL(b)
+        : new Promise<string>((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(b); })))
+      .then((u) => { urls.set(key, u); mediaLoaded(); }, () => {});
+    return BLANK;
+  }, []);
+  setPrivateMedia(stage && stage !== 'live' ? resolve : null); // before the children render, so no /photos/ request is made for a draft
+  React.useEffect(() => () => {
+    setPrivateMedia(null);
+    media.current.forEach((u) => u.startsWith('blob:') && URL.revokeObjectURL(u));
+    media.current.clear(); // StrictMode runs this once on mount; a later render fetches again
+  }, []);
+
+  function adoptLoaded(d: Manage) {
+    const form = formOf(d.productType);
+    setData(d);
+    setDraft(form ? form.toDraft(d.draftForm ?? d.details) : null);
+    setPhotos(d.photos);
+    setGiftQr(d.giftQr ?? null);
+    setLogo(d.logo ?? null);
+    setCustomMusic(d.customMusic ?? null);
+    setExtras(d.extras ?? {});
+    setAttirePhotos(d.attirePhotos ?? []);
+    setGiftItems(d.giftItems ?? []);
+    setStyle(resolveCoverIndex(d.style ?? {}, d.photos));
+    setScheme(d.colorScheme?.name ?? '');
+    setNotes(d.designerNotes ?? '');
+    setPackageKey(d.packageKey ?? undefined);
+    setDesignSlug(d.design.slug ?? '');
+  }
+
+  React.useEffect(() => {
+    let alive = true;
+    (async () => {
+      let d: Manage | null = initial ?? null;
+      if (!d && authRef.current) {
+        const res = await fetch('/api/invitations/manage', { headers: authRef.current }).catch(() => null);
+        if (!alive) return;
+        if (!res) return setData('offline');
+        if (res.status === 410) return setData('live');
+        if (res.ok) d = await res.json();
+        else if (res.status !== 404) return setData('offline');
+        // The design's customise page only resumes an unordered draft; anything else starts afresh
+        if (slug && d?.stage !== 'draft') { remember(slug, null); authRef.current = null; setDraftToken(''); d = null; }
+        else if (!d) return setData('missing');
+      }
+      const all = initial ? null : await fetchDesigns().catch(() => null);
+      if (!alive) return;
+      if (!initial && !all) return setData('offline');
+      setDesigns(all);
+      if (!d) {
+        const des = all!.find((x) => x.slug === slug);
+        if (!des || !formOf(des.productType)) return setData('missing');
+        document.title = `Customise ${des.name} | JLC Solutions`;
+        d = newDraft(des, new URLSearchParams(window.location.search).get('package'));
+      }
+      adoptLoaded(d);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const form = loaded ? formOf(loaded.productType) : null;
+  const isPromo = loaded?.productType === 'promo_page';
+  const check = form && draft ? form.check(draft) : null;
+  const schemes: Scheme[] = (stage === 'draft' && design ? design.colorSchemes : loaded?.design.colorSchemes?.length ? loaded.design.colorSchemes : loaded ? [loaded.colorScheme] : []) as Scheme[];
+  const base = schemes.find((s) => s.name === scheme) ?? loaded?.colorScheme ?? schemes[0];
+  const chosen = scheme === 'Custom' && style.colors && base ? { ...base, name: 'Custom' } : base;
+  const editable = !!loaded && loaded.lock !== 'all' && !!draft;
+
+  // Every saved field as it is now; useAutosave sends the ones that changed
+  const payload: Changes = {
+    draftForm: draft, details: check?.ok ? check.details : undefined, colorScheme: chosen?.name, style, photos, giftQr, ...(isPromo ? { logo } : {}),
+    ...(stage === 'draft' ? { designSlug, packageKey: pkg?.key, ...(pkg?.kind === 'custom' ? { designerNotes: notes } : {}) } : {}),
+  };
+  const latest = React.useRef(payload);
+  latest.current = payload;
+  const liveProblem = React.useRef('');
+  liveProblem.current = check && check.ok === false ? `Please fix this first in Details: ${check.error}.` : '';
+
+  // The server stored these data URLs under keys: use the keys from now on (never from a save that sent no photos).
+  // A list per data URL, because the same picture may be added twice and gets a key each time.
+  const mapList = (list: string[]) => {
+    const seen = new Map<string, number>();
+    return list.map((p) => {
+      const n = seen.get(p) ?? 0;
+      seen.set(p, n + 1);
+      return keyOf.current.get(p)?.[n] ?? p;
+    });
+  };
+  const one = (p: unknown) => (typeof p === 'string' ? keyOf.current.get(p)?.[0] ?? p : p);
+  function adopt(sent: Changes, got: { photos?: string[]; giftQr?: string | null; logo?: string | null }) {
+    const map = keyOf.current;
+    if (Array.isArray(sent.photos) && Array.isArray(got.photos) && got.photos.length === sent.photos.length) {
+      const seen = new Map<string, number>();
+      (sent.photos as string[]).forEach((p, i) => {
+        const n = seen.get(p) ?? 0;
+        seen.set(p, n + 1);
+        if (!p.startsWith('data:')) return;
+        const keys = map.get(p) ?? [];
+        keys[n] = got.photos![i];
+        map.set(p, keys);
+      });
+    }
+    if (typeof sent.giftQr === 'string' && sent.giftQr.startsWith('data:') && got.giftQr) map.set(sent.giftQr, [got.giftQr]);
+    if (typeof sent.logo === 'string' && sent.logo.startsWith('data:') && got.logo) map.set(sent.logo, [got.logo]);
+    const cur = latest.current;
+    const patch: Changes = {};
+    const nextPhotos = mapList(cur.photos as string[]);
+    if (nextPhotos.some((p, i) => p !== (cur.photos as string[])[i])) { patch.photos = nextPhotos; setPhotos(nextPhotos); }
+    if (one(cur.giftQr) !== cur.giftQr) { patch.giftQr = one(cur.giftQr); setGiftQr(patch.giftQr as string); }
+    if (one(cur.logo) !== cur.logo) { patch.logo = one(cur.logo); setLogo(patch.logo as string); }
+    autosave.settle(patch);
+  }
+  const known = (body: Changes) => ({
+    ...body, ...(Array.isArray(body.photos) ? { photos: mapList(body.photos as string[]) } : {}),
+    ...('giftQr' in body ? { giftQr: one(body.giftQr) } : {}), ...('logo' in body ? { logo: one(body.logo) } : {}),
+  });
+
+  async function createDraft(changes: Changes): Promise<Response> {
+    const token = turnstileRef.current.token;
+    if (!token) return json(503, { error: 'Waiting for the anti-spam check…' });
+    const cur = latest.current;
+    const { designSlug: ds, packageKey: pk, ...seed }: Changes = { ...changes, ...('photos' in changes ? { style: cur.style } : {}) };
+    const res = await fetch('/api/invitations/draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turnstileToken: token, designSlug: ds ?? cur.designSlug, packageKey: pk ?? cur.packageKey, seed }),
+    });
+    turnstileRef.current.reset(); // single use
+    if (!res.ok) return res;
+    const { token: draft } = await res.clone().json();
+    authRef.current = { 'X-Manage-Token': draft };
+    setDraftToken(draft);
+    if (slug) remember(slug, draft);
+    window.history.replaceState(window.history.state, '', `/edit#${encodeURIComponent(draft)}`);
+    // The stored photo keys, so later saves keep them instead of uploading again
+    const got = await fetch('/api/invitations/manage', { headers: authRef.current }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (got) { adopt(seed, got); setData((d) => (typeof d === 'object' && d ? { ...d, slug: got.slug } : d)); }
+    return res;
+  }
+
+  async function save(changes: Changes): Promise<Response> {
+    if (!authRef.current) return createDraft(changes);
+    const cur = latest.current;
+    let body: Changes;
+    if (stage === 'live') {
+      // A live save carries the whole invitation (a missing photo list would remove the photos)
+      if (liveProblem.current) return json(400, { error: liveProblem.current });
+      body = { details: cur.details, photos: cur.photos, giftQr: cur.giftQr, style: cur.style, colorScheme: cur.colorScheme, ...(isPromo ? { logo: cur.logo } : {}) };
+    } else body = { ...changes, ...('photos' in changes ? { style: cur.style } : {}) }; // the cover index follows the photos
+    const sent = known(body);
+    const res = await fetch('/api/invitations/manage', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authRef.current }, body: JSON.stringify(sent) });
+    if (res.ok) {
+      const got = await res.clone().json().catch(() => ({}));
+      adopt(body, 'photos' in sent ? got : { giftQr: got.giftQr, logo: got.logo });
+    } else if (res.status === 404) return json(404, { error: 'This link no longer works. Reload the page to see why.' });
+    return res;
+  }
+
+  const autosave = useAutosave(save, payload, { delayMs: 800, enabled: editable });
+
+  // Feature tabs call the API themselves. Their changes need a draft, so a write starts one; reads before then find nothing.
+  const call = React.useCallback(async (prefix: string, path: string, init?: RequestInit) => {
+    if (!authRef.current) {
+      if (!init?.method || init.method === 'GET') return json(404, { error: 'Not found.' });
+      autosave.change({});
+      if (!await autosave.flush() || !authRef.current) return json(503, { error: 'Please wait a moment while we save your draft, then try again.' });
+    }
+    return fetch(`${prefix}${path}`, { ...init, headers: { ...init?.headers, ...authRef.current } });
+  }, []);
+  const api = React.useCallback((path: string, init?: RequestInit) => call('/api/invitations/manage', path, init), [call]);
+  const promoApi = React.useCallback((path: string, init?: RequestInit) => call('/api/promo/manage', path, init), [call]);
+
+  if (data === null) return <p className="py-24 text-center text-sm text-slate-500">Loading your invitation…</p>;
+  if (data === 'offline') return <p className="py-24 px-4 text-center text-sm text-slate-600">We could not load your invitation. Please check your connection and reload.</p>;
+  if (data === 'live') return <Message text={LIVE_MSG} href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/manage'} link="Go to your order" />;
+  if (data === 'missing') {
+    return orderRef
+      ? <Message text="Open the editor from the Edit your invitation button on your order page, using the link in your order email." href={`/order/${encodeURIComponent(orderRef)}`} link="Go to your order" />
+      : <Message text={slug ? "That design isn't available." : "This link doesn't work. If you've ordered, open your invitation from the link in your email. Unordered drafts are deleted after 14 days without changes."} href="/designs" link="See all designs" />;
+  }
+  if (!form || !draft || !chosen || !check) return <p className="py-24 px-4 text-center text-sm text-slate-600">This invitation type can't be edited online yet. Please contact us.</p>;
+  if (stage === 'draft' && (!design || !pkg)) return <Message text="This design can't be ordered online right now." href="/designs" link="See all designs" />;
+
+  const d = data as Manage;
+  const layoutKey = stage === 'draft' ? design!.layoutKey : d.design.layoutKey;
+  const limit = photoLimit(tier);
+  const out = forTier(style, tier);
+  const tabs = editorTabs({ productType: d.productType, tier, stage: d.stage, lock: d.lock });
+  const lockNames = d.lock !== 'none';
+  const daysLeft = d.purchased ? Math.max(0, PROMO_LIMITS.endDays[tier] - Math.floor((Date.now() - Date.parse(d.purchased)) / 86_400_000)) : PROMO_LIMITS.endDays[tier];
+  const fallback = form.toDraft(stage === 'draft' ? design!.sampleDetails : d.details);
+  const previewDetails = isPromo ? { ...form.preview(draft, fallback), logo: logo ? photoSrc(logo) : undefined, ended: false, bestDeal: bestDeal(SAMPLE_ITEMS) } : form.preview(draft, fallback);
+  const events = { ...viewEvents({ extras, guestPhotos: d.guestPhotos }), attirePhotos: attirePhotos.map((p) => ({ url: photoSrc(p.key), caption: p.caption })), giftItems: giftItems.map((g) => ({ ...g, reserved: g.reservedAt != null })) };
+  const sc = effectiveScheme(chosen, style);
+  const card = occasionOf(d.productType)?.card(previewDetails ?? {});
+  const boothOpts = { primary: sc.primary, accent: sc.accent, background: sc.background, text: sc.text, headline: card?.headline ?? '', kicker: card?.kicker ?? '', date: card?.dateLine ?? '' };
+  const premiumPkg = design?.packages.find((p) => tierOf(p) === 'premium' && p.kind === pkg?.kind) ?? design?.packages.find((p) => tierOf(p) === 'premium');
+
+  const open = (t: TabId, msg = '') => { setStep('edit'); setView('edit'); setTab(t); setNotice(msg); window.scrollTo({ top: 0 }); setTimeout(() => document.getElementById(`ed-tab-${t}`)?.focus(), 0); };
+  const switchPackage = (key: string) => {
+    const next = design!.packages.find((p) => p.key === key);
+    if (tier === 'premium' && tierOf(next) !== 'premium') {
+      setStyle((s) => forTier(s, 'standard'));
+      // A Standard draft keeps no Premium extras (checkout would refuse them, and their tabs are closed on Standard)
+      if (PREMIUM_EXTRAS.some((k) => k in extras)) {
+        const clean = Object.fromEntries(Object.entries(extras).filter(([k]) => !PREMIUM_EXTRAS.includes(k)));
+        void postJson(api, '/extras', { extras: clean }).then(async (r) => { if (r.ok) setExtras((await r.json()).extras); });
+      }
+    }
+    setPackageKey(key);
+  };
+  const switchDesign = (to: Design) => {
+    const next = switchTo(to, { packageKey: pkg!.key, scheme: chosen.name ?? '', style });
+    setDesignSlug(to.slug);
+    setPackageKey(next.packageKey);
+    setScheme(next.scheme);
+  };
+  // What must be right before the order can be placed; the server checks again and names the tab if not
+  const checkoutProblem = (): [TabId, string] | null =>
+    check.ok === false ? ['details', `Please fix this first: ${check.error}.`]
+      : pkg?.kind === 'custom' && !notes.trim() ? ['details', 'Please add notes for the designer.']
+        : photos.length > limit ? ['photos', `Standard takes up to ${limit} photos: remove ${photos.length - limit} to continue.`] : null;
+  // Checkout needs the saved draft, so pending changes (and the draft itself) are saved first
+  const toCheckout = async () => {
+    if (!await autosave.flush() || !authRef.current) return open(tab, `We could not save your draft yet: ${autosave.message || 'please try again'}.`);
+    setStep('checkout');
+    setView('edit');
+    window.scrollTo({ top: 0 });
+  };
+  const previewAndCheckout = () => {
+    const p = stage === 'draft' ? checkoutProblem() : null;
+    if (p) return open(...p);
+    setNotice('');
+    setStep('preview');
+  };
+
+  const details: DetailsFields = {
+    dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr,
+    set: (p) => setDraft((x: any) => ({ ...x, ...p })), setGiftQr,
+    save: async () => (await autosave.flush() ? { kind: 'success', text: 'Saved.' } : { kind: 'error', text: autosave.message || 'Not saved yet. Please try again.' }),
+  };
+  const saveLine = autosave.state === 'saving' ? 'Saving…'
+    : autosave.state === 'error' ? `Not saved — ${autosave.message}`
+      : !authRef.current ? 'Your work is saved as you go.' : stage === 'live' ? 'Saved. Your guests see changes right away.' : 'Saved';
+  const premiumGate = (t: TabId) => <PremiumGate tab={t} onUpgrade={stage === 'draft' && premiumPkg ? () => switchPackage(premiumPkg.key) : undefined}
+    note={stage === 'draft' ? 'This design has no Premium package.' : undefined} />;
+  const panel = (t: TabId, body: React.ReactNode) => (
+    <div key={t} id={`ed-panel-${t}`} role="tabpanel" aria-labelledby={`ed-tab-${t}`} hidden={tab !== t} className="space-y-6">{body}</div>
+  );
+  const onKey = (e: React.KeyboardEvent) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+    const next = tabs[(tabs.findIndex((x) => x.id === tab) + dir + tabs.length) % tabs.length].id;
+    setTab(next);
+    document.getElementById(`ed-tab-${next}`)?.focus();
+  };
+  const invitation = (rsvp: boolean) => (
+    <InvitationView layoutKey={layoutKey} scheme={chosen} details={previewDetails} photos={photos.map(photoSrc)} style={out} giftQr={giftQr ? photoSrc(giftQr) : undefined}
+      events={{ ...events, ...(rsvp && tier === 'premium' && extras.guestPhotos?.enabled ? { guestShare: <p className="text-center text-sm">Guests share their photos here once your invitation is live.</p> } : {}) }}
+      rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
+  );
+
+  return (
+    <div className="bg-slate-50 select-text">
+      <PaneToggle view={view} setView={setView} />
+      <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:px-8 lg:py-8">
+        <div className={`${view === 'edit' ? 'block' : 'hidden'} lg:block min-w-0 bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6`}>
+          {stage !== 'live' && (
+            <div className="space-y-3">
+              {stage === 'draft' && design && (
+                <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
+              )}
+              <h1 className="text-2xl font-extrabold text-slate-900 font-display">{stage === 'draft' ? design!.name : d.title || d.design.name}</h1>
+              {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} />}
+              {stage === 'pending' && (
+                <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} className="font-semibold underline">See your order</Link></Alert>
+              )}
+            </div>
+          )}
+          {d.lock === 'all' && <Alert kind="info">Your designer is working on this invitation. Request changes from your order page.</Alert>}
+          {editable && (
+            <div className="flex flex-wrap items-center gap-3 text-xs" role="status">
+              <span className={autosave.state === 'error' ? 'font-semibold text-red-700' : 'text-slate-600'}>{saveLine}</span>
+              {autosave.state === 'error' && <button type="button" onClick={autosave.retry} className="font-bold text-slate-900 underline cursor-pointer">Retry</button>}
+            </div>
+          )}
+          {!authRef.current && <div ref={turnstile.ref} className="min-h-[65px]" />}
+          {turnstile.error && !authRef.current && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
+
+          {step === 'checkout' && stage === 'draft' && authRef.current && (
+            <CheckoutStep draftToken={draftToken} designSlug={design!.slug} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={autosave.flush}
+              onBack={() => setStep('edit')} onRefused={(t, msg) => open(t, msg)}
+              onOrdered={() => { if (slug) remember(slug, null); remember(design!.slug, null); track('begin_checkout', design!, pkg!.priceCentavos); }} />
+          )}
+
+          <div hidden={step === 'checkout'} className="space-y-6">
+            <div role="tablist" aria-label="Edit your invitation" onKeyDown={onKey} className="flex gap-2 overflow-x-auto pb-1">
+              {tabs.map((t) => (
+                <button key={t.id} id={`ed-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id} aria-controls={`ed-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => { setTab(t.id); setNotice(''); }}
+                  className={`shrink-0 min-h-11 rounded-full px-4 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${tab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}>
+                  {t.label}{t.premium && tier !== 'premium' && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">Premium</span>}
+                </button>
+              ))}
+            </div>
+            {notice && <Alert>{notice}</Alert>}
+            <fieldset disabled={!editable} className="min-w-0 space-y-6">
+              {panel('details', <>
+                <form.Form draft={draft} onChange={setDraft} lockNames={lockNames} {...(isPromo ? { logo, onLogo: setLogo, qr: giftQr, onQr: setGiftQr, maxDays: stage === 'draft' ? PROMO_LIMITS.endDays[tier] : daysLeft } : {})} />
+                {pkg?.kind === 'custom' && stage === 'draft' && (
+                  <div className="space-y-1 border-t border-slate-200 pt-6">
+                    <label htmlFor="designer-notes" className="block text-sm font-extrabold text-slate-900 font-display">Notes for the designer *</label>
+                    <textarea id="designer-notes" rows={5} maxLength={1500} required aria-describedby="designer-notes-hint" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
+                    <p id="designer-notes-hint" className="flex justify-between gap-3 text-xs text-slate-600"><span>Tell us your ideas: colours, style, wording, anything we should know.</span><span>{notes.length}/1500</span></p>
+                  </div>
+                )}
+                {stage === 'draft' && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
+              </>)}
+              {panel('design', <DesignTab designs={stage === 'draft' ? designs!.filter((x) => x.productType === d.productType) : undefined} slug={designSlug} packageKey={pkg?.key} onSwitch={stage === 'draft' ? switchDesign : undefined}
+                schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks}
+                customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
+                opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />)}
+              {panel('photos', <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />)}
+              {isPromo ? panel('products', <ProductsTab api={promoApi} tier={tier} />) : <>
+                {panel('attire', <AttireTab api={api} extras={extras} onExtras={setExtras} photos={attirePhotos} onPhotos={setAttirePhotos} details={details} />)}
+                {panel('gifts', <GiftsTab api={api} extras={extras} onExtras={setExtras} items={giftItems} onItems={setGiftItems} details={details} />)}
+                {panel('events', <ScheduleTab api={api} extras={extras} onExtras={setExtras} />)}
+                {panel('gallery', <GalleryTab api={api} extras={extras} onExtras={setExtras} />)}
+                {panel('music', tier === 'premium'
+                  ? <OwnMusic api={api} current={customMusic} onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} />
+                  : premiumGate('music'))}
+                {panel('guest-photos', tier === 'premium' ? <GuestPhotosTab api={api} extras={extras} onExtras={setExtras} /> : premiumGate('guest-photos'))}
+                {panel('booth', tier === 'premium' ? <BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} /> : premiumGate('booth'))}
+                {panel('checkin', tier === 'premium' ? <CheckinTab api={api} extras={extras} onExtras={setExtras} active={tab === 'checkin'} /> : premiumGate('checkin'))}
+              </>}
+            </fieldset>
+            <div className="border-t border-slate-200 pt-6 space-y-2">
+              {stage === 'draft' && check.ok === false && <p className="text-xs text-amber-800">Still needed: {check.error}.</p>}
+              <button type="button" onClick={previewAndCheckout} className={`w-full px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer ${btn}`}>
+                {stage === 'draft' ? 'Preview & checkout' : 'Preview as a guest'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <section aria-label="Live preview" className={`${view === 'preview' ? 'block' : 'hidden'} lg:block min-w-0`}>
+          <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 bg-white">
+            {style.cover && editable && (
+              <div className="flex justify-center pt-3">
+                <button type="button" aria-pressed={positioning} onClick={() => setPositioning((p) => !p)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${positioning ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+                  {positioning ? 'Done positioning' : 'Position cover'}
+                </button>
+              </div>
+            )}
+            {/* The drag handle blocks scrolling, so it is only there while positioning. */}
+            <PreviewFrame cover={style.cover} onFocus={positioning ? (f) => style.cover && setStyle({ ...style, cover: { ...style.cover, ...f } }) : undefined}>
+              {invitation(false)}
+            </PreviewFrame>
+          </div>
+        </section>
+      </div>
+      {step === 'preview' && (
+        <GuestPreview onClose={() => setStep('edit')} onContinue={stage === 'draft' ? toCheckout : undefined}>
+          {invitation(true)}
+        </GuestPreview>
+      )}
+    </div>
+  );
+}
+
+function Message({ text, href, link }: { text: string; href: string; link: string }) {
+  return (
+    <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
+      <p className="text-slate-700">{text}</p>
+      <Link href={href} className="text-sm font-bold text-slate-900 underline">{link}</Link>
+    </div>
+  );
+}
+
+// "Email me a link to continue": the draft's link, for another device. The address pre-fills checkout.
+function EmailLink({ api, initial }: { api: (path: string, init?: RequestInit) => Promise<Response>; initial: string }) {
+  const [email, setEmail] = React.useState(initial);
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try {
+      const res = await postJson(api, '/draft-email', { email });
+      const b = await res.json().catch(() => ({}));
+      setMsg(res.ok ? { kind: 'success', text: 'Sent. Open the link in that email to continue on any device.' }
+        : { kind: 'error', text: res.status === 429 ? 'We sent you a link a few minutes ago. Please check your inbox, or try again in 10 minutes.' : b.error || 'Something went wrong. Please try again.' });
+    } catch { setMsg({ kind: 'error', text: 'We could not reach the server. Please check your connection and try again.' }); }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={send} className="space-y-3 border-t border-slate-200 pt-6">
+      <Field label="Email me a link to continue (optional)" hint="Finish on another device. Unordered drafts are deleted after 14 days without changes.">
+        <div className="flex gap-2">
+          <input className={inputCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button type="submit" disabled={busy} className="shrink-0 px-5 rounded-full border border-slate-300 text-xs font-bold uppercase tracking-wider text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{busy ? 'Sending…' : 'Send'}</button>
+        </div>
+      </Field>
+      {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+    </form>
+  );
+}

@@ -1,0 +1,28 @@
+// The one editor's tabs, the same in every stage. Pure: node tests load this file.
+import type { Tier } from '../../../shared/tiers.ts';
+
+export type Stage = 'draft' | 'pending' | 'live';
+export type Lock = 'none' | 'names' | 'all';
+export type TabId = 'details' | 'design' | 'photos' | 'attire' | 'gifts' | 'events' | 'gallery' | 'music' | 'guest-photos' | 'booth' | 'checkin' | 'products';
+export type EditorTab = { id: TabId; label: string; premium: boolean; locked: boolean };
+
+const INVITATION: [TabId, string, boolean][] = [
+  ['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & cover', false], ['attire', 'Attire', false], ['gifts', 'Gifts', false],
+  ['events', 'Events & livestream', false], ['gallery', 'Gallery', false],
+  ['music', 'Own music', true], ['guest-photos', 'Guest photos', true], ['booth', 'Photo booth', true], ['checkin', 'Check-in', true],
+];
+const PROMO: [TabId, string, boolean][] = [['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & logo', false], ['products', 'Products', false]];
+
+// premium: the feature needs Premium (shown on Standard with a badge). locked: the designer has the content (custom orders).
+// tier and stage are not needed yet: every stage shows the same tabs.
+export function editorTabs({ productType, lock }: { productType: string; tier: Tier; stage: Stage; lock: Lock }): EditorTab[] {
+  return (productType === 'promo_page' ? PROMO : INVITATION).map(([id, label, premium]) => ({ id, label, premium, locked: lock === 'all' }));
+}
+
+const REFUSAL_TABS: string[] = ['details', 'design', 'photos', 'attire', 'gifts', 'events', 'music', 'booth', 'checkin'];
+// The tab a checkout refusal names; guest photo problems come back as 'photos' but belong on the Guest photos tab.
+export function refusalTab(tab: unknown, error: string): TabId | null {
+  if (typeof tab !== 'string') return null;
+  if (tab === 'photos' && /guest photo/i.test(error)) return 'guest-photos';
+  return REFUSAL_TABS.includes(tab) ? (tab as TabId) : 'details';
+}
