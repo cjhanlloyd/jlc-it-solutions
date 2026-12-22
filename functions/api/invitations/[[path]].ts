@@ -85,6 +85,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     if (route === 'POST /api/invitations/promo') return await promoCheck(request, env);
     if (route === 'POST /api/invitations/checkout') return await checkout(context, url.origin);
+    if (route === 'POST /api/invitations/draft') return await createDraft(context);
     if (route === 'POST /api/invitations/resend') return await resend(context, url.origin);
 
     const rsvpSlug = route.match(/^POST \/api\/invitations\/i\/([^/]+)\/rsvp$/)?.[1];
@@ -194,6 +195,80 @@ async function promoCheck(request: Request, env: Env): Promise<Response> {
   const r = await checkPromo(env.DB, body.code, pkg.priceCentavos, new Date());
   if (r.ok === false) return json({ error: r.error }, 400);
   return json({ code: r.promo.code, discountCentavos: r.discountCentavos, totalCentavos: r.totalCentavos, subtotalCentavos: pkg.priceCentavos, label: promoLabel(r.promo.discount_type, r.promo.discount_value) });
+}
+
+// Body: { designSlug, packageKey?, turnstileToken, seed? }. A draft may be incomplete, so only what the seed carries is checked.
+async function createDraft({ request, env }: EventContext<Env, any, any>): Promise<Response> {
+  const body: any = (await request.json().catch(() => null)) || {};
+  const spam = await turnstileError(request, env.TURNSTILE_SECRET_KEY, body.turnstileToken);
+  if (spam) return spam;
+  const bad = (error: string) => json({ error }, 400);
+
+  const design = await env.DB.prepare('SELECT * FROM products_designs WHERE slug = ? AND active = 1').bind(String(body.designSlug ?? '')).first<any>();
+  const occasion = design && occasionOf(design.product_type);
+  if (!occasion) return bad('That design is not available.');
+  const key = typeof body.packageKey === 'string' && body.packageKey.length <= 30 ? body.packageKey : undefined;
+  const pkg = pickPackage(packagesOf(design), key)!; // packagesOf always has a template
+  const tier: Tier = tierOf(pkg);
+  const isPromo = occasion.productType === 'promo_page';
+
+  const seed: any = body.seed ?? {};
+  const isObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObject(seed)) return bad('The draft could not be read.');
+  const draftForm = seed.draftForm === undefined ? null : JSON.stringify(seed.draftForm);
+  if (draftForm !== null && (!isObject(seed.draftForm) || new TextEncoder().encode(draftForm).length > 32 * 1024)) return bad('The draft form is invalid or too large.');
+  const v = occasion.validateDetails(seed.details);
+  const details = v.ok === false ? null : v.details;
+  const photos: unknown = seed.photos ?? [];
+  if (!Array.isArray(photos)) return bad('Photos must be a list.');
+  if (photos.length > photoLimit(tier)) return bad(`Too many photos (max ${photoLimit(tier)}).`);
+  for (const p of photos) {
+    const err = photoError(p);
+    if (err) return bad(err);
+  }
+  const ex = validateExtras(seed.extras ?? {}, tier);
+  if ('error' in ex) return bad(ex.error);
+  const giftQr: unknown = seed.giftQr ?? undefined;
+  const logo: unknown = seed.logo ?? undefined;
+  const imageError = (giftQr === undefined ? null : giftQrError(giftQr))
+    ?? (logo === undefined ? null : isPromo ? logoError(logo) : 'Only promo pages have a logo.');
+  if (imageError) return bad(imageError);
+  const rawNotes: unknown = seed.designerNotes ?? '';
+  if (typeof rawNotes !== 'string' || rawNotes.length > 1500) return bad('Designer notes can be up to 1,500 characters.');
+  const notes = rawNotes.trim();
+  if (notes && pkg.kind !== 'custom') return bad('Only custom packages have designer notes.');
+  const sv = validateStyle(seed.style, { photoCount: photos.length, tier, trackIds: await activeTrackIds(env.DB), hasCustomMusic: false });
+  if ('error' in sv) return bad(sv.error);
+  let scheme: object = (parse(design.color_schemes, []) as any[])[0] ?? {};
+  if (seed.colorScheme !== undefined || sv.style.colors) {
+    const sch = schemeFor(design.color_schemes, seed.colorScheme, sv.style);
+    if ('error' in sch) return bad(sch.error);
+    scheme = sch.scheme;
+  }
+
+  const token = randomToken();
+  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => (b % 36).toString(36)).join('');
+  const slug = makeSlug(details ? occasion.slugBase(details) : 'draft', suffix);
+  // Row before photos, so the R2 keys can use the real invitation id
+  const { meta } = await env.DB.prepare("INSERT INTO invitations (design_id, slug, color_scheme, details, photos, status, event_date, manage_token_hash, tier, extras, package_key, draft_form, designer_notes, updated_at) VALUES (?, ?, ?, ?, '[]', 'draft', ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(design.id, slug, JSON.stringify(scheme), JSON.stringify(details ?? {}), details?.eventDate ?? '', await sha256(token), tier, JSON.stringify(ex.extras), pkg.key, draftForm, notes || null, new Date().toISOString()).run();
+  const id = meta.last_row_id;
+  const keys: string[] = [];
+  const extraKeys: string[] = [];
+  const put = async (into: string[], n: number | string, p: unknown) => { const k = await putPhoto(env, id, n, p as string); into.push(k); return k; };
+  try {
+    for (const [n, p] of photos.entries()) await put(keys, n, p);
+    const giftKey = giftQr === undefined ? null : await put(extraKeys, 'gift', giftQr);
+    const logoKey = logo === undefined ? null : await put(extraKeys, 'logo', logo);
+    await env.DB.prepare('UPDATE invitations SET photos = ?, style = ?, gift_qr = ?, logo_key = ? WHERE id = ?')
+      .bind(JSON.stringify(keys), JSON.stringify(coverIndexToKey(sv.style, keys)), giftKey, logoKey, id).run();
+  } catch (e) {
+    const doomed = [...keys, ...extraKeys];
+    if (doomed.length) await env.PHOTOS.delete(doomed);
+    await env.DB.prepare('DELETE FROM invitations WHERE id = ?').bind(id).run();
+    throw e;
+  }
+  return json({ token, slug }, 201);
 }
 
 async function checkout(context: EventContext<Env, any, any>, origin: string): Promise<Response> {
