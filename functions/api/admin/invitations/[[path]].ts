@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { runCleanup } from '../../../../server/cleanup';
+import { sendReviewRequests } from '../../../../server/review-requests';
 import { verifyAdminToken } from '../../../../server/crypto';
 import { listGuestPhotos, mediaPreview, moderateGuestPhotos } from '../../../../server/guest-photos';
 import { can } from '../../../../server/permissions';
@@ -25,7 +26,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     if (!can(me.role, 'orders.view')) return json({ error: 'Your role cannot do this.' }, 403);
 
     const route = `${request.method} ${path}`;
-    if (route === 'GET /overview') return await overview(env, can(me.role, 'reports.view'));
+    if (route === 'GET /overview') return await overview(request, env, can(me.role, 'reports.view'));
     const rsvpsId = route.match(/^GET \/invitations\/(\d+)\/rsvps$/)?.[1];
     if (rsvpsId) return await rsvps(env, Number(rsvpsId));
 
@@ -52,12 +53,17 @@ function titleOf(productType: string, details: string | null): string {
   try { return o && details ? o.title(JSON.parse(details)) : ''; } catch { return ''; }
 }
 
-async function overview(env: Env, money: boolean): Promise<Response> {
+async function overview(request: Request, env: Env, money: boolean): Promise<Response> {
   // shortcut: cleanup runs when an admin opens the overview, because Pages has no cron; upgrade to a Worker cron trigger if orders grow.
   try {
     await runCleanup(env.DB, env.PHOTOS, new Date());
   } catch (e) {
     console.error('cleanup failed:', e instanceof Error ? e.message : e);
+  }
+  try {
+    await sendReviewRequests(env.DB, request, new Date());
+  } catch (e) {
+    console.error('review requests failed:', e instanceof Error ? e.message : e); // e.g. migration 0023 not run yet
   }
   // Orders live in the admin portal (/api/admin/orders); only the paid totals stay here
   const [invitations, totals] = await Promise.all([
