@@ -309,6 +309,10 @@ body { margin: 0; }
 .rsvp-note { margin: 6px 0 0; font-size: .9rem; }
 .rsvp input[readonly] { cursor: default; }
 
+/* Standard pages only: a quiet link under the page, in the scheme's own colours */
+.inv-made-with { margin: 0; padding: 18px 16px 28px; text-align: center; font: 500 .8rem/1.4 var(--sans, system-ui, sans-serif); letter-spacing: .04em; background: var(--bg); color: var(--fg); }
+.inv-made-with a { color: inherit; text-underline-offset: 3px; }
+
 /* ---------- Loading, expired and not-available pages ---------- */
 .plain { display: grid; place-items: center; padding: 32px 20px; text-align: center; font-family: var(--serif); font-size: 1.25rem; line-height: 1.6; }
 .plain > div { max-width: 30em; }

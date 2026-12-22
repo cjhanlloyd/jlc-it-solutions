@@ -3,7 +3,7 @@
 // so search engines and link previews see them without running the app. Unknown pages answer 404.
 import { escapeHtml } from '../server/email';
 import { SECURITY_HEADERS } from '../server/security-headers';
-import { routeFor, PAGE_META, withSearch, type Route } from '../src/site/routes';
+import { routeFor, PAGE_META, metaFor, withSearch, type Route } from '../src/site/routes';
 import { occasionLabel } from '../src/invitations/occasions';
 import { fromPrice, validatePackages } from '../shared/packages';
 
@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const r = routeFor(url.pathname, '');
   if ('redirect' in r) return Response.redirect(new URL(withSearch(r.redirect, url.search), url.origin).href, 301);
   let route = r.route;
-  let { title, description } = PAGE_META[route.page];
+  let { title, description } = metaFor(route);
   let image = '';
   const ld: string[] = [];
   if (route.page === 'design' || route.page === 'customise') {

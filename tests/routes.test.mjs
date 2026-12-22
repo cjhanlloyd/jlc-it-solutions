@@ -1,7 +1,8 @@
 // Path routes of the public site, and the legacy URLs (old /invitations paths, #/ tab hashes) that redirect to them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeFor, PAGE_META, withSearch } from '../src/site/routes.ts';
+import { routeFor, PAGE_META, metaFor, withSearch, OCCASION_PAGES, GUIDES } from '../src/site/routes.ts';
+import { OCCASION_COPY, GUIDE_BODIES } from '../src/site/landing-content.ts';
 
 const route = (p, h = '') => routeFor(p, h).route;
 const redirect = (p, h = '') => routeFor(p, h).redirect;
@@ -76,7 +77,7 @@ test('plain anchors and unknown hashes keep the page', () => {
 });
 
 test('every page has a title and description', () => {
-  const pages = ['home', 'designs', 'promoPages', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
+  const pages = ['home', 'designs', 'promoPages', 'occasion', 'guides', 'guide', 'design', 'customise', 'services', 'about', 'contact', 'order', 'track', 'manage', 'account', 'reviews', 'policy', 'checkin', 'pass', 'notFound'];
   assert.deepEqual(Object.keys(PAGE_META).sort(), [...pages].sort());
   for (const p of pages) {
     assert.match(PAGE_META[p].title, / \| JLC Solutions$/, p);
@@ -94,4 +95,34 @@ test('withSearch keeps the query string on redirects', () => {
 test('/promo-pages is its own page', () => {
   assert.deepEqual(route('/promo-pages'), { page: 'promoPages' });
   assert.ok(PAGE_META.promoPages.title.startsWith('Promo Pages'));
+});
+
+test('occasion landing pages and guides route by path and carry their own meta', () => {
+  assert.deepEqual(route('/wedding-invitations'), { page: 'occasion', key: 'wedding' });
+  assert.deepEqual(route('/debut-invitations'), { page: 'occasion', key: 'debut' });
+  assert.deepEqual(route('/birthday-invitations'), { page: 'occasion', key: 'birthday' });
+  assert.deepEqual(route('/guides'), { page: 'guides' });
+  assert.deepEqual(route('/guides/debut-invitation-wording'), { page: 'guide', slug: 'debut-invitation-wording' });
+  assert.deepEqual(route('/guides/nope'), { page: 'notFound' });
+  assert.deepEqual(route('/guides/a/b'), { page: 'notFound' });
+  for (const [key, o] of Object.entries(OCCASION_PAGES)) {
+    assert.deepEqual(route(`/${o.path}`), { page: 'occasion', key });
+    assert.equal(metaFor({ page: 'occasion', key }).title, o.title);
+    assert.match(o.title, / \| JLC Solutions$/);
+    assert.ok(OCCASION_COPY[key], key);
+  }
+  for (const g of GUIDES) {
+    assert.equal(metaFor({ page: 'guide', slug: g.slug }).title, g.title);
+    assert.ok(GUIDE_BODIES[g.slug], `${g.slug} has a body`);
+    assert.ok(g.title.length - ' | JLC Solutions'.length <= 65, `${g.slug} title fits in search results`);
+  }
+  for (const c of Object.values(OCCASION_COPY)) if (c.guide) assert.ok(GUIDES.some((g) => g.slug === c.guide), c.guide);
+  assert.equal(metaFor({ page: 'home' }), PAGE_META.home);
+});
+
+test('occasion links go to the landing page when there is one', async () => {
+  const { occasionHref } = await import('../src/site/routes.ts');
+  assert.equal(occasionHref('wedding_invitation'), '/wedding-invitations');
+  assert.equal(occasionHref('debut_invitation'), '/debut-invitations');
+  assert.equal(occasionHref('baptism_invitation'), '/designs?occasion=baptism_invitation');
 });

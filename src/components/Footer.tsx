@@ -10,6 +10,7 @@ import { NavLink } from '../site/NavLink';
 import { occasionLabel } from '../invitations/occasions';
 import { fetchDesigns } from '../site/designs-api';
 import { invitationDesigns } from '../site/design-filter';
+import { occasionHref } from '../site/routes';
 import { OPEN_CONSENT } from '../site/ConsentBanner';
 
 interface FooterProps {
@@ -20,6 +21,7 @@ interface FooterProps {
 const HELP = [
   { href: '/account', label: 'My account' },
   { href: '/track', label: 'Track order' },
+  { href: '/guides', label: 'Invitation guides' },
   { href: '/terms', label: 'Terms of service' },
   { href: '/refund-policy', label: 'Refund policy' },
   { href: '/privacy', label: 'Privacy policy' },
@@ -62,7 +64,7 @@ export default function Footer({ branding, content }: FooterProps) {
           <nav aria-label="Designs by occasion">
             <h2 className={heading}>Designs</h2>
             <ul className="space-y-3">
-              {occasions.map((t) => (<li key={t}><NavLink href={`/designs?occasion=${encodeURIComponent(t)}`} className={link}>{occasionLabel(t)}</NavLink></li>))}
+              {occasions.map((t) => (<li key={t}><NavLink href={occasionHref(t)} className={link}>{occasionLabel(t)}</NavLink></li>))}
               <li><NavLink href="/designs" className={link}>All designs</NavLink></li>
             </ul>
           </nav>

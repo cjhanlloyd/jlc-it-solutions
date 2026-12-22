@@ -26,6 +26,9 @@ import Footer from './components/Footer.tsx';
 // Pages other than the homepage load on demand, so each page downloads only its own code
 const DesignsPage = React.lazy(() => import('./site/DesignsPage.tsx'));
 const PromoPagesPage = React.lazy(() => import('./site/PromoPagesPage.tsx'));
+const OccasionPage = React.lazy(() => import('./site/OccasionPage.tsx'));
+const GuidePage = React.lazy(() => import('./site/GuidePage.tsx'));
+const GuidesIndex = React.lazy(() => import('./site/GuidePage.tsx').then((m) => ({ default: m.GuidesIndex })));
 const ServicesPage = React.lazy(() => import('./site/ServicesPage'));
 const AboutPage = React.lazy(() => import('./site/AboutPage'));
 const ContactPage = React.lazy(() => import('./site/ContactPage'));
@@ -44,7 +47,7 @@ const CheckinPage = React.lazy(() => import('./invitations/CheckinPages.tsx').th
 const PassPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.PassPage })));
 const PolicyPage = React.lazy(() => import('./invitations/PolicyPage.tsx'));
 import { go, Link } from './invitations/kit.tsx';
-import { routeFor, PAGE_META, withSearch, type Route } from './site/routes.ts';
+import { routeFor, metaFor, withSearch, type Route } from './site/routes.ts';
 
 // The route of the current URL; legacy URLs are replaced in history (not pushed) so Back doesn't bounce to them.
 function currentRoute(): Route {
@@ -109,12 +112,12 @@ export default function App() {
     else window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [loc.path, loc.anchor, isDataLoading]);
 
-  // Fallback per page kind only (not per slug): design pages set their own title once loaded and must not be overwritten.
+  // Fallback per page kind (occasion pages and guides have their own): design pages set their own title once loaded and must not be overwritten.
+  const meta = metaFor(route);
   React.useEffect(() => {
-    const meta = PAGE_META[route.page];
     document.title = meta.title;
     document.querySelector('meta[name="description"]')?.setAttribute('content', meta.description);
-  }, [route.page]);
+  }, [meta.title, meta.description]);
 
   // Fetch corporate public data on mount
   const loadPublicData = async () => {
@@ -207,6 +210,12 @@ export default function App() {
         return <DesignsPage />;
       case 'promoPages':
         return <PromoPagesPage />;
+      case 'occasion':
+        return <React.Fragment key={r.key}><OccasionPage occasion={r.key} /></React.Fragment>;
+      case 'guides':
+        return <GuidesIndex />;
+      case 'guide':
+        return <React.Fragment key={r.slug}><GuidePage slug={r.slug} /></React.Fragment>;
       case 'design':
         return <React.Fragment key={r.slug}><DesignPage slug={r.slug} /></React.Fragment>;
       case 'customise':

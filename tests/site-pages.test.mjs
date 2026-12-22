@@ -29,11 +29,11 @@ test('a static page gets its own title, description and canonical', async () => 
   const res = await get('/promo-pages?utm_source=fb');
   const html = await res.text();
   assert.equal(res.status, 200);
-  assert.match(html, /<title>Promo Pages \| JLC Solutions<\/title>/);
+  assert.match(html, /<title>Promo Pages for Small Businesses \| JLC Solutions<\/title>/);
   assert.match(meta(html, 'name', 'description'), /^A seasonal greeting page/);
   assert.match(html, /<link rel="canonical" href="https:\/\/site\.test\/promo-pages">/);
   assert.equal(meta(html, 'property', 'og:url'), 'https://site.test/promo-pages');
-  assert.equal(meta(html, 'property', 'og:title'), 'Promo Pages | JLC Solutions');
+  assert.equal(meta(html, 'property', 'og:title'), 'Promo Pages for Small Businesses | JLC Solutions');
   assert.equal((html.match(/name="description"/g) ?? []).length, 1, 'the shell description is replaced, not duplicated');
   assert.equal(meta(html, 'name', 'robots'), undefined);
 });
@@ -99,7 +99,7 @@ test('the sitemap lists the public pages and active designs only', async () => {
   const res = await get('/sitemap.xml', sitemap);
   const xml = await res.text();
   assert.match(res.headers.get('Content-Type'), /application\/xml/);
-  for (const p of ['/', '/designs', '/promo-pages', '/services', '/about', '/contact', '/reviews', '/designs/garden-vows', '/designs/sweet-18']) {
+  for (const p of ['/', '/designs', '/wedding-invitations', '/debut-invitations', '/birthday-invitations', '/promo-pages', '/guides', '/guides/debut-invitation-wording', '/guides/wedding-invitation-wording', '/services', '/about', '/contact', '/reviews', '/designs/garden-vows', '/designs/sweet-18']) {
     assert.ok(xml.includes(`<loc>https://site.test${p === '/' ? '/' : p}</loc>`), p);
   }
   assert.ok(!xml.includes('old-one'));
@@ -143,4 +143,22 @@ test('structured data cannot close its script tag', async () => {
   const html = await (await get('/designs/garden-vows')).text();
   assert.ok(!html.includes('</script><script>alert'));
   assert.equal(ld(html)[0].name, 'Vows </script><script>alert(1)</script>');
+});
+
+test('occasion landing pages and guides carry their own title, description and canonical', async () => {
+  for (const [path, title] of [['/debut-invitations', 'Digital Debut Invitations for an 18th Birthday'], ['/guides/wedding-invitation-wording', 'Wedding Invitation Wording in English and Tagalog'], ['/guides', 'Invitation Guides and Wording Samples']]) {
+    const res = await get(path);
+    const html = await res.text();
+    assert.equal(res.status, 200, path);
+    assert.match(html, new RegExp(`<title>${title} \\| JLC Solutions</title>`), path);
+    assert.match(html, new RegExp(`<link rel="canonical" href="https://site\\.test${path}">`), path);
+    assert.equal(meta(html, 'name', 'robots'), undefined, path);
+  }
+  assert.match(meta(await (await get('/wedding-invitations')).text(), 'name', 'description'), /GCash/);
+});
+
+test('an unknown guide is a real 404', async () => {
+  const res = await get('/guides/no-such-guide');
+  assert.equal(res.status, 404);
+  assert.equal(meta(await res.text(), 'name', 'robots'), 'noindex');
 });

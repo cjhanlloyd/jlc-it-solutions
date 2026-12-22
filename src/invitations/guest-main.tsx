@@ -328,6 +328,8 @@ function Guest() {
               {data.rsvpOpen ? <RsvpForm options={eventOptions(data.extras?.events, occasionOf(data.productType)?.label ?? 'Event')} askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
               {data.pass && <EntryPass pass={data.pass} />}
             </>} />
+          {/* Every shared Standard page brings guests to the shop; Premium pages go without it */}
+          {!premium && <p className="inv-made-with" style={fonts as CSSProperties}><a href="/">Made with JLC Solutions</a></p>}
           {item && (
             <ReserveDialog item={item} guest={data.guest} style={schemeVars(scheme, data.style)} onClose={() => setReserving(null)}
               onReserved={() => {

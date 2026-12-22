@@ -10,6 +10,8 @@ import { fetchSite, type SiteContent } from './site-api';
 import { splitAnswer } from './faq-text';
 import { FAQS, HERO, HOW_STEPS, INCLUDES, featuredDesigns } from './home-content';
 import { occasionLabel } from '../invitations/occasions';
+import { peso } from '../invitations/event-view';
+import { occasionHref } from './routes';
 import { socialProof } from './social-proof';
 import { ReviewCard, Stars, summary, useReviews } from './Stars';
 
@@ -54,6 +56,8 @@ export default function HomePage() {
   const list = Array.isArray(designs) ? designs : [];
   const occasions = [...new Set(list.map((d) => d.productType))].map((t) => ({ type: t, count: list.filter((d) => d.productType === t).length }));
   const featured = featuredDesigns(list);
+  const from = list.length ? Math.min(...list.map((d) => d.fromPriceCentavos)) : null;
+  const sample = featured[0];
 
   return (
     <div className="bg-ivory font-sans text-ink select-text">
@@ -64,9 +68,13 @@ export default function HomePage() {
             <p className={eyebrow}>{hero.eyebrow}</p>
             <h1 id="home-title" className="mt-5 font-serif text-5xl font-semibold leading-[1.05] text-ink sm:text-6xl lg:text-7xl">{hero.title}</h1>
             <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink/80 lg:mx-0">{hero.lead}</p>
+            <p className="mt-5 text-sm font-semibold text-ink">{from !== null && <>From {peso(from)} · </>}Pay with GCash or Maya · RSVP included</p>
+            {reviewData && <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-ink/80 lg:justify-start"><Stars rating={reviewData.average!} className="h-4 w-4" /> <NavLink href="/reviews" className={linkCls}>{summary(reviewData.average!, reviewData.count)}</NavLink></p>}
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
               <NavLink href="/designs" className={primaryBtn}>Browse designs <ArrowRight className="h-4 w-4" aria-hidden="true" /></NavLink>
-              <NavLink href="/#how" className={secondaryBtn}>How it works</NavLink>
+              {sample
+                ? <NavLink href={`/designs/${encodeURIComponent(sample.slug)}`} className={secondaryBtn}>See a live sample</NavLink>
+                : <NavLink href="/#how" className={secondaryBtn}>How it works</NavLink>}
             </div>
           </div>
 
@@ -103,7 +111,7 @@ export default function HomePage() {
           <ul className="flex flex-wrap justify-center gap-4">
             {occasions.map((o) => (
               <li key={o.type} className="w-full sm:w-64">
-                <NavLink href={`/designs?occasion=${encodeURIComponent(o.type)}`}
+                <NavLink href={occasionHref(o.type)}
                   className={`group flex items-center justify-between rounded-card border border-gold-light bg-white px-6 py-5 shadow-card transition hover:border-gold motion-safe:hover:-translate-y-0.5 ${focusRing}`}>
                   <span>
                     <span className="block font-serif text-3xl font-semibold text-ink">{occasionLabel(o.type)}</span>

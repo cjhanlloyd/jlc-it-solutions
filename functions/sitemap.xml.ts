@@ -1,8 +1,10 @@
 /// <reference types="@cloudflare/workers-types" />
 // /sitemap.xml: the public pages and every active design, on whichever host serves the site.
+import { OCCASION_PAGES, GUIDES } from '../src/site/routes';
 interface Env { DB: D1Database }
 
-const PAGES = ['/', '/designs', '/promo-pages', '/services', '/about', '/contact', '/reviews', '/terms', '/refund-policy', '/privacy'];
+const PAGES = ['/', '/designs', ...Object.values(OCCASION_PAGES).map((o) => `/${o.path}`), '/promo-pages', '/guides', ...GUIDES.map((g) => `/guides/${g.slug}`),
+  '/services', '/about', '/contact', '/reviews', '/terms', '/refund-policy', '/privacy'];
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
