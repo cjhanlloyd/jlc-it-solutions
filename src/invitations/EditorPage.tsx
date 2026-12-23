@@ -49,7 +49,7 @@ import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
 import CheckoutStep from './editor/CheckoutStep';
 import StepBar, { STEP_HEADING } from './editor/StepBar';
 import StepNav from './editor/StepNav';
-import ExtrasStep from './editor/ExtrasStep';
+import ExtrasStep, { notSavedHint } from './editor/ExtrasStep';
 import ReviewStep from './editor/ReviewStep';
 
 type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
@@ -419,7 +419,8 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const extrasStep = steps.find((s) => s.id === 'extras')!;
   const labelOf = (t: TabId) => tabs.find((x) => x.id === t)?.label ?? t;
   // Unfinished extras: a half-typed entry only its own button saves, or a save that failed on leaving the step
-  const notSaved = extrasStep.tabs.filter((t) => dirty[t] && (!registry.get(t)?.dirty || failed.includes(labelOf(t))));
+  const notSaved = Object.fromEntries(extrasStep.tabs.filter((t) => dirty[t] && (!registry.get(t)?.dirty || failed.includes(labelOf(t))))
+    .map((t) => [t, notSavedHint(t, !failed.includes(labelOf(t)))])) as Partial<Record<TabId, string>>;
   const nothingAdded = !isPromo && !Object.keys(extras).length && !giftItems.length && !attirePhotos.length && !customMusic && !draft.dressCode && !draft.giftsNote && !giftQr && !extrasStep.tabs.some((t) => dirty[t]);
   const missingNow = askMissing ? stepOneMissing(d.productType, draft, draftStage && pkg?.kind === 'custom', notes) : [];
 
@@ -612,7 +613,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           )}
           {cur.id === 'review' && (
             <ReviewStep preview={invitation(true)} packages={design!.packages} pkg={pkg!} onPackage={switchPackage} promo={isPromo}
-              steps={steps.slice(0, 3)} onStep={goTo} notSaved={notSaved.map(labelOf)} onExtras={() => goTo(steps.indexOf(extrasStep))} />
+              steps={steps.slice(0, 3)} onStep={goTo} notSaved={Object.entries(notSaved).map(([t, hint]) => [labelOf(t as TabId), hint!])} onExtras={() => goTo(steps.indexOf(extrasStep))} />
           )}
           {/* Every step's panels stay mounted, so nothing typed is lost between steps */}
           <fieldset disabled={!editable} className="min-w-0">
@@ -628,7 +629,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
             </div>
           </fieldset>
           {cur.id !== 'checkout' && (
-            <StepNav btn={btn} busy={busy} onBack={idx > 0 ? () => goTo(idx - 1) : undefined} onPreview={wide ? undefined : openGuest} {...nav} />
+            <StepNav btn={btn} busy={busy} onBack={idx > 0 ? () => goTo(idx - 1) : undefined} onPreview={wide || nav.onNext === openGuest ? undefined : openGuest} {...nav} />
           )}
         </div>
 

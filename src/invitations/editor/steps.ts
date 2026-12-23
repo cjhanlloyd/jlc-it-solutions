@@ -14,7 +14,7 @@ export function editorSteps({ productType, tier, stage, sellsPremium }: { produc
   const steps: EditorStep[] = [
     { id: 'details', title: 'Your details', tabs: ['details'] },
     { id: 'look', title: 'Look & photos', tabs: ['design', 'photos'] },
-    { id: 'extras', title: 'Extras (optional)', tabs: extras.map((t) => t.id) },
+    { id: 'extras', title: productType === 'promo_page' ? 'Products' : 'Extras (optional)', tabs: extras.map((t) => t.id) },
   ];
   return stage === 'draft' ? [...steps, { id: 'review', title: 'Review', tabs: [] }, { id: 'checkout', title: 'Checkout', tabs: [] }] : steps;
 }

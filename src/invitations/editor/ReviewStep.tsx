@@ -2,13 +2,12 @@
 import React from 'react';
 import { Alert } from '../kit';
 import PackageSwitch from './PackageSwitch';
-import { NOT_SAVED } from './ExtrasStep';
 import type { EditorStep } from './steps';
 import type { Package } from '../../../shared/packages';
 
 type Props = {
   preview: React.ReactNode; packages: Package[]; pkg: Package; onPackage: (key: string) => void; promo: boolean;
-  steps: EditorStep[]; onStep: (i: number) => void; notSaved: string[]; onExtras: () => void;
+  steps: EditorStep[]; onStep: (i: number) => void; notSaved: [label: string, hint: string][]; onExtras: () => void;
 };
 
 export default function ReviewStep({ preview, packages, pkg, onPackage, promo, steps, onStep, notSaved, onExtras }: Props) {
@@ -16,9 +15,9 @@ export default function ReviewStep({ preview, packages, pkg, onPackage, promo, s
     <div className="space-y-6">
       {notSaved.length > 0 && (
         <Alert>
-          <p className="font-semibold">{NOT_SAVED}:</p>
-          <ul className="mt-1 list-disc pl-5">{notSaved.map((l) => <li key={l}>{l}</li>)}</ul>
-          <button type="button" onClick={onExtras} className="mt-2 min-h-11 font-bold underline cursor-pointer">Go back to Extras</button>
+          <p className="font-semibold">Not saved yet — finish or remove these:</p>
+          <ul className="mt-1 list-disc pl-5">{notSaved.map(([l, hint]) => <li key={l}><span className="font-semibold">{l}:</span> {hint}</li>)}</ul>
+          <button type="button" onClick={onExtras} className="mt-2 min-h-11 font-bold underline cursor-pointer">Go back to {promo ? 'Products' : 'Extras'}</button>
         </Alert>
       )}
       <div className="-mx-5 sm:-mx-8 border-y border-slate-200 lg:mx-0 lg:rounded-3xl lg:border">{preview}</div>

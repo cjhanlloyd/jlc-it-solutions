@@ -22,6 +22,7 @@ test('Premium extras show on Premium, and on Standard only when the design sells
 test('a promo page uses Photos & logo and Products', () => {
   const s = editorSteps({ productType: 'promo_page', tier: 'standard', stage: 'draft', sellsPremium: false });
   assert.deepEqual(s.map((x) => x.tabs), [['details'], ['design', 'photos'], ['products'], [], []]);
+  assert.equal(s[2].title, 'Products');
 });
 
 test('after purchase there is no Review or Checkout', () => {
