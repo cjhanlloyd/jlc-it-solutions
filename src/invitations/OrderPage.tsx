@@ -91,7 +91,7 @@ export default function OrderPage({ reference }: { reference: string }) {
     return (
       <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
         <p className="text-slate-700">We could not load your order. Please check your connection and try again.</p>
-        <Button variant="secondary" onClick={() => { setOrder(null); load(); }}>Try again</Button>
+        <Button className="min-h-11" variant="secondary" onClick={() => { setOrder(null); load(); }}>Try again</Button>
       </div>
     );
   }
@@ -106,7 +106,7 @@ export default function OrderPage({ reference }: { reference: string }) {
             <StatusPill status={order.status} />
           </div>
           <p className="text-sm text-slate-700">{order.message}</p>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
             <dt className="text-slate-500">Reference</dt>
             <dd className="flex items-center gap-2 font-mono font-semibold text-slate-900"><span>{order.reference}</span><CopyButton text={order.reference} label="Copy reference" /></dd>
             {order.promoCode && <>
@@ -122,24 +122,20 @@ export default function OrderPage({ reference }: { reference: string }) {
           </dl>
         </Card>
 
-        {order.packageKind === 'custom' && order.proofs && order.proofs.length > 0 && (
-          <ProofsCard order={order} proofs={order.proofs} token={token} reload={load} setNotice={setNotice} />
-        )}
+        {order.payment && <PaymentCard order={order} payment={order.payment} token={token} now={now} reload={load} setNotice={setNotice} />}
 
         {!['delivered', 'cancelled', 'refunded'].includes(order.status) && (
           <Card className="space-y-2">
             <p className="text-sm text-slate-700">You can keep editing your {order.packageKind === 'custom' ? 'details until your designer starts' : 'invitation while we check your payment'}.</p>
-            <Link href={`/edit?order=${encodeURIComponent(order.reference)}`} className="inline-flex w-full sm:w-auto items-center justify-center rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">Edit your invitation</Link>
+            <Link href={`/edit?order=${encodeURIComponent(order.reference)}`} className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">Edit your invitation</Link>
           </Card>
         )}
-
-        {order.payment && <PaymentCard order={order} payment={order.payment} token={token} now={now} reload={load} setNotice={setNotice} />}
 
         {order.status === 'delivered' && (
           <Card className="space-y-3">
             {order.guestUrl && (
               <a href={order.guestUrl} target="_blank" rel="noopener"
-                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">
+                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">
                 Open your invitation <ExternalLink className="h-4 w-4" />
               </a>
             )}
@@ -147,9 +143,13 @@ export default function OrderPage({ reference }: { reference: string }) {
           </Card>
         )}
 
+        {order.packageKind === 'custom' && order.proofs && order.proofs.length > 0 && (
+          <ProofsCard order={order} proofs={order.proofs} token={token} reload={load} setNotice={setNotice} />
+        )}
+
         {order.events.length > 0 && (
           <Card>
-            <h2 className="text-sm font-extrabold text-slate-900 font-display mb-3">Timeline</h2>
+            <h2 className="text-sm font-extrabold text-slate-900 font-display mb-3">Progress</h2>
             <ol className="space-y-3 border-l border-slate-200 pl-4">
               {order.events.map((e, i) => (
                 <li key={i} className="text-sm">
@@ -169,7 +169,7 @@ export default function OrderPage({ reference }: { reference: string }) {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = React.useState(false);
   return (
-    <button type="button" aria-label={label} title={label} className="p-1 rounded text-slate-600 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-600"
+    <button type="button" aria-label={label} title={label} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-slate-600 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-600"
       onClick={() => navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {})}>
       {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
       <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
@@ -219,35 +219,47 @@ function PaymentCard({ order, payment, token, now, reload, setNotice }: {
   return (
     <Card className="space-y-4">
       <h2 className="text-base font-extrabold text-slate-900 font-display">Scan to pay</h2>
-      <p className="text-sm text-slate-700">Scan the QR code with your preferred payment app: GCash, Maya or any bank app that supports QR Ph. You can also send the amount to the number below.</p>
       {order.lastRejection && <Alert>Your last receipt was not accepted: {order.lastRejection}</Alert>}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <img src={payment.qrUrl} alt="Payment QR code" className="w-full max-w-[240px] self-center sm:self-start rounded-xl border border-slate-200 bg-white" />
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm content-start">
-          <dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-900 break-words">{payment.accountName}</dd>
-          <dt className="text-slate-500">GCash number</dt>
-          <dd className="flex items-center gap-2 font-mono font-semibold text-slate-900"><span>{payment.accountNumber}</span><CopyButton text={payment.accountNumber} label="Copy GCash number" /></dd>
-          <dt className="text-slate-500">Amount</dt><dd className="font-semibold text-slate-900">{peso(payment.amountCentavos)}</dd>
-          <dt className="text-slate-500">Message</dt><dd className="font-mono text-slate-900">{payment.reference}</dd>
-          {payment.deadline && <>
-            <dt className="text-slate-500">Pay within</dt>
-            <dd className="text-slate-900">{left ? <><span className="font-semibold">{left}</span> <span className="text-xs text-slate-500">(by {when(payment.deadline)})</span></> : 'The deadline has passed.'}</dd>
-          </>}
-        </dl>
-      </div>
+      {payment.deadline && (
+        <p className="text-sm text-slate-700">{left ? <>Pay within <span className="font-semibold">{left}</span> <span className="text-xs text-slate-500">(by {when(payment.deadline)})</span></> : 'The deadline has passed.'}</p>
+      )}
+      <ol className="list-decimal space-y-5 pl-5 text-sm text-slate-700 marker:font-bold marker:text-slate-900">
+        <li className="space-y-3">
+          <p className="font-semibold text-slate-900">Save the QR code</p>
+          <img src={payment.qrUrl} alt="Payment QR code" className="w-full max-w-[240px] rounded-xl border border-slate-200 bg-white" />
+          <a download="jlc-payment-qr.png" href={payment.qrUrl} className="inline-flex min-h-11 w-full max-w-[240px] items-center justify-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">
+            <Download className="h-4 w-4" aria-hidden="true" /> Save QR to Photos
+          </a>
+          <p className="text-[13px] text-slate-600">On iPhone you can also press and hold the QR.</p>
+        </li>
+        <li>Open GCash or Maya, choose <strong>Pay QR / Scan QR</strong>, then <strong>Upload from gallery</strong>.</li>
+        <li className="space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2">Pay exactly <strong className="text-slate-900">{peso(payment.amountCentavos)}</strong><CopyButton text={(payment.amountCentavos / 100).toFixed(2)} label="Copy amount" /></p>
+          <p className="flex flex-wrap items-center gap-x-2">If your app has a message box, type <strong className="font-mono text-slate-900">{payment.reference}</strong><CopyButton text={payment.reference} label="Copy message" /></p>
+          <p className="text-[13px] text-slate-600">You can also send it to this GCash number:</p>
+          <p className="flex flex-wrap items-center gap-x-2"><strong className="font-mono text-slate-900">{payment.accountNumber}</strong><CopyButton text={payment.accountNumber} label="Copy GCash number" /></p>
+          <p className="text-[13px] text-slate-600 break-words">Account name: {payment.accountName}</p>
+        </li>
+        <li>
+          <form onSubmit={submit} className="space-y-4">
+            <p className="font-semibold text-slate-900">Upload your receipt</p>
+            <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-4 text-center hover:bg-slate-50 focus-within:outline-2 focus-within:outline-brand-600">
+              <input type="file" accept="image/*" aria-label="Screenshot of your payment receipt" className="sr-only"
+                onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+              {image ? (
+                <>
+                  <img src={image} alt="Receipt preview" className="max-h-80 max-w-full rounded-lg border border-slate-200" />
+                  <span className="inline-flex min-h-11 items-center rounded-control border border-slate-300 bg-white px-4 font-semibold text-slate-800">Change</span>
+                </>
+              ) : <span className="font-semibold text-slate-800">Tap to choose your receipt screenshot</span>}
+            </label>
+            <TextField label="Payment reference no. (optional)" className="min-h-11" maxLength={LIMITS.paymentRef} value={customerReference} onChange={(e) => setCustomerReference(e.target.value)} />
+            {error && <Alert>{error}</Alert>}
+            <Button type="submit" loading={busy} disabled={!!payment.deadline && !left} className="min-h-11 w-full">Submit payment confirmation</Button>
+          </form>
+        </li>
+      </ol>
       {payment.instructions && <p className="text-sm text-slate-700 whitespace-pre-line break-words">{payment.instructions}</p>}
-
-      <form onSubmit={submit} className="space-y-4 border-t border-slate-200 pt-4">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-800">Screenshot of your payment receipt</span>
-          <input type="file" accept="image/*" className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-control file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold"
-            onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>
-        {image && <img src={image} alt="Receipt preview" className="max-h-80 rounded-xl border border-slate-200" />}
-        <TextField label="Payment reference no. (optional)" maxLength={LIMITS.paymentRef} value={customerReference} onChange={(e) => setCustomerReference(e.target.value)} />
-        {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={busy} disabled={!!payment.deadline && !left} className="w-full">Submit payment confirmation</Button>
-      </form>
     </Card>
   );
 }
@@ -269,13 +281,13 @@ function ProofViewer({ reference, proof, token }: { reference: string; proof: Pr
 
   if (proof.kind === 'link') {
     return proof.url && isSafeLink(proof.url)
-      ? <a href={proof.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">View design <ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
+      ? <a href={proof.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">View design <ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
       : <p className="text-sm text-slate-600">This link can't be opened here. Please contact us.</p>;
   }
   if (failed) return <p role="alert" className="text-sm text-red-700">We could not load this proof. Please reload the page.</p>;
   if (!src) return <div className="flex justify-center py-6 text-slate-500"><Spinner className="h-5 w-5" /></div>;
   if (src.startsWith('data:application/pdf')) {
-    return <a download={`proof-round-${proof.round}.pdf`} href={src} className="inline-flex items-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"><Download className="h-4 w-4" aria-hidden="true" /> Download PDF</a>;
+    return <a download={`proof-round-${proof.round}.pdf`} href={src} className="inline-flex min-h-11 items-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"><Download className="h-4 w-4" aria-hidden="true" /> Download PDF</a>;
   }
   return <img src={src} alt={`Proof round ${proof.round}`} className="max-h-[32rem] w-full rounded-xl border border-slate-200 bg-white object-contain" />;
 }
@@ -334,13 +346,13 @@ function ProofsCard({ order, proofs, token, reload, setNotice }: {
           <div className="flex flex-wrap gap-3">
             {changes ? (
               <>
-                <Button loading={busy} onClick={() => decide('changes')}>Send change request</Button>
-                <Button variant="secondary" disabled={busy} onClick={() => { setChanges(false); setError(''); }}>Cancel</Button>
+                <Button className="min-h-11" loading={busy} onClick={() => decide('changes')}>Send change request</Button>
+                <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => { setChanges(false); setError(''); }}>Cancel</Button>
               </>
             ) : (
               <>
-                <Button loading={busy} onClick={() => decide('approve')}>Approve</Button>
-                <Button variant="secondary" disabled={busy} onClick={() => setChanges(true)}>Request changes</Button>
+                <Button className="min-h-11" loading={busy} onClick={() => decide('approve')}>Approve</Button>
+                <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => setChanges(true)}>Request changes</Button>
               </>
             )}
           </div>
