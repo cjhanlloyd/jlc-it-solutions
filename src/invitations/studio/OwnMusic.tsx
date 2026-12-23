@@ -6,7 +6,7 @@ export type CustomMusic = { key: string; title: string };
 const MAX = 8_000_000;
 const field = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900';
 
-export default function OwnMusic({ api, current, onChange, onDirty, registry }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean /* no Save button to hide */ }) {
+export default function OwnMusic({ api, current, onChange, onDirty, registry, auto }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean /* draft: no Save button, so no "save your changes" */ }) {
   const [file, setFile] = React.useState<File | null>(null);
   useReportDirty(onDirty, !!file); // a chosen song not uploaded yet
   const [url, setUrl] = React.useState<string | null>(null);
@@ -35,7 +35,7 @@ export default function OwnMusic({ api, current, onChange, onDirty, registry }: 
       const d = await res.json().catch(() => ({}));
       if (!res.ok) return fail(d.error || 'Could not upload the song. Please try again.');
       onChange(d.music); setFile(null); setUrl(null); setRights(false); setTitle('');
-      setMsg({ ok: true, text: 'Song uploaded. Choose it in the music list above, then save your changes.' });
+      setMsg({ ok: true, text: auto ? 'Song added. Choose it in the music list under Look & photos.' : 'Song uploaded. Choose it in the music list above, then save your changes.' });
       return null;
     } catch { return fail('Could not upload the song. Please check your connection.'); } finally { setBusy(null); }
   };

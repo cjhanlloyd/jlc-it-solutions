@@ -1,7 +1,7 @@
 // The guided flow: which steps and tabs a customer sees, and which required fields are still blank.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editorSteps, missingRequired, EXTRA_INFO } from '../src/invitations/editor/steps.ts';
+import { editorSteps, missingRequired, stepOneMissing, EXTRA_INFO } from '../src/invitations/editor/steps.ts';
 
 test('a Standard wedding draft has 5 steps and no Premium extras', () => {
   const s = editorSteps({ productType: 'wedding_invitation', tier: 'standard', stage: 'draft', sellsPremium: false });
@@ -46,4 +46,12 @@ test('debut, birthday and promo list their own required fields, blank spaces cou
 
 test('every extra has a one-line explanation', () => {
   for (const t of ['attire', 'gifts', 'events', 'gallery', 'music', 'guest-photos', 'booth', 'checkin', 'products']) assert.ok(EXTRA_INFO[t]?.length > 10, t);
+});
+
+test('step 1 of a custom package also needs notes for the designer, in the same list', () => {
+  const done = { celebrant: 'Mia', eventDate: '2027-01-01', venue: { name: 'Jollibee' } };
+  assert.deepEqual(stepOneMissing('birthday_invitation', done, false, ''), []);
+  assert.deepEqual(stepOneMissing('birthday_invitation', done, true, '  '), [{ label: 'Notes for the designer', fieldId: 'designer-notes' }]);
+  assert.deepEqual(stepOneMissing('birthday_invitation', done, true, 'Pastel colours'), []);
+  assert.deepEqual(stepOneMissing('birthday_invitation', {}, true, '').map((m) => m.fieldId), ['f-celebrant', 'f-eventDate', 'f-venue-name', 'designer-notes']);
 });

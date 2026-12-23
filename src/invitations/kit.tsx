@@ -84,17 +84,3 @@ export function Section({ title, children }: { title: string; children: React.Re
 let privateSrc: ((key: string) => string) | null = null;
 export const setPrivateMedia = (resolve: ((key: string) => string) | null) => { privateSrc = resolve; };
 export const photoSrc = (p: string) => (p.startsWith('data:') ? p : privateSrc ? privateSrc(p) : `/photos/${p}`);
-
-// Phone-only Edit / Preview switch; on large screens both panes show side by side.
-export function PaneToggle({ view, setView }: { view: 'edit' | 'preview'; setView: (v: 'edit' | 'preview') => void }) {
-  return (
-    <div className="lg:hidden sticky top-20 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex gap-2" role="group">
-      {(['edit', 'preview'] as const).map((v) => (
-        <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); window.scrollTo({ top: 0 }); }}
-          className={`flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-display cursor-pointer ${view === v ? 'bg-slate-900 text-white' : 'text-slate-600 bg-slate-100'}`}>
-          {v === 'edit' ? 'Edit' : 'Preview'}
-        </button>
-      ))}
-    </div>
-  );
-}

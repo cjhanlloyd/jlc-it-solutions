@@ -1,4 +1,4 @@
-// Manage page "Events & livestream": extra events (civil wedding, after-party) and a livestream link, saved as extras.events and extras.livestream (all tiers).
+// Manage page "Program & livestream": extra events (civil wedding, after-party) and a livestream link, saved as extras.events and extras.livestream (all tiers).
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { EVENTS_MAX, type ExtraEvent, type Extras } from '../../../shared/extras';
@@ -35,7 +35,7 @@ export default function ScheduleTab({ api, extras, getExtras, onExtras, onDirty,
     setBusy(false);
     return error;
   }
-  useStepSave(registry, 'events', { label: 'Events & livestream', dirty: saved.dirty, save });
+  useStepSave(registry, 'events', { label: 'Program & livestream', dirty: saved.dirty, save });
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-8">

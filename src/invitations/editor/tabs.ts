@@ -8,7 +8,7 @@ export type EditorTab = { id: TabId; label: string; premium: boolean; locked: bo
 
 const INVITATION: [TabId, string, boolean][] = [
   ['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & cover', false], ['attire', 'Attire', false], ['gifts', 'Gifts', false],
-  ['events', 'Events & livestream', false], ['gallery', 'Gallery', false],
+  ['events', 'Program & livestream', false], ['gallery', 'Gallery', false],
   ['music', 'Own music', true], ['guest-photos', 'Guest photos', true], ['booth', 'Photo booth', true], ['checkin', 'Check-in', true],
 ];
 const PROMO: [TabId, string, boolean][] = [['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & logo', false], ['products', 'Products', false]];
@@ -26,9 +26,6 @@ export function refusalTab(tab: unknown, error: string): TabId | null {
   if (tab === 'photos' && /guest photo/i.test(error)) return 'guest-photos';
   return REFUSAL_TABS.includes(tab) ? (tab as TabId) : 'details';
 }
-
-// Feature tabs keep their own Save buttons: the first one (in tab order) holding edits it has not saved.
-export const firstUnsaved = (tabs: EditorTab[], dirty: Partial<Record<TabId, boolean>>): EditorTab | null => tabs.find((t) => dirty[t.id]) ?? null;
 
 export const LIVE_MSG = 'Your invitation is live — open it from the link in your email.';
 // A save or reload answered 404. Going live replaces the order's token, so while pending that is the likely cause.

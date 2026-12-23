@@ -35,6 +35,12 @@ export const missingRequired = (productType: string, draft: any): Missing[] =>
     .filter(([, , path]) => !String(path.split('.').reduce((v, k) => v?.[k], draft) ?? '').trim())
     .map(([label, fieldId]) => ({ label, fieldId }));
 
+// Step 1's Next: the required fields, then a custom package's designer notes, in one list.
+export const stepOneMissing = (productType: string, draft: any, needsNotes: boolean, notes: string): Missing[] => [
+  ...missingRequired(productType, draft),
+  ...(needsNotes && !notes.trim() ? [{ label: 'Notes for the designer', fieldId: 'designer-notes' }] : []),
+];
+
 export const EXTRA_INFO: Record<TabId, string> = {
   details: 'Names, date, venue and your message.',
   design: 'The design, colours and style of your page.',

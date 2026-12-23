@@ -1,7 +1,7 @@
 // The one editor's tab list and where a checkout refusal sends the customer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editorTabs, firstUnsaved, goneError, LIVE_MSG, refusalTab, standardExtras } from '../src/invitations/editor/tabs.ts';
+import { editorTabs, goneError, LIVE_MSG, refusalTab, standardExtras } from '../src/invitations/editor/tabs.ts';
 
 test('an invitation has every tab in order, Premium ones marked, on Standard too', () => {
   const tabs = editorTabs({ productType: 'wedding_invitation', tier: 'standard', stage: 'draft', lock: 'none' });
@@ -9,6 +9,7 @@ test('an invitation has every tab in order, Premium ones marked, on Standard too
   assert.deepEqual(tabs.filter((t) => t.premium).map((t) => t.id), ['music', 'guest-photos', 'booth', 'checkin']);
   assert.ok(tabs.every((t) => !t.locked));
   assert.equal(tabs.find((t) => t.id === 'photos').label, 'Photos & cover');
+  assert.equal(tabs.find((t) => t.id === 'events').label, 'Program & livestream');
 });
 
 test('a promo page has its own four tabs', () => {
@@ -29,13 +30,6 @@ test('a checkout refusal opens the named tab; guest photo errors open Guest phot
   assert.equal(refusalTab('products', 'Too many products (max 12).'), 'products');
   assert.equal(refusalTab('nonsense', 'x'), 'details');
   assert.equal(refusalTab(undefined, 'x'), null);
-});
-
-test('the first tab, in tab order, with unsaved changes', () => {
-  const tabs = editorTabs({ productType: 'wedding_invitation', tier: 'premium', stage: 'draft', lock: 'none' });
-  assert.equal(firstUnsaved(tabs, {}), null);
-  assert.equal(firstUnsaved(tabs, { gifts: false, booth: true, attire: true })?.label, 'Attire');
-  assert.equal(firstUnsaved(tabs, { events: true })?.id, 'events');
 });
 
 test('a 404 while ordered means the invitation went live (its token was replaced); otherwise the link is gone', () => {

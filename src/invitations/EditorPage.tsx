@@ -6,7 +6,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import InvitationView from './InvitationView';
-import { Alert, Field, Link, PaneToggle, inputCls, photoSrc, setLeaveGuard, setPrivateMedia, useInvitationFonts, useTurnstile } from './kit';
+import { Alert, Field, Link, inputCls, photoSrc, setLeaveGuard, setPrivateMedia, useInvitationFonts, useTurnstile } from './kit';
 import { orderKey } from './TrackPage';
 import ProductsTab from '../promo/ProductsTab';
 import Shop, { SHOP_VIEW } from '../promo/Shop';
@@ -32,7 +32,7 @@ import GalleryTab from './features/GalleryTab';
 import GuestPhotosTab from './features/GuestPhotosTab';
 import BoothTab from './features/BoothTab';
 import CheckinTab from './features/CheckinTab';
-import { postJson, type DetailsFields } from './features/shared';
+import { postJson, saveDirty, type DetailsFields, type SaveRegistry } from './features/shared';
 import { forTier, photoLimit, tierOf, type Tier } from '../../shared/tiers';
 import { PROMO_LIMITS } from '../../shared/promo-pages';
 import { repairedPackageKey, resolveOrderPackage } from '../../shared/packages';
@@ -42,11 +42,15 @@ import { viewEvents } from './event-view';
 import { fetchDesigns, type Design } from '../site/designs-api';
 import { track } from '../site/track';
 import { useAutosave } from './editor/useAutosave';
-import { editorTabs, firstUnsaved, goneError, LIVE_MSG, standardExtras, type Lock, type Stage, type TabId } from './editor/tabs';
+import { editorTabs, goneError, LIVE_MSG, standardExtras, type Lock, type Stage, type TabId } from './editor/tabs';
+import { editorSteps, stepOneMissing } from './editor/steps';
 import PackageSwitch from './editor/PackageSwitch';
-import PremiumGate from './editor/PremiumGate';
 import GuestPreview, { DisabledRsvp } from './editor/GuestPreview';
 import CheckoutStep from './editor/CheckoutStep';
+import StepBar, { STEP_HEADING } from './editor/StepBar';
+import StepNav from './editor/StepNav';
+import ExtrasStep from './editor/ExtrasStep';
+import ReviewStep from './editor/ReviewStep';
 
 type Rsvp = { guestName: string; attending: boolean; partySize: number; kidsCount: number; message: string; submitted: string; guestId?: number | null; events?: string[] | null };
 export type Manage = {
@@ -105,17 +109,24 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const [scheme, setScheme] = React.useState('');
   const [customMusic, setCustomMusic] = React.useState<CustomMusic | null>(null);
   const [extras, setExtras] = React.useState<Extras>({});
+  // Panels saved in one go each build on the extras the previous one stored, ahead of the next render
+  const extrasRef = React.useRef<Extras>({});
+  const onExtras = (e: Extras) => { extrasRef.current = e; setExtras(e); };
+  const registry = React.useRef<SaveRegistry>(new Map()).current;
   const [attirePhotos, setAttirePhotos] = React.useState<AttirePhoto[]>([]);
   const [giftItems, setGiftItems] = React.useState<GiftItem[]>([]);
   const [notes, setNotes] = React.useState('');
   const [packageKey, setPackageKey] = React.useState<string | undefined>();
   const [designSlug, setDesignSlug] = React.useState('');
-  const [tab, setTab] = React.useState<TabId>('details');
-  const [view, setView] = React.useState<'edit' | 'preview'>('edit');
-  const [step, setStep] = React.useState<'edit' | 'preview' | 'checkout'>('edit');
+  const [at, setAt] = React.useState(0); // the current step; not stored, so a reload starts at step 1
+  const [reached, setReached] = React.useState(0);
+  const [guest, setGuest] = React.useState(false); // the full-screen guest preview
+  const [busy, setBusy] = React.useState(false);
+  const [askMissing, setAskMissing] = React.useState(false); // step 1's Next was refused: list what is still missing
+  const [failed, setFailed] = React.useState<string[]>([]); // labels of extras whose save failed on leaving step 3
   const [notice, setNotice] = React.useState('');
   const [positioning, setPositioning] = React.useState(false);
-  const turnstile = useTurnstile(); // only for creating the draft
+  const turnstile = useTurnstile({ interactionOnly: true }); // only for creating the draft
   const turnstileRef = React.useRef(turnstile);
   turnstileRef.current = turnstile;
   const keyOf = React.useRef(new Map<string, string[]>()); // data URL → the keys the server stored it under
@@ -163,7 +174,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     setGiftQr(d.giftQr ?? null);
     setLogo(d.logo ?? null);
     setCustomMusic(d.customMusic ?? null);
-    setExtras(d.extras ?? {});
+    onExtras(d.extras ?? {});
     setAttirePhotos(d.attirePhotos ?? []);
     setGiftItems(d.giftItems ?? []);
     setStyle(resolveCoverIndex(d.style ?? {}, d.photos));
@@ -336,7 +347,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
 
   const autosave = useAutosave(save, payload, { delayMs: 800, enabled: editable });
 
-  // Feature tabs save with their own buttons; until they do, their edits are not in the draft (or the guest preview)
+  // Feature panels with edits not stored yet (a draft saves them on leaving their step; afterwards their Save buttons do)
   const [dirty, setDirty] = React.useState<Partial<Record<TabId, boolean>>>({});
   const dirtyFor = (t: TabId) => (d: boolean) => setDirty((x) => (!!x[t] === d ? x : { ...x, [t]: d }));
   const unsaved = Object.values(dirty).some(Boolean) || autosave.state !== 'saved';
@@ -398,13 +409,50 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const boothOpts = { primary: sc.primary, accent: sc.accent, background: sc.background, text: sc.text, headline: card?.headline ?? '', kicker: card?.kicker ?? '', date: card?.dateLine ?? '' };
   const premiumPkg = design?.packages.find((p) => tierOf(p) === 'premium' && p.kind === pkg?.kind) ?? design?.packages.find((p) => tierOf(p) === 'premium');
 
-  const open = (t: TabId, msg = '') => { setStep('edit'); setView('edit'); setTab(t); setNotice(msg); window.scrollTo({ top: 0 }); setTimeout(() => document.getElementById(`ed-tab-${t}`)?.focus(), 0); };
+  const draftStage = stage === 'draft';
+  const steps = editorSteps({ productType: d.productType, tier, stage: d.stage, sellsPremium: draftStage && !!premiumPkg });
+  const idx = Math.min(at, steps.length - 1);
+  const cur = steps[idx];
+  const extrasStep = steps.find((s) => s.id === 'extras')!;
+  const labelOf = (t: TabId) => tabs.find((x) => x.id === t)?.label ?? t;
+  // Unfinished extras: a half-typed entry only its own button saves, or a save that failed on leaving the step
+  const notSaved = extrasStep.tabs.filter((t) => dirty[t] && (!registry.get(t)?.dirty || failed.includes(labelOf(t))));
+  const nothingAdded = !isPromo && !Object.keys(extras).length && !giftItems.length && !attirePhotos.length && !customMusic && !draft.dressCode && !draft.giftsNote && !giftQr && !extrasStep.tabs.some((t) => dirty[t]);
+  const missingNow = askMissing ? stepOneMissing(d.productType, draft, draftStage && pkg?.kind === 'custom', notes) : [];
+
+  const show = (i: number, msg = '') => {
+    setAt(i); setReached((r) => Math.max(r, i)); setNotice(msg); setAskMissing(false); setGuest(false);
+    window.scrollTo({ top: 0 });
+    setTimeout(() => document.getElementById(STEP_HEADING)?.focus(), 0);
+  };
+  const open = (t: TabId, msg = '') => {
+    const i = steps.findIndex((s) => s.tabs.includes(t));
+    show(i < 0 ? 0 : i, msg);
+    setTimeout(() => { const card = document.getElementById(`ed-card-${t}`); if (card instanceof HTMLDetailsElement) card.open = true; }, 0);
+  };
+  // Leaving a step saves first: the details, and in a draft every extra on the step with edits (after ordering, extras keep
+  // their Save buttons). It never stays put: a failed panel shows its own error, and Review lists it.
+  const leave = async (then: () => void | Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    await autosave.flush();
+    if (draftStage) {
+      const f = await saveDirty(registry, cur.tabs);
+      if (cur.id === 'extras') setFailed(f.map((x) => x.label));
+    }
+    await then();
+    setBusy(false);
+  };
+  const goTo = (i: number) => {
+    if (draftStage && cur.id === 'details' && i > idx && stepOneMissing(d.productType, draft, pkg?.kind === 'custom', notes).length) return setAskMissing(true);
+    void leave(() => show(i));
+  };
   // A Standard draft keeps no Premium extras. If removing them fails, the customer is told and checkout tries again.
   const dropPremiumExtras = async (): Promise<boolean> => {
-    const clean = standardExtras(extras);
+    const clean = standardExtras(extrasRef.current);
     if (!clean) return true;
     const r = await postJson(api, '/extras', { extras: clean }).catch(() => null);
-    if (r?.ok) { setExtras((await r.json()).extras); return true; }
+    if (r?.ok) { onExtras((await r.json()).extras); return true; }
     setNotice(EXTRAS_FAILED);
     return false;
   };
@@ -430,22 +478,14 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     check.ok === false ? ['details', `Please fix this first: ${check.error}.`]
       : pkg?.kind === 'custom' && !notes.trim() ? ['details', 'Please add notes for the designer.']
         : photos.length > limit ? ['photos', `Standard takes up to ${limit} photos: remove ${photos.length - limit} to continue.`] : null;
-  // Checkout needs the saved draft, so pending changes (and the draft itself) are saved first
-  const toCheckout = async () => {
-    if (!await autosave.flush() || !authRef.current) return open(tab, `We could not save your draft yet: ${autosave.message || 'please try again'}.`);
-    if (tier !== 'premium' && !await dropPremiumExtras()) return open(tab, EXTRAS_FAILED);
-    setStep('checkout');
-    setView('edit');
-    window.scrollTo({ top: 0 });
-  };
-  const previewAndCheckout = () => {
-    const u = firstUnsaved(tabs, dirty);
-    if (u) return open(u.id, `Save your changes in ${u.label} first.`);
-    const p = stage === 'draft' ? checkoutProblem() : null;
+  // Review → Checkout. Checkout reads the saved draft, so it waits for the draft (and the Premium extras' removal) to be saved.
+  const toCheckout = () => leave(async () => {
+    const p = checkoutProblem();
     if (p) return open(...p);
-    setNotice('');
-    setStep('preview');
-  };
+    if (!await autosave.flush() || !authRef.current) return setNotice(`We could not save your draft yet: ${autosave.message || 'please try again'}.`);
+    if (tier !== 'premium' && !await dropPremiumExtras()) return;
+    show(steps.length - 1);
+  });
 
   const details: DetailsFields = {
     dressCode: draft.dressCode ?? '', giftsNote: draft.giftsNote ?? '', giftQr,
@@ -455,36 +495,58 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const saveLine = autosave.state === 'saving' ? 'Saving…'
     : autosave.state === 'error' ? `Not saved — ${autosave.message}`
       : !authRef.current ? 'Your work is saved as you go.' : stage === 'live' ? 'Saved. Your guests see changes right away.' : 'Saved';
-  const premiumGate = (t: TabId) => <PremiumGate tab={t} onUpgrade={stage === 'draft' && premiumPkg ? () => switchPackage(premiumPkg.key) : undefined}
-    note={stage === 'draft' ? 'This design has no Premium package.' : undefined} />;
-  const panel = (t: TabId, body: React.ReactNode) => (
-    <div key={t} id={`ed-panel-${t}`} role="tabpanel" aria-labelledby={`ed-tab-${t}`} hidden={tab !== t} className="space-y-6">{body}</div>
-  );
-  const onKey = (e: React.KeyboardEvent) => {
-    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!dir) return;
-    const next = tabs[(tabs.findIndex((x) => x.id === tab) + dir + tabs.length) % tabs.length].id;
-    setTab(next);
-    document.getElementById(`ed-tab-${next}`)?.focus();
+  // Every panel gets the registry; only a draft drops their Save buttons (auto), since only a draft saves them on leaving
+  const feature = { api, extras, getExtras: () => extrasRef.current, onExtras, registry, auto: draftStage };
+  const body = (t: TabId): React.ReactNode => {
+    switch (t) {
+      case 'details': return <>
+        <form.Form draft={draft} onChange={setDraft} lockNames={lockNames} {...(isPromo ? { logo, onLogo: setLogo, qr: giftQr, onQr: setGiftQr, maxDays: draftStage ? PROMO_LIMITS.endDays[tier] : daysLeft } : {})} />
+        {pkg?.kind === 'custom' && draftStage && (
+          <div className="space-y-1 border-t border-slate-200 pt-6">
+            <label htmlFor="designer-notes" className="block text-sm font-extrabold text-slate-900 font-display">Notes for the designer *</label>
+            <textarea id="designer-notes" rows={5} maxLength={1500} required aria-describedby="designer-notes-hint" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
+            <p id="designer-notes-hint" className="flex justify-between gap-3 text-xs text-slate-600"><span>Tell us your ideas: colours, style, wording, anything we should know.</span><span>{notes.length}/1500</span></p>
+          </div>
+        )}
+        {draftStage && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
+      </>;
+      case 'design': return <DesignTab designs={draftStage ? designs!.filter((x) => x.productType === d.productType) : undefined} slug={designSlug} packageKey={pkg?.key} onSwitch={draftStage ? switchDesign : undefined}
+        schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={cur.id === 'look'} tier={isPromo ? undefined : tier} tracks={tracks} occasion={d.productType.split('_')[0]}
+        customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
+        opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />;
+      case 'photos': return <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />;
+      case 'products': return <ProductsTab api={promoApi} tier={tier} onDirty={dirtyFor('products')} registry={registry} auto={draftStage} />;
+      case 'attire': return <AttireTab {...feature} photos={attirePhotos} onPhotos={setAttirePhotos} details={details} onDirty={dirtyFor('attire')} />;
+      case 'gifts': return <GiftsTab {...feature} items={giftItems} onItems={setGiftItems} details={details} onDirty={dirtyFor('gifts')} />;
+      case 'events': return <ScheduleTab {...feature} onDirty={dirtyFor('events')} />;
+      case 'gallery': return <GalleryTab {...feature} onDirty={dirtyFor('gallery')} />;
+      case 'music': return <OwnMusic api={api} current={customMusic} onDirty={dirtyFor('music')} registry={registry} auto={draftStage}
+        onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} />;
+      case 'guest-photos': return <GuestPhotosTab api={api} extras={extras} getExtras={feature.getExtras} onExtras={onExtras} />;
+      case 'booth': return <BoothTab {...feature} opts={boothOpts} onDirty={dirtyFor('booth')} />;
+      case 'checkin': return <CheckinTab api={api} extras={extras} getExtras={feature.getExtras} onExtras={onExtras} active={cur.id === 'extras'} />;
+    }
   };
   const invitation = (rsvp: boolean) => (
     <InvitationView layoutKey={layoutKey} scheme={chosen} details={previewDetails} photos={photos.map(photoSrc)} style={out} giftQr={giftQr ? photoSrc(giftQr) : undefined}
       events={{ ...events, ...(rsvp && tier === 'premium' && extras.guestPhotos?.enabled ? { guestShare: <p className="text-center text-sm">Guests share their photos here once your invitation is live.</p> } : {}) }}
       rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
   );
+  const nav = cur.id === 'review' ? { nextLabel: 'Checkout', onNext: toCheckout }
+    : cur.id === 'extras' && !draftStage ? { nextLabel: 'Preview as a guest', onNext: () => void leave(() => setGuest(true)) }
+      : { nextLabel: cur.id === 'extras' && nothingAdded ? 'Skip' : 'Next', onNext: () => goTo(idx + 1) };
+  const wide = cur.id === 'review'; // the guest preview is inline, full width
 
   return (
-    <div className="bg-slate-50 select-text">
-      <PaneToggle view={view} setView={setView} />
-      <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:px-8 lg:py-8">
-        <div className={`${view === 'edit' ? 'block' : 'hidden'} lg:block min-w-0 bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6`}>
+    <div className={`bg-slate-50 select-text ${cur.id === 'checkout' ? '' : 'pb-28 lg:pb-0'}`}>
+      <div className={`max-w-7xl mx-auto ${wide ? 'lg:max-w-3xl' : 'lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8'} lg:px-8 lg:py-8`}>
+        <div className="min-w-0 bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
           {stage !== 'live' && (
             <div className="space-y-3">
-              {stage === 'draft' && design && (
-                <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
+              {draftStage && design && (
+                <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex min-h-11 items-center text-sm font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
               )}
-              <h1 className="text-2xl font-extrabold text-slate-900 font-display">{stage === 'draft' ? design!.name : d.title || d.design.name}</h1>
-              {stage === 'draft' && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} promo={isPromo} />}
+              <h1 className="text-2xl font-extrabold text-slate-900 font-display">{draftStage ? design!.name : d.title || d.design.name}</h1>
               {stage === 'pending' && (
                 <Alert kind="info">Your order is placed. You can keep editing while we check your payment; the names, design and package are now fixed. <Link href={orderRef ? `/order/${encodeURIComponent(orderRef)}` : '/track'} className="font-semibold underline">See your order</Link></Alert>
               )}
@@ -506,83 +568,71 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
               </div>
             </Alert>
           )}
-          {!authRef.current && <div ref={turnstile.ref} className="min-h-[65px]" />}
+          {!authRef.current && <div>
+            {turnstile.asking && <p className="mb-2 text-[13px] text-slate-700">Quick security check: tick the box so we can save your work.</p>}
+            <div ref={turnstile.ref} />
+          </div>}
           {turnstile.error && !authRef.current && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
 
-          {step === 'checkout' && stage === 'draft' && authRef.current && (
+          <StepBar steps={steps} current={idx} done={draftStage ? Math.min(reached, steps.length - 2) : steps.length - 1} onJump={goTo} />
+          {missingNow.length > 0 && (
+            <Alert>
+              <p className="font-semibold">Please fill in:</p>
+              <ul className="mt-1 space-y-1">
+                {missingNow.map((m) => <li key={m.fieldId}><button type="button" onClick={() => document.getElementById(m.fieldId)?.focus()} className="min-h-11 text-left font-semibold underline cursor-pointer">{m.label}</button></li>)}
+              </ul>
+            </Alert>
+          )}
+          {notice && <Alert>{notice}</Alert>}
+
+          {cur.id === 'checkout' && authRef.current && (
             <CheckoutStep draftToken={draftToken} designSlug={design!.slug} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={autosave.flush}
-              onBack={() => setStep('edit')} onRefused={(t, msg) => open(t, msg)}
+              onBack={() => show(idx - 1)} onRefused={open}
               onOrdered={() => { if (slug) remember(slug, null); remember(design!.slug, null); track('begin_checkout', design!, pkg!.priceCentavos); }} />
           )}
-
-          <div hidden={step === 'checkout'} className="space-y-6">
-            <div role="tablist" aria-label="Edit your invitation" onKeyDown={onKey} className="flex gap-2 overflow-x-auto pb-1">
-              {tabs.map((t) => (
-                <button key={t.id} id={`ed-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id} aria-controls={`ed-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => { setTab(t.id); setNotice(''); }}
-                  className={`shrink-0 min-h-11 rounded-full px-4 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${tab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}>
-                  {t.label}{t.premium && tier !== 'premium' && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">Premium</span>}
-                </button>
-              ))}
+          {cur.id === 'review' && (
+            <ReviewStep preview={invitation(true)} packages={design!.packages} pkg={pkg!} onPackage={switchPackage} promo={isPromo}
+              steps={steps.slice(0, 3)} onStep={goTo} notSaved={notSaved.map(labelOf)} onExtras={() => goTo(steps.indexOf(extrasStep))} />
+          )}
+          {/* Every step's panels stay mounted, so nothing typed is lost between steps */}
+          <fieldset disabled={!editable} className="min-w-0">
+            <div hidden={cur.id !== 'details'} className="space-y-6">{body('details')}</div>
+            <div hidden={cur.id !== 'look'} className="space-y-6">
+              {draftStage && <PackageSwitch packages={design!.packages} value={pkg!.key} onChange={switchPackage} promo={isPromo} />}
+              {body('design')}
+              {body('photos')}
             </div>
-            {notice && <Alert>{notice}</Alert>}
-            <fieldset disabled={!editable} className="min-w-0 space-y-6">
-              {panel('details', <>
-                <form.Form draft={draft} onChange={setDraft} lockNames={lockNames} {...(isPromo ? { logo, onLogo: setLogo, qr: giftQr, onQr: setGiftQr, maxDays: stage === 'draft' ? PROMO_LIMITS.endDays[tier] : daysLeft } : {})} />
-                {pkg?.kind === 'custom' && stage === 'draft' && (
-                  <div className="space-y-1 border-t border-slate-200 pt-6">
-                    <label htmlFor="designer-notes" className="block text-sm font-extrabold text-slate-900 font-display">Notes for the designer *</label>
-                    <textarea id="designer-notes" rows={5} maxLength={1500} required aria-describedby="designer-notes-hint" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
-                    <p id="designer-notes-hint" className="flex justify-between gap-3 text-xs text-slate-600"><span>Tell us your ideas: colours, style, wording, anything we should know.</span><span>{notes.length}/1500</span></p>
-                  </div>
-                )}
-                {stage === 'draft' && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
-              </>)}
-              {panel('design', <DesignTab designs={stage === 'draft' ? designs!.filter((x) => x.productType === d.productType) : undefined} slug={designSlug} packageKey={pkg?.key} onSwitch={stage === 'draft' ? switchDesign : undefined}
-                schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={tab === 'design'} tier={isPromo ? undefined : tier} tracks={tracks} occasion={d.productType.split('_')[0]}
-                customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
-                opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />)}
-              {panel('photos', <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />)}
-              {isPromo ? panel('products', <ProductsTab api={promoApi} tier={tier} onDirty={dirtyFor('products')} />) : <>
-                {panel('attire', <AttireTab api={api} extras={extras} onExtras={setExtras} photos={attirePhotos} onPhotos={setAttirePhotos} details={details} onDirty={dirtyFor('attire')} />)}
-                {panel('gifts', <GiftsTab api={api} extras={extras} onExtras={setExtras} items={giftItems} onItems={setGiftItems} details={details} onDirty={dirtyFor('gifts')} />)}
-                {panel('events', <ScheduleTab api={api} extras={extras} onExtras={setExtras} onDirty={dirtyFor('events')} />)}
-                {panel('gallery', <GalleryTab api={api} extras={extras} onExtras={setExtras} onDirty={dirtyFor('gallery')} />)}
-                {panel('music', tier === 'premium'
-                  ? <OwnMusic api={api} current={customMusic} onDirty={dirtyFor('music')} onChange={(m) => { setCustomMusic(m); if (!m) setStyle((st) => { const { music, ...rest } = st; return music === 'custom' ? rest : st; }); }} />
-                  : premiumGate('music'))}
-                {panel('guest-photos', tier === 'premium' ? <GuestPhotosTab api={api} extras={extras} onExtras={setExtras} /> : premiumGate('guest-photos'))}
-                {panel('booth', tier === 'premium' ? <BoothTab api={api} extras={extras} onExtras={setExtras} opts={boothOpts} onDirty={dirtyFor('booth')} /> : premiumGate('booth'))}
-                {panel('checkin', tier === 'premium' ? <CheckinTab api={api} extras={extras} onExtras={setExtras} active={tab === 'checkin'} /> : premiumGate('checkin'))}
-              </>}
-            </fieldset>
-            <div className="border-t border-slate-200 pt-6 space-y-2">
-              {stage === 'draft' && check.ok === false && <p className="text-xs text-amber-800">Still needed: {check.error}.</p>}
-              <button type="button" onClick={previewAndCheckout} disabled={!!legacy} className={`disabled:opacity-60 w-full px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer ${btn}`}>
-                {stage === 'draft' ? 'Preview & checkout' : 'Preview as a guest'}
-              </button>
+            <div hidden={cur.id !== 'extras'}>
+              <ExtrasStep tabs={extrasStep.tabs.map((t) => tabs.find((x) => x.id === t)!)} tier={tier} panel={body} notSaved={notSaved}
+                upgrade={draftStage && premiumPkg && pkg ? { more: premiumPkg.priceCentavos - pkg.priceCentavos, onUpgrade: () => switchPackage(premiumPkg.key) } : undefined} />
             </div>
-          </div>
+          </fieldset>
+          {cur.id !== 'checkout' && (
+            <StepNav btn={btn} busy={busy} onBack={idx > 0 ? () => goTo(idx - 1) : undefined} onPreview={wide ? undefined : () => void leave(() => setGuest(true))} {...nav} />
+          )}
         </div>
 
-        <section aria-label="Live preview" className={`${view === 'preview' ? 'block' : 'hidden'} lg:block min-w-0`}>
-          <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 bg-white">
-            {style.cover && editable && (
-              <div className="flex justify-center pt-3">
-                <button type="button" aria-pressed={positioning} onClick={() => setPositioning((p) => !p)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${positioning ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
-                  {positioning ? 'Done positioning' : 'Position cover'}
-                </button>
-              </div>
-            )}
-            {/* The drag handle blocks scrolling, so it is only there while positioning. */}
-            <PreviewFrame cover={style.cover} onFocus={positioning ? (f) => style.cover && setStyle({ ...style, cover: { ...style.cover, ...f } }) : undefined}>
-              {invitation(false)}
-            </PreviewFrame>
-          </div>
-        </section>
+        {!wide && (
+          <section aria-label="Live preview" className={`${cur.id === 'look' ? 'block' : 'hidden'} lg:block min-w-0`}>
+            <div className="lg:sticky lg:top-28 lg:h-[calc(100vh-8rem)] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-slate-200 bg-white">
+              {style.cover && editable && (
+                <div className="flex justify-center pt-3">
+                  <button type="button" aria-pressed={positioning} onClick={() => setPositioning((p) => !p)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${positioning ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+                    {positioning ? 'Done positioning' : 'Position cover'}
+                  </button>
+                </div>
+              )}
+              {/* The drag handle blocks scrolling, so it is only there while positioning. */}
+              <PreviewFrame cover={style.cover} onFocus={positioning ? (f) => style.cover && setStyle({ ...style, cover: { ...style.cover, ...f } }) : undefined}>
+                {invitation(false)}
+              </PreviewFrame>
+            </div>
+          </section>
+        )}
       </div>
-      {step === 'preview' && (
-        <GuestPreview onClose={() => setStep('edit')} onContinue={stage === 'draft' ? toCheckout : undefined}>
+      {guest && (
+        <GuestPreview onClose={() => setGuest(false)}>
           {invitation(true)}
         </GuestPreview>
       )}

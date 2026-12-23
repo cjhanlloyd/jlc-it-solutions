@@ -57,7 +57,7 @@ export default function PreviewFrame({ children, cover, onFocus }: { children: R
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
-      <div role="group" aria-label="Preview size" className="flex justify-center gap-2">
+      <div role="group" aria-label="Preview size" className="hidden lg:flex justify-center gap-2">
         {(['phone', 'desktop'] as const).map((m) => (
           <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${mode === m ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>

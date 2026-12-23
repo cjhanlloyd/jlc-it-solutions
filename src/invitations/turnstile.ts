@@ -18,9 +18,11 @@ function loadTurnstile(): Promise<void> {
 }
 
 // Returns the widget's ref callback, the current token, a load error and a reset (call it after a failed submit).
-export function useTurnstile() {
+// interactionOnly: invisible unless Cloudflare needs a tick; asking is then true, so the page can say why.
+export function useTurnstile({ interactionOnly = false } = {}) {
   const [token, setToken] = React.useState('');
   const [error, setError] = React.useState('');
+  const [asking, setAsking] = React.useState(false);
   const widgetId = React.useRef<string | null>(null);
   const ref = React.useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
@@ -29,6 +31,7 @@ export function useTurnstile() {
       if (unmounted) return;
       widgetId.current = (window as any).turnstile.render(el, {
         sitekey: TURNSTILE_SITE_KEY,
+        ...(interactionOnly ? { appearance: 'interaction-only', 'before-interactive-callback': () => setAsking(true), 'after-interactive-callback': () => setAsking(false) } : {}),
         callback: (t: string) => { setToken(t); setError(''); },
         'expired-callback': () => setToken(''),
         'error-callback': () => setToken(''),
@@ -45,5 +48,5 @@ export function useTurnstile() {
     setToken('');
     if (widgetId.current) (window as any).turnstile?.reset(widgetId.current);
   };
-  return { ref, token, error, reset };
+  return { ref, token, error, reset, asking };
 }
