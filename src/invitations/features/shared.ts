@@ -2,7 +2,7 @@ import React from 'react';
 import type { TabId } from '../editor/tabs.ts';
 import type { PanelSave, SaveRegistry } from './step-save.ts';
 
-export { OFFLINE, saveDirty, type PanelSave, type SaveRegistry } from './step-save.ts';
+export { OFFLINE, saveDirty, withTimeout, type PanelSave, type SaveRegistry } from './step-save.ts';
 
 export type Api = (path: string, init?: RequestInit) => Promise<Response>;
 export const btnCls = 'inline-flex min-h-11 items-center justify-center rounded-full bg-slate-900 px-6 py-2 text-sm font-bold uppercase tracking-wider text-white hover:bg-slate-700 disabled:opacity-60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900';

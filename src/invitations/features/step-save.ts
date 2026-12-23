@@ -17,3 +17,10 @@ export async function saveDirty(registry: SaveRegistry, ids: TabId[]): Promise<{
   }
   return failed;
 }
+
+// The value, or fallback if it rejects or takes longer than ms: leaving a step never hangs on a slow save.
+export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), ms); });
+  return Promise.race([promise.catch(() => fallback), late]).finally(() => clearTimeout(timer));
+}

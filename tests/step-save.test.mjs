@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { saveDirty } from '../src/invitations/features/step-save.ts';
+import { saveDirty, withTimeout } from '../src/invitations/features/step-save.ts';
 
 const OFFLINE = 'We could not reach the server. Please check your connection and try again.';
 
@@ -20,6 +20,12 @@ test('saveDirty saves only dirty panels and reports failures without throwing', 
   const fails = await saveDirty(reg, ['attire', 'gifts', 'events', 'gallery', 'booth']);
   assert.deepEqual(calls, ['attire']);
   assert.deepEqual(fails, [{ label: 'Program & livestream', error: OFFLINE }, { label: 'Gallery', error: 'Nope.' }]);
+});
+
+test('withTimeout gives up after the time and never throws', async () => {
+  assert.equal(await withTimeout(Promise.resolve('done'), 50, 'late'), 'done');
+  assert.equal(await withTimeout(new Promise(() => {}), 20, 'late'), 'late');
+  assert.equal(await withTimeout(Promise.reject(new Error('offline')), 50, 'late'), 'late');
 });
 
 globalThis.window ??= { location: { hostname: 'localhost' } };

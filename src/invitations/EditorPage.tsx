@@ -32,7 +32,7 @@ import GalleryTab from './features/GalleryTab';
 import GuestPhotosTab from './features/GuestPhotosTab';
 import BoothTab from './features/BoothTab';
 import CheckinTab from './features/CheckinTab';
-import { postJson, saveDirty, type DetailsFields, type SaveRegistry } from './features/shared';
+import { postJson, saveDirty, withTimeout, type DetailsFields, type SaveRegistry } from './features/shared';
 import { forTier, photoLimit, tierOf, type Tier } from '../../shared/tiers';
 import { PROMO_LIMITS } from '../../shared/promo-pages';
 import { repairedPackageKey, resolveOrderPackage } from '../../shared/packages';
@@ -82,6 +82,7 @@ function authFromAddress(): Auth | null {
 }
 
 const EXTRAS_FAILED = 'We could not remove the Premium features (guest photos, photo booth, check-in) from your draft. Please try again.';
+const SAVE_WAIT = 15_000; // ms a step waits for its saves before moving on
 
 // A design's empty draft, shaped like the manage GET
 // A Premium draft starts with the design's default track; the server does the same when the first save carries no style
@@ -123,6 +124,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const [guest, setGuest] = React.useState(false); // the full-screen guest preview
   const guestOpener = React.useRef<HTMLElement | null>(null); // recorded before leave() disables it, so closing can return focus
   const [busy, setBusy] = React.useState(false);
+  const leaving = React.useRef(false);
   const [askMissing, setAskMissing] = React.useState(false); // step 1's Next was refused: list what is still missing
   const [failed, setFailed] = React.useState<string[]>([]); // labels of extras whose save failed on leaving step 3
   const [notice, setNotice] = React.useState('');
@@ -433,16 +435,23 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   };
   // Leaving a step saves first: the details, and in a draft every extra on the step with edits (after ordering, extras keep
   // their Save buttons). It never stays put: a failed panel shows its own error, and Review lists it.
+  // A slow save is given up on after SAVE_WAIT: the late panel keeps its own error and Review lists it as not saved.
   const leave = async (then: () => void | Promise<void>) => {
-    if (busy) return;
+    if (leaving.current) return; // a fast double tap starts one leave, before busy re-renders
+    leaving.current = true;
     setBusy(true);
-    await autosave.flush();
-    if (draftStage) {
-      const f = await saveDirty(registry, cur.tabs);
-      if (cur.id === 'extras') setFailed(f.map((x) => x.label));
+    try {
+      await withTimeout(autosave.flush(), SAVE_WAIT, false);
+      if (draftStage) {
+        const late = cur.tabs.flatMap((t) => (registry.get(t)?.dirty ? [{ label: registry.get(t)!.label, error: '' }] : []));
+        const f = await withTimeout(saveDirty(registry, cur.tabs), SAVE_WAIT, late);
+        if (cur.id === 'extras') setFailed(f.map((x) => x.label));
+      }
+      await then();
+    } finally {
+      leaving.current = false;
+      setBusy(false);
     }
-    await then();
-    setBusy(false);
   };
   const openGuest = () => {
     guestOpener.current = document.activeElement as HTMLElement | null;
@@ -462,7 +471,8 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     const clean = standardExtras(extrasRef.current);
     if (!clean) return true;
     const r = await postJson(api, '/extras', { extras: clean }).catch(() => null);
-    if (r?.ok) { onExtras((await r.json()).extras); return true; }
+    const saved = r?.ok ? await r.json().then((b) => b.extras).catch(() => null) : null;
+    if (saved) { onExtras(saved); return true; }
     setNotice(EXTRAS_FAILED);
     return false;
   };
@@ -492,7 +502,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const toCheckout = () => leave(async () => {
     const p = checkoutProblem();
     if (p) return open(...p);
-    if (!await autosave.flush() || !authRef.current) return setNotice(`We could not save your draft yet: ${autosave.message || 'please try again'}.`);
+    if (!await withTimeout(autosave.flush(), SAVE_WAIT, false) || !authRef.current) return setNotice(`We could not save your draft yet: ${autosave.message || 'please try again'}.`);
     if (tier !== 'premium' && !await dropPremiumExtras()) return;
     show(steps.length - 1);
   });
