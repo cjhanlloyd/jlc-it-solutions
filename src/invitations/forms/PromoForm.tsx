@@ -39,7 +39,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
         <Field label="Business name *">
           <input id="f-businessName" className={inputCls} value={draft.businessName} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ businessName: e.target.value })} placeholder="e.g. Kusina ni Ana" />
         </Field>
-        <p className="text-xs text-slate-600">Please double-check the spelling: the business name can't be changed after payment.</p>
+        <p className="text-[13px] text-slate-600">Please double-check the spelling: the business name can't be changed after payment.</p>
         {onLogo && <GiftQrField value={logo} onChange={onLogo} copy={LOGO} />}
         {text('phone', 'Phone', { max: 20, type: 'tel' })}
         {link('messengerUrl', 'Messenger link', 'Your m.me or Facebook page link.')}
@@ -91,7 +91,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
       </Section>
 
       <Section title="How customers pay">
-        <p className="text-xs text-slate-600">Customers pay you directly. List your GCash, Maya or bank details.</p>
+        <p className="text-[13px] text-slate-600">Customers pay you directly. List your GCash, Maya or bank details.</p>
         {draft.pay.map((p, i) => (
           <div key={i} className="grid gap-3 rounded-2xl border border-slate-200 p-3 sm:grid-cols-3">
             <Field label="Method"><input className={inputCls} value={p.label} maxLength={EXTRAS_LIMITS.label} onChange={(e) => setPay(i, { label: e.target.value })} placeholder="GCash" /></Field>

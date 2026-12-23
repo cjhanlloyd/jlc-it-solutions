@@ -51,8 +51,8 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
           ))}
         </div>
         {lockNames
-          ? <p className="text-xs text-slate-500">Names can't be changed after payment. Contact us if there's a typo.</p>
-          : <p className="text-xs text-slate-500">Please double-check the spelling: names can't be changed after payment.</p>}
+          ? <p className="text-[13px] text-slate-500">Names can't be changed after payment. Contact us if there's a typo.</p>
+          : <p className="text-[13px] text-slate-500">Please double-check the spelling: names can't be changed after payment.</p>}
       </Section>
 
       <Section title="When">
@@ -86,14 +86,14 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
           </div>
         ))}
         {draft.schedule.length < LIMITS.scheduleItems && (
-          <button type="button" onClick={() => set({ schedule: [...draft.schedule, { time: '', label: '' }] })} className="inline-flex items-center text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
+          <button type="button" onClick={() => set({ schedule: [...draft.schedule, { time: '', label: '' }] })} className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
             <Plus className="h-4 w-4 mr-1" /> Add schedule item
           </button>
         )}
       </Section>
 
       <Section title="Entourage & sponsors (optional)">
-        <p className="text-xs text-slate-500">Pick a role or type your own, then list the names, one per line.</p>
+        <p className="text-[13px] text-slate-500">Pick a role or type your own, then list the names, one per line.</p>
         <datalist id="entourage-roles">{ROLES.map((r) => <option key={r} value={r} />)}</datalist>
         {draft.entourage.map((g, i) => {
           const n = lines(g.names).length;

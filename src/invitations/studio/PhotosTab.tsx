@@ -86,8 +86,8 @@ export default function PhotosTab({ photos, onPhotos, style, onStyle, primary, l
     <div className="space-y-6">
       <fieldset className="space-y-3">
         <legend className={legendCls}>Photos (up to {limit})</legend>
-        {photos.length > limit && <p role="alert" className="text-xs font-semibold text-red-700">Standard designs take up to {limit} photos: remove {photos.length - limit} to continue.</p>}
-        <p className="text-xs text-slate-600">Drag photos or use the arrows to change their order. Pick one as the cover of your invitation.</p>
+        {photos.length > limit && <p role="alert" className="text-[13px] font-semibold text-red-700">Standard designs take up to {limit} photos: remove {photos.length - limit} to continue.</p>}
+        <p className="text-[13px] text-slate-600">Drag photos or use the arrows to change their order. Pick one as the cover of your invitation.</p>
         <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {photos.map((p, i) => (
             <li key={p.slice(-40) + i} draggable onDragStart={() => { dragFrom.current = i; }} onDragOver={(e) => e.preventDefault()}
@@ -118,13 +118,13 @@ export default function PhotosTab({ photos, onPhotos, style, onStyle, primary, l
             </li>
           )}
         </ul>
-        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
       </fieldset>
 
       {cover && coverIndex >= 0 && (
         <fieldset className="space-y-4 border-t border-slate-200 pt-6">
           <legend className={legendCls}>Cover photo</legend>
-          <p className="text-xs text-slate-600">Drag the photo on the preview, or focus it and use the arrow keys, to position it.</p>
+          <p className="text-[13px] text-slate-600">Drag the photo on the preview, or focus it and use the arrow keys, to position it.</p>
           <label className="block text-sm font-semibold text-slate-700">
             Zoom: {Math.round(cover.zoom * 100)}%
             <input type="range" min={100} max={300} step={5} value={Math.round(cover.zoom * 100)} onChange={(e) => setCover({ zoom: Number(e.target.value) / 100 })} className="block w-full mt-1 accent-slate-900" />

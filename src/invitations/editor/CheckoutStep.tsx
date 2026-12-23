@@ -128,29 +128,29 @@ export default function CheckoutStep({ draftToken, designSlug, designName, pkg, 
               <input className={inputCls} autoCapitalize="characters" autoComplete="off" maxLength={30} value={promoInput} aria-describedby="promo-msg"
                 onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } }} />
-              <button type="button" onClick={applyPromo} disabled={promoBusy} className="shrink-0 px-5 rounded-full border border-slate-300 text-xs font-bold uppercase tracking-wider text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{promoBusy ? 'Checking…' : 'Apply'}</button>
+              <button type="button" onClick={applyPromo} disabled={promoBusy} className="shrink-0 px-5 rounded-full border border-slate-300 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{promoBusy ? 'Checking…' : 'Apply'}</button>
             </div>
           </Field>
         )}
-        <p id="promo-msg" role="status" className={promoMsg ? 'text-xs font-semibold text-red-700' : 'sr-only'}>{promoMsg}</p>
+        <p id="promo-msg" role="status" className={promoMsg ? 'text-[13px] font-semibold text-red-700' : 'sr-only'}>{promoMsg}</p>
       </div>
       <label className="flex items-start gap-3 text-sm text-slate-700">
         <input type="checkbox" className="mt-1 h-4 w-4" checked={terms} onChange={(e) => setTerms(e.target.checked)} required />
         <span>
-          I agree to the <a className="underline font-semibold" href="/terms" target="_blank" rel="noopener">Terms</a>,{' '}
-          <a className="underline font-semibold" href="/refund-policy" target="_blank" rel="noopener">Refund Policy</a> and{' '}
-          <a className="underline font-semibold" href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>
+          I agree to the <a className="inline-block py-3 underline font-semibold" href="/terms" target="_blank" rel="noopener">Terms</a>,{' '}
+          <a className="inline-block py-3 underline font-semibold" href="/refund-policy" target="_blank" rel="noopener">Refund Policy</a> and{' '}
+          <a className="inline-block py-3 underline font-semibold" href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>
           <span className="sr-only"> (open in new tabs)</span>
         </span>
       </label>
       <div ref={turnstile.ref} className="min-h-[65px]" />
-      {turnstile.error && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
+      {turnstile.error && <p role="alert" className="text-[13px] text-red-600">{turnstile.error}</p>}
       {error && <Alert>{error}</Alert>}
       <section aria-labelledby="ed-next" className="space-y-2">
         <h3 id="ed-next" className="text-base font-extrabold text-slate-900 font-display">What happens next</h3>
         <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{whatHappensNext(pkg.kind, isPromo).map((x) => <li key={x}>{x}</li>)}</ol>
       </section>
-      <button type="submit" disabled={paying} className={`w-full inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer disabled:opacity-60 ${btn}`}>
+      <button type="submit" disabled={paying} className={`w-full inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-bold font-display text-white shadow-lg cursor-pointer disabled:opacity-60 ${btn}`}>
         {paying ? 'Placing order…' : `Place order · ${peso(total)}`}
       </button>
     </form>

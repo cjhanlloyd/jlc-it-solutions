@@ -32,8 +32,8 @@ export function BirthdayForm({ draft, onChange, lockNames = false }: { draft: Bi
         {line('theme', 'Theme', 'e.g. Unicorn party')}
         {line('hostedBy', 'Hosted by', 'e.g. Mama & Papa')}
         {lockNames
-          ? <p className="text-xs text-slate-500">The name can't be changed after payment. Contact us if there's a typo.</p>
-          : <p className="text-xs text-slate-500">Please double-check the spelling: the name can't be changed after payment.</p>}
+          ? <p className="text-[13px] text-slate-500">The name can't be changed after payment. Contact us if there's a typo.</p>
+          : <p className="text-[13px] text-slate-500">Please double-check the spelling: the name can't be changed after payment.</p>}
       </Section>
 
       <Section title="When">
@@ -76,7 +76,7 @@ export function BirthdayForm({ draft, onChange, lockNames = false }: { draft: Bi
           </div>
         ))}
         {draft.schedule.length < LIMITS.scheduleItems && (
-          <button type="button" onClick={() => set({ schedule: [...draft.schedule, { time: '', label: '' }] })} className="inline-flex items-center text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
+          <button type="button" onClick={() => set({ schedule: [...draft.schedule, { time: '', label: '' }] })} className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider font-display text-slate-700 hover:text-slate-900 cursor-pointer">
             <Plus className="h-4 w-4 mr-1" /> Add program item
           </button>
         )}

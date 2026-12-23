@@ -52,7 +52,7 @@ export default function OwnMusic({ api, current, onChange, onDirty, registry, au
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 p-3">
       <p className="text-sm font-semibold text-slate-800">Upload your own song</p>
-      <p className="text-xs text-slate-600">MP3 or M4A, up to 8 MB. {current ? 'Uploading a new song replaces the current one.' : ''}</p>
+      <p className="text-[13px] text-slate-600">MP3 or M4A, up to 8 MB. {current ? 'Uploading a new song replaces the current one.' : ''}</p>
       <input type="file" accept="audio/mpeg,audio/mp4,.mp3,.m4a" aria-label="Song file" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm text-slate-800" />
       {url && <audio controls src={url} className="w-full" aria-label="Preview of your song" />}
       <label className="block text-xs font-semibold text-slate-800">Song title
@@ -66,7 +66,7 @@ export default function OwnMusic({ api, current, onChange, onDirty, registry, au
         <button type="button" onClick={upload} disabled={busy !== null} className="rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60">{busy === 'upload' ? 'Uploading…' : 'Upload song'}</button>
         {current && <button type="button" onClick={remove} disabled={busy !== null} className="rounded-full border border-slate-300 px-4 py-2 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-60">{busy === 'remove' ? 'Removing…' : 'Remove song'}</button>}
       </div>
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs ${msg.ok ? 'text-green-800' : 'text-red-700'}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-[13px] ${msg.ok ? 'text-green-800' : 'text-red-700'}`}>{msg.text}</p>}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export default function GalleryPicker({ value, onChange, name }: { value: Galler
             <input type="radio" name={name} value={l} checked={value === l} onChange={() => onChange(l)} className="sr-only" />
             <span aria-hidden="true" className="block rounded-lg bg-slate-100 p-2"><Sketch layout={l} /></span>
             <span className="text-sm font-bold text-slate-900">{LABELS[l].name}</span>
-            <span className="text-xs text-slate-700">{LABELS[l].hint}</span>
+            <span className="text-[13px] text-slate-700">{LABELS[l].hint}</span>
           </label>
         ))}
       </div>

@@ -526,7 +526,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           <div className="space-y-1 border-t border-slate-200 pt-6">
             <label htmlFor="designer-notes" className="block text-sm font-extrabold text-slate-900 font-display">Notes for the designer *</label>
             <textarea id="designer-notes" rows={5} maxLength={1500} required aria-describedby="designer-notes-hint" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
-            <p id="designer-notes-hint" className="flex justify-between gap-3 text-xs text-slate-600"><span>Tell us your ideas: colours, style, wording, anything we should know.</span><span>{notes.length}/1500</span></p>
+            <p id="designer-notes-hint" className="flex justify-between gap-3 text-[13px] text-slate-600"><span>Tell us your ideas: colours, style, wording, anything we should know.</span><span>{notes.length}/1500</span></p>
           </div>
         )}
         {draftStage && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
@@ -593,7 +593,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
             {turnstile.asking && <p className="mb-2 text-[13px] text-slate-700">Quick security check: tick the box so we can save your work.</p>}
             <div ref={turnstile.ref} />
           </div>}
-          {turnstile.error && !authRef.current && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
+          {turnstile.error && !authRef.current && <p role="alert" className="text-[13px] text-red-600">{turnstile.error}</p>}
 
           <StepBar steps={steps} current={idx} done={draftStage ? Math.min(reached, steps.length - 2) : steps.length - 1} onJump={goTo} />
           {missingNow.length > 0 && (
@@ -691,7 +691,7 @@ function EmailLink({ api, initial }: { api: (path: string, init?: RequestInit) =
       <Field label="Email me a link to continue (optional)" hint="Finish on another device. We may send one reminder a day later. Unordered drafts are deleted after 14 days without changes.">
         <div className="flex gap-2">
           <input className={inputCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button type="submit" disabled={busy} className="shrink-0 px-5 rounded-full border border-slate-300 text-xs font-bold uppercase tracking-wider text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{busy ? 'Sending…' : 'Send'}</button>
+          <button type="submit" disabled={busy} className="shrink-0 px-5 rounded-full border border-slate-300 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{busy ? 'Sending…' : 'Send'}</button>
         </div>
       </Field>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}

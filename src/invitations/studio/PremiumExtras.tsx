@@ -60,8 +60,8 @@ export default function PremiumExtras({ tracks, style, onStyle, active = true, c
       </label>
       <div role="radiogroup" aria-label="Background music" className="space-y-2">
         <p className="text-sm font-semibold text-slate-800">Background music</p>
-        {tracks === null && <p className="text-xs text-slate-600">Loading music…</p>}
-        {tracks === 'offline' && <p className="text-xs text-slate-600">Music is unavailable right now.</p>}
+        {tracks === null && <p className="text-[13px] text-slate-600">Loading music…</p>}
+        {tracks === 'offline' && <p className="text-[13px] text-slate-600">Music is unavailable right now.</p>}
         {!Array.isArray(tracks) && custom && (
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-2 text-sm text-slate-800 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-slate-900">
             <input type="radio" name="studio-music" className={radio} checked={style.music === 'custom'} onChange={() => onStyle({ ...style, music: 'custom' })} />
@@ -107,10 +107,10 @@ export default function PremiumExtras({ tracks, style, onStyle, active = true, c
               </div>
             ))}
             </React.Fragment>))}
-            {!tracks.length && <p className="text-xs text-slate-600">No music is available yet.</p>}
+            {!tracks.length && <p className="text-[13px] text-slate-600">No music is available yet.</p>}
           </>
         )}
-        {ownMusic ?? <p className="text-xs text-slate-600">Want your own song? Upload it from your manage page after payment.</p>}
+        {ownMusic ?? <p className="text-[13px] text-slate-600">Want your own song? Upload it from your manage page after payment.</p>}
       </div>
     </fieldset>
   );

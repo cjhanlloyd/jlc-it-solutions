@@ -27,8 +27,8 @@ export default function GiftQrField({ value, onChange, copy = GIFT_COPY }: { val
   return (
     <div className="space-y-2">
       <label htmlFor={copy.id} className="block text-sm font-extrabold text-slate-900 font-display">{copy.label}</label>
-      <p id={`${copy.id}-hint`} className="text-xs text-slate-600">{copy.hint}</p>
-      {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
+      <p id={`${copy.id}-hint`} className="text-[13px] text-slate-600">{copy.hint}</p>
+      {error && <p role="alert" className="text-[13px] font-semibold text-red-700">{error}</p>}
       {value && (
         <div className="flex items-center gap-4">
           <img src={photoSrc(value)} alt={copy.alt} className="h-24 w-24 rounded-lg border border-slate-200 bg-white object-contain p-1" />

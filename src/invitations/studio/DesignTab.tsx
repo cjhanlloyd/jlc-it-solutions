@@ -50,7 +50,7 @@ export default function DesignTab({ designs, slug, packageKey, onSwitch, schemes
       {designs && designs.length > 1 && onSwitch && (
         <fieldset className="space-y-3">
           <legend className={legendCls}>Design</legend>
-          <p className="text-xs text-slate-600">Switch designs any time: your details, photos and style stay.</p>
+          <p className="text-[13px] text-slate-600">Switch designs any time: your details, photos and style stay.</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {designs.map((d) => {
               const on = d.slug === slug;
@@ -73,7 +73,7 @@ export default function DesignTab({ designs, slug, packageKey, onSwitch, schemes
       {opening}
       {tier === 'premium' && <PremiumExtras tracks={tracks} style={style} onStyle={onStyle} active={active} custom={customMusic} ownMusic={ownMusic} occasion={occasion} />}
       {tier === 'standard' && premiumNames && (
-        <p className="text-xs text-slate-600">Opening animation and background music come with Premium designs: {premiumNames}.</p>
+        <p className="text-[13px] text-slate-600">Opening animation and background music come with Premium designs: {premiumNames}.</p>
       )}
 
       <fieldset className="space-y-3">
@@ -94,7 +94,7 @@ export default function DesignTab({ designs, slug, packageKey, onSwitch, schemes
             const on = s.name === scheme;
             return (
               <button key={s.name} type="button" onClick={() => pickScheme(s.name!)} aria-pressed={on}
-                className={`flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${on ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-400'}`}>
+                className={`flex min-h-11 items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${on ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-400'}`}>
                 <span className="flex -space-x-1.5" aria-hidden="true">
                   {sw.map((c, i) => <span key={i} className="w-5 h-5 rounded-full border border-slate-300" style={{ background: c }} />)}
                 </span>
@@ -119,8 +119,8 @@ export default function DesignTab({ designs, slug, packageKey, onSwitch, schemes
               <span className="ml-auto h-5 w-5 rounded-full" style={{ background: derived.accent }} aria-hidden="true" />
             </div>
             {ratio >= 4.5
-              ? <p className="text-xs text-slate-600">We set the background and text colours from your picks so the text stays easy to read (contrast {ratio.toFixed(1)}:1).</p>
-              : <p role="alert" className="text-xs text-red-600">These colours make text hard to read (contrast {ratio.toFixed(1)}:1, at least 4.5:1 is needed). Please pick a different main colour.</p>}
+              ? <p className="text-[13px] text-slate-600">We set the background and text colours from your picks so the text stays easy to read (contrast {ratio.toFixed(1)}:1).</p>
+              : <p role="alert" className="text-[13px] text-red-600">These colours make text hard to read (contrast {ratio.toFixed(1)}:1, at least 4.5:1 is needed). Please pick a different main colour.</p>}
           </div>
         )}
       </fieldset>
