@@ -10,7 +10,7 @@ import { btnCls, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type 
 
 export type AttirePhoto = { id: number; key: string; caption: string };
 
-export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
+export default function AttireTab({ api, extras, getExtras, onExtras, photos, onPhotos, details, onDirty, registry, auto }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [attire, setAttire] = React.useState(extras.attire ?? {});
   const saved = useSaved(attire);
   useReportDirty(onDirty, saved.dirty);
@@ -33,7 +33,7 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos, det
   }
   // The motif, palette and notes first, then the dress code through the details save, which reports the result
   const save = async (): Promise<string | null> => {
-    const { attire: _old, ...rest } = extras;
+    const { attire: _old, ...rest } = getExtras?.() ?? extras;
     const clean = cleanAttire(attire);
     const snap = saved.snapshot;
     const error = await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); });

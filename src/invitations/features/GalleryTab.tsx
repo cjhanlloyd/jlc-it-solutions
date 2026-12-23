@@ -5,7 +5,7 @@ import { Alert } from '../kit';
 import GalleryPicker from './GalleryPicker';
 import { btnCls, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry } from './shared';
 
-export default function GalleryTab({ api, extras, onExtras, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
+export default function GalleryTab({ api, extras, getExtras, onExtras, onDirty, registry, auto }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [layout, setLayout] = React.useState<GalleryLayout>(extras.gallery?.layout ?? 'grid');
   const saved = useSaved(layout);
   useReportDirty(onDirty, saved.dirty);
@@ -16,7 +16,7 @@ export default function GalleryTab({ api, extras, onExtras, onDirty, registry, a
     const snap = saved.snapshot;
     let error: string | null = null;
     try {
-      const res = await postJson(api, '/extras', { extras: { ...extras, gallery: { layout } } });
+      const res = await postJson(api, '/extras', { extras: { ...(getExtras?.() ?? extras), gallery: { layout } } });
       const b = await res.json().catch(() => ({}));
       if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: 'Saved. Your guests see the new gallery right away.' }); }
       else error = b.error || 'Something went wrong. Please try again.';

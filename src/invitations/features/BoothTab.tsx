@@ -7,7 +7,7 @@ import FrameThumb from '../booth/FrameThumb';
 import { Alert } from '../kit';
 import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry } from './shared';
 
-export default function BoothTab({ api, extras, onExtras, opts, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; opts: FrameOpts; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
+export default function BoothTab({ api, extras, getExtras, onExtras, opts, onDirty, registry, auto }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; opts: FrameOpts; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const enabled = extras.booth?.enabled === true;
   const [frame, setFrame] = React.useState<BoothFrame>(extras.booth?.frame ?? 'classic');
   const saved = useSaved(frame);
@@ -20,7 +20,7 @@ export default function BoothTab({ api, extras, onExtras, opts, onDirty, registr
     const snap = JSON.stringify(booth.frame);
     let error: string | null = null;
     try {
-      const res = await postJson(api, '/extras', { extras: { ...extras, booth } });
+      const res = await postJson(api, '/extras', { extras: { ...(getExtras?.() ?? extras), booth } });
       const b = await res.json().catch(() => ({}));
       if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: done }); } else error = b.error || 'Something went wrong. Please try again.';
     } catch { error = OFFLINE; }

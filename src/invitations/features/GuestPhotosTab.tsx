@@ -15,7 +15,7 @@ const PAGE = 24;
 const photoUrl = (api: Api, id: number) => api(`/media/${id}`).then((r) => (r.ok ? r.blob() : Promise.reject()))
   .then((b) => new Promise<string>((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(b); }));
 
-export default function GuestPhotosTab({ api, extras, onExtras }: { api: Api; extras: Extras; onExtras: (e: Extras) => void }) {
+export default function GuestPhotosTab({ api, extras, getExtras, onExtras }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void }) {
   const [photos, setPhotos] = React.useState<Photo[] | null>(null);
   const [filter, setFilter] = React.useState<Status>('pending');
   const [busy, setBusy] = React.useState(false);
@@ -37,7 +37,7 @@ export default function GuestPhotosTab({ api, extras, onExtras }: { api: Api; ex
     } catch { setMsg({ kind: 'error', text: OFFLINE }); }
     setBusy(false);
   }
-  const toggle = () => run('/extras', { extras: { ...extras, guestPhotos: { enabled: !enabled } } }, (b) => onExtras(b.extras), enabled ? 'Guest uploads are off.' : 'Guest uploads are on. Guests see "Share your photos" under your gallery.');
+  const toggle = () => run('/extras', { extras: { ...(getExtras?.() ?? extras), guestPhotos: { enabled: !enabled } } }, (b) => onExtras(b.extras), enabled ? 'Guest uploads are off.' : 'Guest uploads are on. Guests see "Share your photos" under your gallery.');
   const act = (p: Photo, action: 'approve' | 'reject' | 'delete') => run('/guest-photos', { action, id: p.id }, () => setPhotos((all) =>
     action === 'delete' ? all!.filter((x) => x.id !== p.id) : all!.map((x) => (x.id === p.id ? { ...x, status: action === 'approve' ? 'approved' : 'rejected' } : x))));
   const approveAll = () => run('/guest-photos', { action: 'approve-all' }, () => setPhotos((all) => all!.map((x) => (x.status === 'pending' ? { ...x, status: 'approved' } : x))), 'All pending photos are approved.');

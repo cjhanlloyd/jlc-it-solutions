@@ -15,7 +15,7 @@ const LABEL: Record<string, string> = { new: 'New', bestseller: 'Bestseller', li
 // The server gives /photos/ URLs; before the page is live photoSrc swaps them for the editor's private ones (live: unchanged)
 const mediaSrc = (u: string) => (u.startsWith('/photos/') ? photoSrc(u.slice('/photos/'.length)) : u);
 
-export default function ProductsTab({ api, tier, onDirty, registry }: { api: Api; tier: 'standard' | 'premium'; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean /* "Save product" stays: it is how each product is added */ }) {
+export default function ProductsTab({ api, tier, onDirty, registry, auto }: { api: Api; tier: 'standard' | 'premium'; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [items, setItems] = React.useState<Item[] | null>(null);
   const [editing, setEditing] = React.useState<number | 'new' | null>(null);
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
@@ -99,7 +99,7 @@ export default function ProductsTab({ api, tier, onDirty, registry }: { api: Api
           </div>
           <ExtraPhotos premium={tier === 'premium'} photos={extraList} onAdd={(f) => addExtra(f, extraList)} onChange={extras} />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={btnCls} disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button>
+            <button type="submit" className={btnCls} disabled={busy}>{busy ? 'Saving…' : auto ? 'Add product' : 'Save product'}</button>
             <button type="button" className={ghostBtn} onClick={() => setEditing(null)}>Cancel</button>
           </div>
         </form>

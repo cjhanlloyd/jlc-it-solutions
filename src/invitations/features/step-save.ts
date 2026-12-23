@@ -14,8 +14,6 @@ export async function saveDirty(registry: SaveRegistry, ids: TabId[]): Promise<{
     if (!panel?.dirty) continue;
     const error = await panel.save().catch(() => OFFLINE);
     if (error) failed.push({ label: panel.label, error });
-    // Panels post the whole extras object: let React re-render so the next one does not overwrite this save with old extras
-    await new Promise((r) => setTimeout(r));
   }
   return failed;
 }

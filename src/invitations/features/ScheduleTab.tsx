@@ -8,7 +8,7 @@ import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, useStepS
 
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
-export default function ScheduleTab({ api, extras, onExtras, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
+export default function ScheduleTab({ api, extras, getExtras, onExtras, onDirty, registry, auto }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [events, setEvents] = React.useState<ExtraEvent[]>(extras.events ?? []);
   const [url, setUrl] = React.useState(extras.livestream?.url ?? '');
   const [note, setNote] = React.useState(extras.livestream?.note ?? '');
@@ -20,7 +20,7 @@ export default function ScheduleTab({ api, extras, onExtras, onDirty, registry, 
 
   async function save(): Promise<string | null> {
     setBusy(true); setMsg(null);
-    const { events: _e, livestream: _l, ...rest } = extras;
+    const { events: _e, livestream: _l, ...rest } = getExtras?.() ?? extras;
     const clean = events.map((v) => ({ id: v.id, label: v.label, date: v.date, venue: v.venue, ...(v.time ? { time: v.time } : {}), ...(v.address?.trim() ? { address: v.address.trim() } : {}), ...(v.mapUrl?.trim() ? { mapUrl: v.mapUrl.trim() } : {}) }));
     const next = { ...rest, ...(clean.length ? { events: clean } : {}), ...(url.trim() ? { livestream: { url: url.trim(), ...(note.trim() ? { note: note.trim() } : {}) } } : {}) };
     const snap = saved.snapshot;

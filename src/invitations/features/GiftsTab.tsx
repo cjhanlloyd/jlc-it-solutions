@@ -10,7 +10,7 @@ export type GiftItem = { id: number; name: string; note: string; link: string | 
 type Draft = { id?: number; name: string; note: string; link: string; price: string };
 const EMPTY: Draft = { name: '', note: '', link: '', price: '' };
 
-export default function GiftsTab({ api, extras, onExtras, items, onItems, details, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
+export default function GiftsTab({ api, extras, getExtras, onExtras, items, onItems, details, onDirty, registry, auto }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
   const [methods, setMethods] = React.useState<GiftMethod[]>(extras.gifts?.methods ?? []);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -50,7 +50,7 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
   };
   const saveMethods = () => {
     const clean = methods.map((m) => ({ label: m.label.trim(), accountNumber: m.accountNumber.trim(), ...(m.accountName?.trim() ? { accountName: m.accountName.trim() } : {}) }));
-    const { gifts: _g, ...rest } = extras;
+    const { gifts: _g, ...rest } = getExtras?.() ?? extras;
     const snap = saved.snapshot;
     return run(() => postJson(api, '/extras', { extras: clean.length ? { ...rest, gifts: { methods: clean } } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); }, 'Cash gift details saved.');
   };

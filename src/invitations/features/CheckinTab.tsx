@@ -12,7 +12,7 @@ type Data = { enabled: boolean; hasKey: boolean; guests: Guest[]; totals: Totals
 const manila = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 const cell = (v: string | number) => { let s = String(v); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
-export default function CheckinTab({ api, extras, onExtras, active }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; active: boolean }) {
+export default function CheckinTab({ api, extras, getExtras, onExtras, active }: { api: Api; extras: Extras; getExtras?: () => Extras; /* current extras, ahead of the next render */ onExtras: (e: Extras) => void; active: boolean }) {
   const [data, setData] = React.useState<Data | null>(null);
   const [search, setSearch] = React.useState('');
   const [door, setDoor] = React.useState<string | null>(null); // the door link, known only right after it is created
@@ -39,7 +39,7 @@ export default function CheckinTab({ api, extras, onExtras, active }: { api: Api
     } catch { setMsg({ kind: 'error', text: OFFLINE }); }
     setBusy(false);
   }
-  const toggle = () => run('/extras', { extras: { ...extras, checkin: { enabled: !enabled } } }, (b) => onExtras(b.extras), enabled ? 'Check-in is off.' : 'Check-in is on. Attending guests with a guest link now see an entry pass.');
+  const toggle = () => run('/extras', { extras: { ...(getExtras?.() ?? extras), checkin: { enabled: !enabled } } }, (b) => onExtras(b.extras), enabled ? 'Check-in is off.' : 'Check-in is on. Attending guests with a guest link now see an entry pass.');
   const makeKey = () => run('/checkin/key', {}, (b) => { setDoor(`${window.location.origin}/checkin#${b.invitationId}.${b.key}`); load(); });
   const revoke = () => run('/checkin/key/revoke', {}, () => { setDoor(null); load(); }, 'Door phone access is revoked. Phones that were set up no longer work.');
   const mark = (g: Guest, undo: boolean) => run('/checkin/mark', { guestId: g.id, undo }, load);

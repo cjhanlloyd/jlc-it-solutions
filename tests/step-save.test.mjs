@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { createElement } from 'react';
+import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { saveDirty } from '../src/invitations/features/step-save.ts';
 
@@ -22,35 +22,40 @@ test('saveDirty saves only dirty panels and reports failures without throwing', 
   assert.deepEqual(fails, [{ label: 'Program & livestream', error: OFFLINE }, { label: 'Gallery', error: 'Nope.' }]);
 });
 
-// Panels post the whole extras object, so the next one must have re-rendered with the last one's result first
-test('saveDirty lets the previous save re-render before calling the next panel', async () => {
-  const seen = [];
-  const reg = new Map();
-  const gallery = (extras) => ({ label: 'Gallery', dirty: true, save: async () => { seen.push(extras); return null; } });
-  reg.set('gallery', gallery('stale'));
-  reg.set('attire', { label: 'Attire', dirty: true, save: async () => {
-    const { port1, port2 } = new MessageChannel(); // how React schedules the render after a save
-    port1.onmessage = () => { reg.set('gallery', gallery('fresh')); port1.close(); };
-    port2.postMessage(null);
-    return null;
-  } });
-  await saveDirty(reg, ['attire', 'gallery']);
-  assert.deepEqual(seen, ['fresh']);
-});
-
+globalThis.window ??= { location: { hostname: 'localhost' } };
+const load = async (path) => {
+  const outfile = fileURLToPath(new URL(`../node_modules/.cache/jlc-tests/step-save/${path.split('/').pop()}.mjs`, import.meta.url));
+  await build({ entryPoints: [fileURLToPath(new URL(`../src/invitations/features/${path}.tsx`, import.meta.url))], bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outfile, logLevel: 'warning' });
+  return (await import(pathToFileURL(outfile).href)).default;
+};
+const details = { dressCode: '', giftsNote: '', giftQr: null, set() {}, setGiftQr() {}, save: async () => ({ kind: 'success', text: '' }) };
+const props = { api: async () => {}, extras: {}, onExtras() {}, photos: [], onPhotos() {}, items: [], onItems() {}, details, opts: { primary: '#000', accent: '#000', background: '#fff', text: '#000', headline: '', kicker: '', date: '' } };
 test('auto hides the Save buttons and keeps the Add buttons', async () => {
-  globalThis.window ??= { location: { hostname: 'localhost' } };
-  const load = async (path) => {
-    const outfile = fileURLToPath(new URL(`../node_modules/.cache/jlc-tests/step-save/${path.split('/').pop()}.mjs`, import.meta.url));
-    await build({ entryPoints: [fileURLToPath(new URL(`../src/invitations/features/${path}.tsx`, import.meta.url))], bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outfile, logLevel: 'warning' });
-    return (await import(pathToFileURL(outfile).href)).default;
-  };
-  const details = { dressCode: '', giftsNote: '', giftQr: null, set() {}, setGiftQr() {}, save: async () => ({ kind: 'success', text: '' }) };
-  const props = { api: async () => {}, extras: {}, onExtras() {}, photos: [], onPhotos() {}, items: [], onItems() {}, details, opts: { primary: '#000', accent: '#000', background: '#fff', text: '#000', headline: '', kicker: '', date: '' } };
   for (const [tab, save, kept] of [['AttireTab', ['Save attire'], 'Add a colour'], ['GiftsTab', ['Save gift note', 'Save cash gifts'], 'Add gift'], ['ScheduleTab', ['Save events'], 'Add an event'], ['GalleryTab', ['Save gallery'], 'Grid'], ['BoothTab', ['Save frame'], 'Turn on']]) {
     const Tab = await load(tab);
     const manual = renderToStaticMarkup(createElement(Tab, props)), auto = renderToStaticMarkup(createElement(Tab, { ...props, auto: true }));
     for (const s of save) assert.ok(manual.includes(s) && !auto.includes(s), `${tab}: ${s}`);
     assert.ok(auto.includes(kept), `${tab}: ${kept}`);
   }
+});
+
+// Panels post the whole extras object: with a shared getter, each save in a row keeps what the earlier ones stored
+test('panels saved in a row each build on the previous result through getExtras', async () => {
+  let latest = {}, n = 0;
+  const posted = [];
+  const registry = new Map();
+  const api = async (path, init) => {
+    const body = JSON.parse(init.body).extras;
+    posted.push(body);
+    return Response.json({ extras: { ...body, ['save' + ++n]: true } });
+  };
+  const shared = { ...props, api, registry, getExtras: () => latest, onExtras: (e) => { latest = e; } };
+  const layoutEffect = React.useLayoutEffect;
+  React.useLayoutEffect = (fn) => { fn(); }; // a server render runs no effects; this registers each panel's real save
+  try {
+    for (const tab of ['AttireTab', 'ScheduleTab', 'GalleryTab', 'BoothTab']) renderToStaticMarkup(createElement(await load(tab), shared));
+  } finally { React.useLayoutEffect = layoutEffect; }
+  for (const panel of registry.values()) panel.dirty = true;
+  assert.deepEqual(await saveDirty(registry, ['attire', 'events', 'gallery', 'booth']), []);
+  assert.deepEqual(Object.keys(posted[3]).filter((k) => k.startsWith('save')), ['save1', 'save2', 'save3']);
 });
