@@ -19,9 +19,16 @@ export default function ScheduleTab({ api, extras, getExtras, onExtras, onDirty,
   const set = (i: number, patch: Partial<ExtraEvent>) => setEvents(events.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 
   async function save(): Promise<string | null> {
+    const kept = events.filter((v) => v.label.trim() || v.date || v.venue.trim()); // an untouched new event is ignored
+    const half = kept.findIndex((v) => !v.label.trim() || !v.date || !v.venue.trim());
+    if (half >= 0) {
+      const text = `${kept[half].label.trim() || `Event ${events.indexOf(kept[half]) + 1}`} needs a name, date and venue, or remove it.`;
+      setMsg({ kind: 'error', text });
+      return text;
+    }
     setBusy(true); setMsg(null);
     const { events: _e, livestream: _l, ...rest } = getExtras?.() ?? extras;
-    const clean = events.map((v) => ({ id: v.id, label: v.label, date: v.date, venue: v.venue, ...(v.time ? { time: v.time } : {}), ...(v.address?.trim() ? { address: v.address.trim() } : {}), ...(v.mapUrl?.trim() ? { mapUrl: v.mapUrl.trim() } : {}) }));
+    const clean = kept.map((v) => ({ id: v.id, label: v.label, date: v.date, venue: v.venue, ...(v.time ? { time: v.time } : {}), ...(v.address?.trim() ? { address: v.address.trim() } : {}), ...(v.mapUrl?.trim() ? { mapUrl: v.mapUrl.trim() } : {}) }));
     const next = { ...rest, ...(clean.length ? { events: clean } : {}), ...(url.trim() ? { livestream: { url: url.trim(), ...(note.trim() ? { note: note.trim() } : {}) } } : {}) };
     const snap = saved.snapshot;
     let error: string | null = null;

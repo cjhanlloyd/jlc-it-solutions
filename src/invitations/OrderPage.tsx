@@ -18,7 +18,7 @@ type Order = {
   events: { at: string; label: string; note: string | null }[];
   payment: { method: string; accountName: string; accountNumber: string; instructions: string; qrUrl: string; amountCentavos: number; reference: string; deadline: string | null } | null;
   lastRejection: string | null; guestUrl?: string;
-  packageKind?: 'template' | 'custom'; proofs?: Proof[];
+  packageKind?: 'template' | 'custom'; productType?: string | null; proofs?: Proof[];
 };
 type Proof = { id: number | string; round: number; kind: 'file' | 'link'; url?: string; message: string; createdAt: string };
 
@@ -96,6 +96,7 @@ export default function OrderPage({ reference }: { reference: string }) {
       </div>
     );
   }
+  const thing = order.productType === 'promo_page' ? 'promo page' : 'invitation';
 
   return (
     <div className="bg-slate-50 py-10 px-4 select-text">
@@ -119,7 +120,7 @@ export default function OrderPage({ reference }: { reference: string }) {
             <dt className="text-slate-500">{order.promoCode ? 'Amount to pay' : 'Amount'}</dt>
             <dd className="font-semibold text-slate-900">{peso(order.amountCentavos)}</dd>
             {order.designName && <><dt className="text-slate-500">Design</dt><dd className="text-slate-900 break-words">{order.designName}</dd></>}
-            {order.title && <><dt className="text-slate-500">Invitation</dt><dd className="text-slate-900 break-words">{order.title}</dd></>}
+            {order.title && <><dt className="text-slate-500">{thing === 'invitation' ? 'Invitation' : 'Promo page'}</dt><dd className="text-slate-900 break-words">{order.title}</dd></>}
           </dl>
         </Card>
 
@@ -128,15 +129,14 @@ export default function OrderPage({ reference }: { reference: string }) {
         {['pending_payment', 'payment_verification'].includes(order.status) && (
           <Card className="space-y-2">
             <h2 className="text-base font-extrabold text-slate-900 font-display">What happens next</h2>
-            {/* shortcut: the order view has no product type, so a promo page reads "invitation"; send it from the server to fix */}
-            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{[order.status === 'pending_payment' ? 'Pay with the QR code above and upload your receipt.' : 'We received your receipt.', ...whatHappensNext(order.packageKind ?? 'template', false).slice(1)].map((x) => <li key={x}>{x}</li>)}</ol>
+            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{[order.status === 'pending_payment' ? 'Pay with the QR code above and upload your receipt.' : 'We received your receipt.', ...whatHappensNext(order.packageKind ?? 'template', order.productType === 'promo_page').slice(1)].map((x) => <li key={x}>{x}</li>)}</ol>
           </Card>
         )}
 
         {!['delivered', 'cancelled', 'refunded'].includes(order.status) && (
           <Card className="space-y-2">
-            <p className="text-sm text-slate-700">You can keep editing your {order.packageKind === 'custom' ? 'details until your designer starts' : 'invitation while we check your payment'}.</p>
-            <Link href={`/edit?order=${encodeURIComponent(order.reference)}`} className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">Edit your invitation</Link>
+            <p className="text-sm text-slate-700">You can keep editing your {order.packageKind === 'custom' ? 'details until your designer starts' : `${thing} while we check your payment`}.</p>
+            <Link href={`/edit?order=${encodeURIComponent(order.reference)}`} className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">Edit your {thing}</Link>
           </Card>
         )}
 
@@ -145,7 +145,7 @@ export default function OrderPage({ reference }: { reference: string }) {
             {order.guestUrl && (
               <a href={order.guestUrl} target="_blank" rel="noopener"
                 className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">
-                Open your invitation <ExternalLink className="h-4 w-4" />
+                Open your {thing} <ExternalLink className="h-4 w-4" />
               </a>
             )}
             <p className="text-sm text-slate-600">Your private manage link was emailed to you.</p>

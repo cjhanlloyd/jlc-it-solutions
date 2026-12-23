@@ -81,7 +81,7 @@ async function view(context: EventContext<Env, any, any>, order: any): Promise<R
     : null;
   return json({
     reference: order.reference, status, statusLabel: CUSTOMER_STATUS_LABEL[status] ?? status, message: (order.package_kind === 'custom' ? CUSTOMER_MESSAGE_CUSTOM[status] : undefined) ?? CUSTOMER_MESSAGE[status] ?? '',
-    packageKind: order.package_kind ?? 'template',
+    packageKind: order.package_kind ?? 'template', productType: order.product_type ?? null,
     title: occasionOf(order.product_type)?.title(parse(order.details, {})) ?? '', designName: order.design_name ?? '', packageName: order.package_name ?? 'Standard',
     amountCentavos: order.amount_centavos, promoCode: order.promo_code ?? null, discountCentavos: order.promo_code ? order.discount_centavos : 0, subtotalCentavos: order.amount_centavos + (order.promo_code ? order.discount_centavos : 0), deadline: order.payment_deadline, createdAt: sqlUtcToIso(order.created_at),
     events: (events || []).map((e) => ({ at: e.at, label: e.kind === 'status' ? CUSTOMER_STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status : 'Update', note: e.note })),

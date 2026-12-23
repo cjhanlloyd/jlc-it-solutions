@@ -43,6 +43,7 @@ export function SlimFooter() {
         <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className={link}>Messenger</a>
         <NavLink href="/terms" className={link}>Terms</NavLink>
         <NavLink href="/privacy" className={link}>Privacy</NavLink>
+        <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT))} className={link}>Cookie settings</button>
       </nav>
     </footer>
   );

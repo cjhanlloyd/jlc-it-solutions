@@ -130,7 +130,7 @@ export default function DesignPage({ slug }: { slug: string }) {
   const personaliseHref = orderable && pkg ? `/designs/${encodeURIComponent(design.slug)}/customise?package=${encodeURIComponent(pkg.key)}` : null;
 
   return (
-    <div className="bg-ivory pb-24 font-sans text-ink select-text lg:pb-0">
+    <div className="bg-ivory font-sans text-ink select-text">
       {/* DOM order head → sample → price is the mobile reading order; on lg the sample spans both rows of column 2. */}
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:px-8">
         <div className="lg:col-start-1 lg:row-start-1">

@@ -133,6 +133,7 @@ test('customer GET: custom orders get the custom messages and packageKind; templ
   db.exec.exec("UPDATE orders SET status = 'pending_payment'");
   assert.match((await view(c)).message, /payment QR code/); // falls back for other statuses
   assert.equal((await view(t)).packageKind, 'template');
+  assert.equal(typeof (await view(t)).productType, 'string'); // order page words follow it (promo page vs invitation)
 });
 
 test('admin list and detail return packageKind', async () => {

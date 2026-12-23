@@ -99,7 +99,7 @@ export default function ProductsTab({ api, tier, onDirty, registry, auto }: { ap
           </div>
           <ExtraPhotos premium={tier === 'premium'} photos={extraList} onAdd={(f) => addExtra(f, extraList)} onChange={extras} />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={btnCls} disabled={busy}>{busy ? 'Saving…' : auto ? 'Add product' : 'Save product'}</button>
+            <button type="submit" className={btnCls} disabled={busy}>{busy ? 'Saving…' : auto && editing === 'new' ? 'Add product' : auto ? 'Save changes' : 'Save product'}</button>
             <button type="button" className={ghostBtn} onClick={() => setEditing(null)}>Cancel</button>
           </div>
         </form>

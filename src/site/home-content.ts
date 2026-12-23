@@ -18,7 +18,7 @@ export const HERO = {
 
 export const HOW_STEPS = [
   { title: 'Choose', body: 'Browse our designs and pick the one, and the colour scheme, that suits your celebration.' },
-  { title: 'Personalise', body: 'Add your names, date, venue, schedule and photos, and watch your invitation update as you type.' },
+  { title: 'Personalise', body: 'Add your names, date, venue, schedule and photos, and preview it any time before you pay.' },
   { title: 'Scan to pay', body: 'Scan our payment QR code with GCash, Maya or any bank app that supports QR Ph, then upload a screenshot of the receipt. Our team verifies it.' },
   { title: 'Share', body: 'Once verified, your invitation arrives as a private link. Send it to your guests; they RSVP on the page.' },
 ];

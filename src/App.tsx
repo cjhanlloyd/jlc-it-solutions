@@ -287,7 +287,7 @@ export default function App() {
       {/* Mid-purchase pages get the slim footer; the rest the full company footer. */}
       {route.page === 'customise' || route.page === 'edit' || route.page === 'order'
         ? <SlimFooter />
-        : <Footer branding={branding} content={content} />}
+        : <div className={route.page === 'design' ? 'bg-brand-900 pb-24 lg:pb-0' : undefined}><Footer branding={branding} content={content} /></div>}
       <ConsentBanner />
 
     </div>
