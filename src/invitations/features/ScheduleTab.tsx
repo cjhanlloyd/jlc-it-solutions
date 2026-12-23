@@ -4,11 +4,11 @@ import { Plus, Trash2 } from 'lucide-react';
 import { EVENTS_MAX, type ExtraEvent, type Extras } from '../../../shared/extras';
 import { LIMITS } from '../../../shared/invitation-fields';
 import { Alert, inputCls, labelCls } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry } from './shared';
 
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
-export default function ScheduleTab({ api, extras, onExtras, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void }) {
+export default function ScheduleTab({ api, extras, onExtras, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [events, setEvents] = React.useState<ExtraEvent[]>(extras.events ?? []);
   const [url, setUrl] = React.useState(extras.livestream?.url ?? '');
   const [note, setNote] = React.useState(extras.livestream?.note ?? '');
@@ -18,24 +18,27 @@ export default function ScheduleTab({ api, extras, onExtras, onDirty }: { api: A
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const set = (i: number, patch: Partial<ExtraEvent>) => setEvents(events.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  async function save(): Promise<string | null> {
     setBusy(true); setMsg(null);
     const { events: _e, livestream: _l, ...rest } = extras;
     const clean = events.map((v) => ({ id: v.id, label: v.label, date: v.date, venue: v.venue, ...(v.time ? { time: v.time } : {}), ...(v.address?.trim() ? { address: v.address.trim() } : {}), ...(v.mapUrl?.trim() ? { mapUrl: v.mapUrl.trim() } : {}) }));
     const next = { ...rest, ...(clean.length ? { events: clean } : {}), ...(url.trim() ? { livestream: { url: url.trim(), ...(note.trim() ? { note: note.trim() } : {}) } } : {}) };
     const snap = saved.snapshot;
+    let error: string | null = null;
     try {
       const res = await postJson(api, '/extras', { extras: next });
       const b = await res.json().catch(() => ({}));
       if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: 'Saved. Your guests see these right away.' }); }
-      else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
-    } catch { setMsg({ kind: 'error', text: OFFLINE }); }
+      else error = b.error || 'Something went wrong. Please try again.';
+    } catch { error = OFFLINE; }
+    if (error) setMsg({ kind: 'error', text: error });
     setBusy(false);
+    return error;
   }
+  useStepSave(registry, 'events', { label: 'Events & livestream', dirty: saved.dirty, save });
 
   return (
-    <form onSubmit={save} className="space-y-8">
+    <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-8">
       <section aria-labelledby="sch-events-h" className="space-y-4">
         <h3 id="sch-events-h" className="text-sm font-extrabold text-slate-900 font-display">Other events ({events.length}/{EVENTS_MAX})</h3>
         {events.length === 0 && <p className="text-sm text-slate-600">Add a civil wedding, an after-party or any other event your guests should know about.</p>}
@@ -63,7 +66,7 @@ export default function ScheduleTab({ api, extras, onExtras, onDirty }: { api: A
         <div><label htmlFor="sch-live-note" className={labelCls}>Note (optional)</label><input id="sch-live-note" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} placeholder="Passcode, or when the stream opens" /></div>
       </section>
 
-      <button type="submit" disabled={busy} className={btnCls}>Save events and livestream</button>
+      {!auto && <button type="submit" disabled={busy} className={btnCls}>Save events and livestream</button>}
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
     </form>
   );

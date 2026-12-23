@@ -3,14 +3,14 @@ import React from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EXTRAS_LIMITS, GIFT_ITEMS_MAX, type Extras, type GiftMethod } from '../../../shared/extras';
 import { Alert, inputCls, labelCls, peso } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api, type DetailsFields } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry, type DetailsFields } from './shared';
 import GiftsFields from '../studio/GiftsFields';
 
 export type GiftItem = { id: number; name: string; note: string; link: string | null; priceCentavos: number | null; reservedName: string | null; reservedAt: string | null; sortOrder: number };
 type Draft = { id?: number; name: string; note: string; link: string; price: string };
 const EMPTY: Draft = { name: '', note: '', link: '', price: '' };
 
-export default function GiftsTab({ api, extras, onExtras, items, onItems, details, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void }) {
+export default function GiftsTab({ api, extras, onExtras, items, onItems, details, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; items: GiftItem[]; onItems: (i: GiftItem[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
   const [methods, setMethods] = React.useState<GiftMethod[]>(extras.gifts?.methods ?? []);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -18,17 +18,21 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
   const saved = useSaved(methods);
   useReportDirty(onDirty, saved.dirty || JSON.stringify(draft) !== JSON.stringify(EMPTY)); // a half-typed gift counts too
 
-  // Resolves true when the server accepted the change
-  async function run(fn: () => Promise<Response>, ok?: (b: any) => void | Promise<void>, done?: string): Promise<boolean> {
+  // The note and QR live in the details; tracked here only so leaving the step knows to save them
+  const noteSaved = useSaved([details.giftsNote, details.giftQr]);
+
+  // Resolves null when the server accepted the change, or the error it showed
+  async function run(fn: () => Promise<Response>, ok?: (b: any) => void | Promise<void>, done?: string): Promise<string | null> {
     setBusy(true); setMsg(null);
-    let good = false;
+    let error: string | null = null;
     try {
       const res = await fn();
       const b = await res.json().catch(() => ({}));
-      if (res.ok) { await ok?.(b); good = true; if (done) setMsg({ kind: 'success', text: done }); } else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
-    } catch { setMsg({ kind: 'error', text: OFFLINE }); }
+      if (res.ok) { await ok?.(b); if (done) setMsg({ kind: 'success', text: done }); } else error = b.error || 'Something went wrong. Please try again.';
+    } catch { error = OFFLINE; }
+    if (error) setMsg({ kind: 'error', text: error });
     setBusy(false);
-    return good;
+    return error;
   }
   const reload = async () => { const res = await api(''); if (res.ok) onItems((await res.json()).giftItems); };
   const act = (body: object, done?: string) => run(() => postJson(api, '/gifts', body), reload, done);
@@ -37,35 +41,45 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
     e.preventDefault();
     const price = draft.price.trim() === '' ? null : Math.round(Number(draft.price) * 100);
     if (price !== null && !Number.isFinite(price)) return setMsg({ kind: 'error', text: 'Enter the price as a number, like 1500.' });
-    if (await act({ action: draft.id ? 'update' : 'add', id: draft.id, name: draft.name, note: draft.note, link: draft.link, priceCentavos: price }, draft.id ? 'Gift updated.' : 'Gift added.')) setDraft(EMPTY);
+    if (!await act({ action: draft.id ? 'update' : 'add', id: draft.id, name: draft.name, note: draft.note, link: draft.link, priceCentavos: price }, draft.id ? 'Gift updated.' : 'Gift added.')) setDraft(EMPTY);
   }
   const move = (i: number, d: -1 | 1) => {
     const ids = items.map((x) => x.id);
     [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
     void act({ action: 'reorder', ids });
   };
-  const saveMethods = (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveMethods = () => {
     const clean = methods.map((m) => ({ label: m.label.trim(), accountNumber: m.accountNumber.trim(), ...(m.accountName?.trim() ? { accountName: m.accountName.trim() } : {}) }));
     const { gifts: _g, ...rest } = extras;
     const snap = saved.snapshot;
     return run(() => postJson(api, '/extras', { extras: clean.length ? { ...rest, gifts: { methods: clean } } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); }, 'Cash gift details saved.');
   };
   // The note and QR go through the details save; it sends the QR only when it was replaced or removed
-  const saveNote = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveNote = async (): Promise<string | null> => {
     setBusy(true); setMsg(null);
-    setMsg(await details.save());
+    const snap = noteSaved.snapshot;
+    const r = await details.save();
+    if (r.kind === 'success') noteSaved.mark(snap);
+    setMsg(r);
     setBusy(false);
+    return r.kind === 'error' ? r.text : null;
   };
+  // Leaving the step: whichever part has edits. A half-typed gift stays in its form.
+  const save = async () => {
+    const note = noteSaved.dirty ? await saveNote() : null;
+    const cash = saved.dirty ? await saveMethods() : null;
+    if (note && !cash) setMsg({ kind: 'error', text: note }); // not hidden behind the cash gifts success
+    return note ?? cash;
+  };
+  useStepSave(registry, 'gifts', { label: 'Gifts', dirty: saved.dirty || noteSaved.dirty, save });
   const setMethod = (i: number, patch: Partial<GiftMethod>) => setMethods(methods.map((m, j) => (j === i ? { ...m, ...patch } : m)));
 
   return (
     <div className="space-y-8">
-      <form onSubmit={saveNote} className="space-y-4" aria-labelledby="gift-note-h">
+      <form onSubmit={(e) => { e.preventDefault(); void saveNote(); }} className="space-y-4" aria-labelledby="gift-note-h">
         <h3 id="gift-note-h" className="text-sm font-extrabold text-slate-900 font-display">Gift note and QR code</h3>
         <GiftsFields note={details.giftsNote} onNote={(v) => details.set({ giftsNote: v })} qr={details.giftQr} onQr={details.setGiftQr} idPrefix="manage-gifts" />
-        <button type="submit" disabled={busy} className={btnCls}>Save gift note and QR</button>
+        {!auto && <button type="submit" disabled={busy} className={btnCls}>Save gift note and QR</button>}
       </form>
 
       <section aria-labelledby="wish-h" className="space-y-4 border-t border-slate-200 pt-6">
@@ -105,7 +119,7 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
         </form>
       </section>
 
-      <form onSubmit={saveMethods} className="space-y-4 border-t border-slate-200 pt-6" aria-labelledby="cash-h">
+      <form onSubmit={(e) => { e.preventDefault(); void saveMethods(); }} className="space-y-4 border-t border-slate-200 pt-6" aria-labelledby="cash-h">
         <h3 id="cash-h" className="text-sm font-extrabold text-slate-900 font-display">Cash gifts</h3>
         {methods.map((m, i) => (
           <fieldset key={i} className="space-y-2 rounded-2xl border border-slate-200 p-3">
@@ -118,7 +132,7 @@ export default function GiftsTab({ api, extras, onExtras, items, onItems, detail
         ))}
         <div className="flex flex-wrap gap-2">
           {methods.length < EXTRAS_LIMITS.methods && <button type="button" onClick={() => setMethods([...methods, { label: '', accountNumber: '' }])} className={ghostBtn}><Plus className="h-4 w-4" aria-hidden="true" /> Add a method</button>}
-          <button type="submit" disabled={busy} className={btnCls}>Save cash gifts</button>
+          {!auto && <button type="submit" disabled={busy} className={btnCls}>Save cash gifts</button>}
         </div>
       </form>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}

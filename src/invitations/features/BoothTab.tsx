@@ -5,9 +5,9 @@ import { BOOTH_FRAMES, type BoothFrame, type Extras } from '../../../shared/extr
 import { FRAMES, type FrameOpts } from '../booth/frames';
 import FrameThumb from '../booth/FrameThumb';
 import { Alert } from '../kit';
-import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, type Api } from './shared';
+import { btnCls, ghostBtn, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry } from './shared';
 
-export default function BoothTab({ api, extras, onExtras, opts, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; opts: FrameOpts; onDirty?: (dirty: boolean) => void }) {
+export default function BoothTab({ api, extras, onExtras, opts, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; opts: FrameOpts; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const enabled = extras.booth?.enabled === true;
   const [frame, setFrame] = React.useState<BoothFrame>(extras.booth?.frame ?? 'classic');
   const saved = useSaved(frame);
@@ -15,17 +15,22 @@ export default function BoothTab({ api, extras, onExtras, opts, onDirty }: { api
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
-  async function save(booth: { enabled: boolean; frame: BoothFrame }, done: string) {
+  async function post(booth: { enabled: boolean; frame: BoothFrame }, done: string): Promise<string | null> {
     setBusy(true); setMsg(null);
     const snap = JSON.stringify(booth.frame);
+    let error: string | null = null;
     try {
       const res = await postJson(api, '/extras', { extras: { ...extras, booth } });
       const b = await res.json().catch(() => ({}));
-      if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: done }); } else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
-    } catch { setMsg({ kind: 'error', text: OFFLINE }); }
+      if (res.ok) { onExtras(b.extras); saved.mark(snap); setMsg({ kind: 'success', text: done }); } else error = b.error || 'Something went wrong. Please try again.';
+    } catch { error = OFFLINE; }
+    if (error) setMsg({ kind: 'error', text: error });
     setBusy(false);
+    return error;
   }
-  const toggle = () => save({ enabled: !enabled, frame }, enabled ? 'The photo booth is off.' : 'The photo booth is on. Guests see a "Photo booth" button by your gallery.');
+  const save = () => post({ enabled, frame }, 'Saved. Guests will start with this frame and can switch to any other.');
+  useStepSave(registry, 'booth', { label: 'Photo booth', dirty: saved.dirty, save });
+  const toggle = () => post({ enabled: !enabled, frame }, enabled ? 'The photo booth is off.' : 'The photo booth is on. Guests see a "Photo booth" button by your gallery.');
 
   return (
     <div className="space-y-5">
@@ -34,7 +39,7 @@ export default function BoothTab({ api, extras, onExtras, opts, onDirty }: { api
         <button type="button" disabled={busy} onClick={toggle} className={ghostBtn} aria-pressed={enabled}>{enabled ? 'Turn off' : 'Turn on'}</button>
       </div>
       <p className="text-sm text-slate-700">Guests take a framed selfie with their phone's front camera, then save or share it. Photos stay on their phone unless they add them to your gallery (only when Guest photos is on, and you approve each one).</p>
-      <form onSubmit={(e) => { e.preventDefault(); save({ enabled, frame }, 'Saved. Guests will start with this frame and can switch to any other.'); }} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-4">
         <fieldset>
           <legend className="text-sm font-bold text-slate-900 mb-2">Starting frame</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -47,7 +52,7 @@ export default function BoothTab({ api, extras, onExtras, opts, onDirty }: { api
             ))}
           </div>
         </fieldset>
-        <button type="submit" disabled={busy} className={btnCls}>Save frame</button>
+        {!auto && <button type="submit" disabled={busy} className={btnCls}>Save frame</button>}
       </form>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
     </div>

@@ -6,11 +6,11 @@ import { LIMITS } from '../../../shared/invitation-fields';
 import { Alert, inputCls, photoSrc } from '../kit';
 import { resizePhoto } from '../studio/resize';
 import AttireFields, { cleanAttire } from './AttireFields';
-import { btnCls, OFFLINE, postJson, useReportDirty, useSaved, type Api, type DetailsFields } from './shared';
+import { btnCls, OFFLINE, postJson, useReportDirty, useSaved, useStepSave, type Api, type SaveRegistry, type DetailsFields } from './shared';
 
 export type AttirePhoto = { id: number; key: string; caption: string };
 
-export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details, onDirty }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void }) {
+export default function AttireTab({ api, extras, onExtras, photos, onPhotos, details, onDirty, registry, auto }: { api: Api; extras: Extras; onExtras: (e: Extras) => void; photos: AttirePhoto[]; onPhotos: (p: AttirePhoto[]) => void; details: DetailsFields; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean }) {
   const [attire, setAttire] = React.useState(extras.attire ?? {});
   const saved = useSaved(attire);
   useReportDirty(onDirty, saved.dirty);
@@ -18,30 +18,35 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos, det
   const [busy, setBusy] = React.useState(false);
   const [caption, setCaption] = React.useState('');
 
-  async function run(fn: () => Promise<Response>, ok: (b: any) => void, done?: string) {
+  // Resolves null when the server accepted the change, or the error it showed
+  async function run(fn: () => Promise<Response>, ok: (b: any) => void, done?: string): Promise<string | null> {
     setBusy(true); setMsg(null);
+    let error: string | null = null;
     try {
       const res = await fn();
       const b = await res.json().catch(() => ({}));
-      if (res.ok) { ok(b); if (done) setMsg({ kind: 'success', text: done }); } else setMsg({ kind: 'error', text: b.error || 'Something went wrong. Please try again.' });
-    } catch { setMsg({ kind: 'error', text: OFFLINE }); }
+      if (res.ok) { ok(b); if (done) setMsg({ kind: 'success', text: done }); } else error = b.error || 'Something went wrong. Please try again.';
+    } catch { error = OFFLINE; }
+    if (error) setMsg({ kind: 'error', text: error });
     setBusy(false);
+    return error;
   }
   // The motif, palette and notes first, then the dress code through the details save, which reports the result
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async (): Promise<string | null> => {
     const { attire: _old, ...rest } = extras;
     const clean = cleanAttire(attire);
     const snap = saved.snapshot;
-    let ok = false;
-    await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); ok = true; });
-    if (!ok) return;
+    const error = await run(() => postJson(api, '/extras', { extras: clean ? { ...rest, attire: clean } : rest }), (b) => { onExtras(b.extras); saved.mark(snap); });
+    if (error) return error;
     setBusy(true);
     const r = await details.save();
     // The attire is already saved here; say what is left when the shared details save is refused
-    setMsg(r.kind === 'error' ? { kind: 'error', text: `Attire saved. Your dress code couldn't be saved yet. ${r.text}` } : r);
+    const failed = r.kind === 'error' ? `Attire saved. Your dress code couldn't be saved yet. ${r.text}` : null;
+    setMsg(failed ? { kind: 'error', text: failed } : r);
     setBusy(false);
+    return failed;
   };
+  useStepSave(registry, 'attire', { label: 'Attire', dirty: saved.dirty, save });
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -55,9 +60,9 @@ export default function AttireTab({ api, extras, onExtras, photos, onPhotos, det
 
   return (
     <div className="space-y-6">
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-4">
         <AttireFields value={attire} onChange={setAttire} dressCode={details.dressCode} onDressCode={(v) => details.set({ dressCode: v })} idPrefix="manage-attire" />
-        <button type="submit" disabled={busy} className={btnCls}>Save attire</button>
+        {!auto && <button type="submit" disabled={busy} className={btnCls}>Save attire</button>}
       </form>
 
       <section aria-labelledby="attire-photos-h" className="space-y-3 border-t border-slate-200 pt-6">

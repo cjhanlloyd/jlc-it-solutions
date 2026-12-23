@@ -1,12 +1,12 @@
 // Premium: upload your own song from the manage page (raw file body; the server checks the bytes and the rights box).
 import React from 'react';
-import { useReportDirty } from '../features/shared';
+import { useReportDirty, useStepSave, type SaveRegistry } from '../features/shared';
 
 export type CustomMusic = { key: string; title: string };
 const MAX = 8_000_000;
 const field = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900';
 
-export default function OwnMusic({ api, current, onChange, onDirty }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void; onDirty?: (dirty: boolean) => void }) {
+export default function OwnMusic({ api, current, onChange, onDirty, registry }: { api: (path: string, init?: RequestInit) => Promise<Response>; current: CustomMusic | null; onChange: (m: CustomMusic | null) => void; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean /* no Save button to hide */ }) {
   const [file, setFile] = React.useState<File | null>(null);
   useReportDirty(onDirty, !!file); // a chosen song not uploaded yet
   const [url, setUrl] = React.useState<string | null>(null);
@@ -24,18 +24,22 @@ export default function OwnMusic({ api, current, onChange, onDirty }: { api: (pa
     setFile(f); setUrl(URL.createObjectURL(f));
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 80));
   };
-  const upload = async () => {
-    if (!file) return setMsg({ ok: false, text: 'Choose a song first.' });
-    if (!rights) return setMsg({ ok: false, text: 'Please confirm you have the right to use this music.' });
+  const fail = (text: string) => { setMsg({ ok: false, text }); return text; };
+  // Resolves null on success, or the error it showed
+  const upload = async (): Promise<string | null> => {
+    if (!file) return fail('Choose a song first.');
+    if (!rights) return fail('Please confirm you have the right to use this music.');
     setBusy('upload'); setMsg(null);
     try {
       const res = await api('/music', { method: 'POST', body: file, headers: { 'Content-Type': file.type || (/\.m4a$/i.test(file.name) ? 'audio/mp4' : 'audio/mpeg'), 'X-Music-Rights': 'yes', 'X-Music-Title': encodeURIComponent(title.trim() || 'Our song') } });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) return setMsg({ ok: false, text: d.error || 'Could not upload the song. Please try again.' });
+      if (!res.ok) return fail(d.error || 'Could not upload the song. Please try again.');
       onChange(d.music); setFile(null); setUrl(null); setRights(false); setTitle('');
       setMsg({ ok: true, text: 'Song uploaded. Choose it in the music list above, then save your changes.' });
-    } catch { setMsg({ ok: false, text: 'Could not upload the song. Please check your connection.' }); } finally { setBusy(null); }
+      return null;
+    } catch { return fail('Could not upload the song. Please check your connection.'); } finally { setBusy(null); }
   };
+  useStepSave(registry, 'music', { label: 'Own music', dirty: !!file, save: upload });
   const remove = async () => {
     setBusy('remove'); setMsg(null);
     try {

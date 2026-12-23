@@ -1,7 +1,7 @@
 // Manage page, Products: add, edit, delete and reorder the products a promo page sells.
 import React from 'react';
 import { Alert, Field, inputCls, peso, photoSrc } from '../invitations/kit';
-import { OFFLINE, btnCls, ghostBtn, postJson, useReportDirty, type Api, type Msg } from '../invitations/features/shared';
+import { OFFLINE, btnCls, ghostBtn, postJson, useReportDirty, useStepSave, type Api, type Msg, type SaveRegistry } from '../invitations/features/shared';
 import { resizePhoto } from '../invitations/studio/resize';
 import { ITEM_AVAILABILITY, ITEM_MODES, ITEM_TAGS, PROMO_LIMITS } from '../../shared/promo-pages.ts';
 
@@ -15,7 +15,7 @@ const LABEL: Record<string, string> = { new: 'New', bestseller: 'Bestseller', li
 // The server gives /photos/ URLs; before the page is live photoSrc swaps them for the editor's private ones (live: unchanged)
 const mediaSrc = (u: string) => (u.startsWith('/photos/') ? photoSrc(u.slice('/photos/'.length)) : u);
 
-export default function ProductsTab({ api, tier, onDirty }: { api: Api; tier: 'standard' | 'premium'; onDirty?: (dirty: boolean) => void }) {
+export default function ProductsTab({ api, tier, onDirty, registry }: { api: Api; tier: 'standard' | 'premium'; onDirty?: (dirty: boolean) => void; registry?: SaveRegistry; auto?: boolean /* "Save product" stays: it is how each product is added */ }) {
   const [items, setItems] = React.useState<Item[] | null>(null);
   const [editing, setEditing] = React.useState<number | 'new' | null>(null);
   const [draft, setDraft] = React.useState<Draft>(EMPTY);
@@ -27,30 +27,39 @@ export default function ProductsTab({ api, tier, onDirty }: { api: Api; tier: 's
   React.useEffect(() => {
     api('/items').then(async (r) => r.ok ? setItems((await r.json()).items) : setMsg({ kind: 'error', text: 'Could not load your products.' })).catch(() => setMsg({ kind: 'error', text: OFFLINE }));
   }, [api]);
-  if (!items) return <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8">{msg ? <Alert>{msg.text}</Alert> : <p className="text-sm text-slate-600">Loading products…</p>}</section>;
-
-  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
-  const open = (id: number | 'new', d: Draft) => { setEditing(id); setDraft(d); setMsg(null); };
-  const run = async (fn: () => Promise<Response>, done: (j: any) => void) => {
+  // Resolves null when the server accepted the change, or the error it showed
+  const run = async (fn: () => Promise<Response>, done: (j: any) => void): Promise<string | null> => {
     setBusy(true); setMsg(null);
+    let error: string | null = null;
     try {
       const res = await fn();
       const j = await res.json().catch(() => ({}));
-      if (res.ok) done(j); else setMsg({ kind: 'error', text: j.error || 'Something went wrong. Please try again.' });
-    } catch { setMsg({ kind: 'error', text: OFFLINE }); }
+      if (res.ok) done(j); else error = j.error || 'Something went wrong. Please try again.';
+    } catch { error = OFFLINE; }
+    if (error) setMsg({ kind: 'error', text: error });
     setBusy(false);
+    return error;
   };
 
-  function save(e: React.FormEvent) {
-    e.preventDefault();
+  async function save(): Promise<string | null> {
     const price = centavos(draft.price);
-    if (!draft.name.trim() || draft.price === '' || !(price >= 0)) return setMsg({ kind: 'error', text: 'Enter a product name and a price.' });
+    if (!draft.name.trim() || draft.price === '' || !(price >= 0)) {
+      const text = 'Enter a product name and a price.';
+      setMsg({ kind: 'error', text });
+      return text;
+    }
     const body = { name: draft.name, description: draft.description, priceCentavos: price, salePriceCentavos: draft.sale === '' ? null : centavos(draft.sale), tag: draft.tag || null, availability: draft.availability, mode: draft.mode, ...(draft.photo !== undefined ? { photo: draft.photo } : {}), ...(draft.extras !== undefined ? { photos: draft.extras } : {}) };
-    run(() => postJson(api, editing === 'new' ? '/items' : `/items/${editing}`, body), ({ item }) => {
+    return run(() => postJson(api, editing === 'new' ? '/items' : `/items/${editing}`, body), ({ item }) => {
       setItems((l) => editing === 'new' ? [...l!, item] : l!.map((x) => (x.id === item.id ? item : x)));
       setEditing(null); setMsg({ kind: 'success', text: 'Product saved. Customers see it right away.' });
     });
   }
+  // An untouched "Add a product" form has nothing to save
+  useStepSave(registry, 'products', { label: 'Products', dirty: editing !== null && draft !== EMPTY, save });
+  if (!items) return <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8">{msg ? <Alert>{msg.text}</Alert> : <p className="text-sm text-slate-600">Loading products…</p>}</section>;
+
+  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const open = (id: number | 'new', d: Draft) => { setEditing(id); setDraft(d); setMsg(null); };
   const remove = (i: Item) => window.confirm(`Delete "${i.name}"? This cannot be undone.`) && run(() => postJson(api, `/items/${i.id}/delete`, {}), () => { setItems((l) => l!.filter((x) => x.id !== i.id)); setMsg({ kind: 'success', text: 'Product deleted.' }); });
   const move = (idx: number, d: number) => {
     const next = [...items]; [next[idx], next[idx + d]] = [next[idx + d], next[idx]];
@@ -73,7 +82,7 @@ export default function ProductsTab({ api, tier, onDirty }: { api: Api; tier: 's
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
 
       {editing !== null && (
-        <form onSubmit={save} noValidate className="space-y-4 rounded-2xl border border-slate-200 p-4">
+        <form onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate className="space-y-4 rounded-2xl border border-slate-200 p-4">
           <h3 className="text-base font-bold text-slate-900">{editing === 'new' ? 'New product' : 'Edit product'}</h3>
           <Field label="Name"><input className={inputCls} maxLength={PROMO_LIMITS.name} required value={draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
           <Field label="Description (optional)"><textarea className={inputCls} rows={2} maxLength={PROMO_LIMITS.description} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></Field>
