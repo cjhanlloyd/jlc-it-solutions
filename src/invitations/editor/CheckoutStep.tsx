@@ -6,6 +6,7 @@ import { orderKey } from '../TrackPage';
 import { LIMITS } from '../../../shared/invitation-fields';
 import type { Package } from '../../../shared/packages';
 import { refusalTab, type TabId } from './tabs';
+import { whatHappensNext } from './next-steps';
 
 type AppliedPromo = { code: string; discountCentavos: number; totalCentavos: number; subtotalCentavos: number; label: string };
 async function checkPromo(code: string, designSlug: string, packageKey: string): Promise<AppliedPromo> {
@@ -19,13 +20,13 @@ async function checkPromo(code: string, designSlug: string, packageKey: string):
 }
 
 type Props = {
-  draftToken: string; designSlug: string; pkg: Package; isPromo: boolean; email: string; btn: string;
+  draftToken: string; designSlug: string; designName: string; pkg: Package; isPromo: boolean; email: string; btn: string;
   // Saves pending changes; false if they could not be saved
   flush: () => Promise<boolean>;
   onRefused: (tab: TabId, error: string) => void; onBack: () => void; onOrdered: (reference: string) => void;
 };
 
-export default function CheckoutStep({ draftToken, designSlug, pkg, isPromo, email: initialEmail, btn, flush, onRefused, onBack, onOrdered }: Props) {
+export default function CheckoutStep({ draftToken, designSlug, designName, pkg, isPromo, email: initialEmail, btn, flush, onRefused, onBack, onOrdered }: Props) {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState(initialEmail);
   const [phone, setPhone] = React.useState('');
@@ -93,9 +94,22 @@ export default function CheckoutStep({ draftToken, designSlug, pkg, isPromo, ema
     <form onSubmit={pay} noValidate className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 ref={heading} tabIndex={-1} className="focus:outline-none text-lg font-extrabold text-slate-900 font-display">Checkout</h2>
-        <button type="button" onClick={onBack} className="text-xs font-bold text-slate-700 underline cursor-pointer">Back to editing</button>
+        <button type="button" onClick={onBack} className="min-h-11 text-xs font-bold text-slate-700 underline cursor-pointer">Back to editing</button>
       </div>
-      <p className="text-sm text-slate-600">{pkg.name} · {peso(pkg.priceCentavos)} · one-time payment</p>
+      <section aria-label="Order summary" className="rounded-2xl border border-slate-200 p-4 text-sm space-y-2 break-words">
+        <h3 className="text-base font-extrabold text-slate-900 font-display">{designName}</h3>
+        <p className="text-slate-600">{pkg.name} · one-time payment</p>
+        {pkg.inclusions.length > 0 && <ul className="list-disc space-y-1 pl-5 text-slate-700">{pkg.inclusions.map((x) => <li key={x}>{x}</li>)}</ul>}
+        <dl className="border-t border-slate-200 pt-2 space-y-1">
+          {promo && (
+            <>
+              <div className="flex justify-between gap-3"><dt>Subtotal</dt><dd>{peso(promo.subtotalCentavos)}</dd></div>
+              <div className="flex justify-between gap-3 text-emerald-800"><dt className="min-w-0">Discount ({promo.code} · {promo.label})</dt><dd className="shrink-0">−{peso(promo.discountCentavos)}</dd></div>
+            </>
+          )}
+          <div className="flex justify-between gap-3 font-extrabold text-slate-900"><dt>Total</dt><dd>{peso(total)}</dd></div>
+        </dl>
+      </section>
       <Field label="Your name *">
         <input className={inputCls} autoComplete="name" required maxLength={LIMITS.customerName} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -107,12 +121,7 @@ export default function CheckoutStep({ draftToken, designSlug, pkg, isPromo, ema
       </Field>
       <div className="space-y-2">
         {promo ? (
-          <><dl className="rounded-2xl border border-slate-200 p-4 text-sm space-y-1">
-            <div className="flex justify-between gap-3"><dt>Subtotal</dt><dd>{peso(promo.subtotalCentavos)}</dd></div>
-            <div className="flex justify-between gap-3 text-emerald-800"><dt className="min-w-0 break-words">Discount ({promo.code} · {promo.label})</dt><dd className="shrink-0">−{peso(promo.discountCentavos)}</dd></div>
-            <div className="flex justify-between gap-3 border-t border-slate-200 pt-1 font-extrabold text-slate-900"><dt>Total</dt><dd>{peso(promo.totalCentavos)}</dd></div>
-          </dl>
-          <button type="button" onClick={() => { setPromo(null); setPromoMsg(''); }} className="text-xs font-bold text-slate-700 underline cursor-pointer">Remove promo code</button></>
+          <button type="button" onClick={() => { setPromo(null); setPromoMsg(''); }} className="min-h-11 text-xs font-bold text-slate-700 underline cursor-pointer">Remove promo code</button>
         ) : (
           <Field label="Promo code (optional)">
             <div className="flex gap-2">
@@ -137,10 +146,13 @@ export default function CheckoutStep({ draftToken, designSlug, pkg, isPromo, ema
       <div ref={turnstile.ref} className="min-h-[65px]" />
       {turnstile.error && <p role="alert" className="text-xs text-red-600">{turnstile.error}</p>}
       {error && <Alert>{error}</Alert>}
+      <section aria-labelledby="ed-next" className="space-y-2">
+        <h3 id="ed-next" className="text-base font-extrabold text-slate-900 font-display">What happens next</h3>
+        <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{whatHappensNext(pkg.kind, isPromo).map((x) => <li key={x}>{x}</li>)}</ol>
+      </section>
       <button type="submit" disabled={paying} className={`w-full inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-bold uppercase tracking-wider font-display text-white shadow-lg cursor-pointer disabled:opacity-60 ${btn}`}>
         {paying ? 'Placing order…' : `Place order · ${peso(total)}`}
       </button>
-      <p className="text-[11px] text-slate-600 text-center">Next you'll see our payment QR code. Scan it with GCash, Maya or any bank app that supports QR Ph, then upload your receipt; we confirm your payment before starting your {isPromo ? 'promo page' : 'invitation'}.</p>
     </form>
   );
 }

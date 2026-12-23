@@ -543,7 +543,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
         <div className="min-w-0 bg-white lg:rounded-3xl lg:border lg:border-slate-200 p-5 sm:p-8 space-y-6">
           {stage !== 'live' && (
             <div className="space-y-3">
-              {draftStage && design && (
+              {draftStage && design && cur.id !== 'checkout' && (
                 <Link href={`/designs/${encodeURIComponent(design.slug)}`} className="inline-flex min-h-11 items-center text-sm font-bold text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to design</Link>
               )}
               <h1 className="text-2xl font-extrabold text-slate-900 font-display">{draftStage ? design!.name : d.title || d.design.name}</h1>
@@ -586,7 +586,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           {notice && <Alert>{notice}</Alert>}
 
           {cur.id === 'checkout' && authRef.current && (
-            <CheckoutStep draftToken={draftToken} designSlug={design!.slug} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={autosave.flush}
+            <CheckoutStep draftToken={draftToken} designSlug={design!.slug} designName={design!.name} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={autosave.flush}
               onBack={() => show(idx - 1)} onRefused={open}
               onOrdered={() => { if (slug) remember(slug, null); remember(design!.slug, null); track('begin_checkout', design!, pkg!.priceCentavos); }} />
           )}
