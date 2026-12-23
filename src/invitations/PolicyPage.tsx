@@ -136,7 +136,7 @@ function pages(company: string, email: string): Record<PolicyKind, { title: stri
         <h2>How long we keep it</h2>
         <ul>
           <li><strong>Invitation details, photos and guest RSVPs:</strong> deleted 6 months after the event date for Standard invitations and 12 months after it for Premium invitations, including refunded invitations. Only the names (and, for birthdays, the age) shown on the "this celebration has passed" page are kept.</li>
-          <li><strong>Unordered drafts:</strong> an invitation you started but did not order is deleted, with its photos, after 14 days without changes.</li>
+          <li><strong>Unordered drafts:</strong> an invitation you started but did not order is deleted, with its photos, after 14 days without changes. If you ask us to email you a link to it, we may send one reminder a day after your last change.</li>
           <li><strong>Guest lists (names and seats):</strong> deleted with the invitation's details, as above.</li>
           <li><strong>Attire photos, guest photos, cash-gift details, wish list reservations and check-in records:</strong> deleted with the invitation's details, as above, and earlier if the couple deletes them. The door-phone key stops working then too.</li>
           <li><strong>IP addresses kept for abuse prevention:</strong> deleted after 30 days.</li>

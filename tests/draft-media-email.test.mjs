@@ -6,6 +6,7 @@ import { makeD1, makeR2 } from './helpers/d1.mjs';
 import { bundle } from './helpers/bundle.mjs';
 
 const { onRequest } = await bundle('functions/api/invitations/[[path]].ts');
+const { openLink } = await bundle('server/draft-reminders.ts');
 
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const TOKEN = 'draft-token';
@@ -32,7 +33,7 @@ const call = (path, { token = TOKEN, body } = {}) => onRequest({
   request: new Request('https://shop.test/api/invitations/manage' + path, {
     method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: token ? { 'X-Manage-Token': token } : {},
   }),
-  env: { DB: db, PHOTOS: r2 }, waitUntil() {},
+  env: { DB: db, PHOTOS: r2, JWT_SECRET: 'test-secret' }, waitUntil() {},
 });
 const send = (email = 'me@example.test') => call('/draft-email', { body: { email } });
 const mail = () => globalThis.SMTP_SENT.join('');
@@ -55,6 +56,7 @@ test('the link is emailed once per 10 minutes and pre-fills draftEmail', async (
   assert.match(mail(), /RCPT TO:<me@example\.test>/);
   assert.ok(mail().includes(`https://shop.test/edit#${TOKEN}`));
   assert.equal((await (await call('')).json()).draftEmail, 'me@example.test');
+  assert.equal(await openLink(row().draft_link_sealed, 'test-secret'), TOKEN, 'kept sealed for the one reminder');
 
   assert.equal((await send('else@example.test')).status, 429);
   assert.equal(row().draft_email, 'me@example.test');

@@ -30,6 +30,7 @@ interface Env {
   DB: D1Database;
   PHOTOS: R2Bucket;
   TURNSTILE_SECRET_KEY?: string;
+  JWT_SECRET?: string;
   PAYMONGO_SECRET_KEY?: string; // only when payment_settings.provider is 'paymongo'
 }
 
@@ -141,7 +142,7 @@ async function dispatch(context: EventContext<Env, any, any>): Promise<Response>
     }
     if (route === 'POST /api/invitations/manage/draft-email') {
       const inv = await findManagedInvitation(env.DB, request);
-      return inv ? await sendDraftEmail(env.DB, request, inv) : NOT_FOUND();
+      return inv ? await sendDraftEmail(env.DB, request, inv, env.JWT_SECRET) : NOT_FOUND();
     }
 
     const guestSlug = route.match(/^GET \/api\/invitations\/i\/([^/]+)$/)?.[1];

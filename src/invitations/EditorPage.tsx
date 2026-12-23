@@ -617,7 +617,7 @@ function EmailLink({ api, initial }: { api: (path: string, init?: RequestInit) =
   }
   return (
     <form onSubmit={send} className="space-y-3 border-t border-slate-200 pt-6">
-      <Field label="Email me a link to continue (optional)" hint="Finish on another device. Unordered drafts are deleted after 14 days without changes.">
+      <Field label="Email me a link to continue (optional)" hint="Finish on another device. We may send one reminder a day later. Unordered drafts are deleted after 14 days without changes.">
         <div className="flex gap-2">
           <input className={inputCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="submit" disabled={busy} className="shrink-0 px-5 rounded-full border border-slate-300 text-xs font-bold uppercase tracking-wider text-slate-800 hover:bg-slate-100 disabled:opacity-60 cursor-pointer">{busy ? 'Sending…' : 'Send'}</button>

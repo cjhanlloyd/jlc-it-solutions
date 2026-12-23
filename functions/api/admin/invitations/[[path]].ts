@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { runCleanup } from '../../../../server/cleanup';
 import { sendReviewRequests } from '../../../../server/review-requests';
+import { sendDraftReminders } from '../../../../server/draft-reminders';
 import { verifyAdminToken } from '../../../../server/crypto';
 import { listGuestPhotos, mediaPreview, moderateGuestPhotos } from '../../../../server/guest-photos';
 import { can } from '../../../../server/permissions';
@@ -64,6 +65,11 @@ async function overview(request: Request, env: Env, money: boolean): Promise<Res
     await sendReviewRequests(env.DB, request, new Date());
   } catch (e) {
     console.error('review requests failed:', e instanceof Error ? e.message : e); // e.g. migration 0023 not run yet
+  }
+  try {
+    await sendDraftReminders(env.DB, request, new Date(), env.JWT_SECRET);
+  } catch (e) {
+    console.error('draft reminders failed:', e instanceof Error ? e.message : e); // e.g. migration 0026 not run yet
   }
   // Orders live in the admin portal (/api/admin/orders); only the paid totals stay here
   const [invitations, totals] = await Promise.all([

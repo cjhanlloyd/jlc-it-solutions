@@ -1,10 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 // "Email me a link": sends a draft's own edit link to the address the customer types. One per draft per 10 minutes.
 import { EMAIL_RE, sendSmtpEmail } from './email';
+import { sealLink } from './draft-reminders';
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 
-export async function sendDraftEmail(db: D1Database, request: Request, inv: any): Promise<Response> {
+export async function sendDraftEmail(db: D1Database, request: Request, inv: any, secret?: string): Promise<Response> {
   if (inv.stage !== 'draft') return json({ error: 'This invitation is no longer a draft.' }, 409);
   const body: any = (await request.json().catch(() => null)) || {};
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -32,5 +33,7 @@ export async function sendDraftEmail(db: D1Database, request: Request, inv: any)
     await db.prepare('UPDATE invitations SET draft_emailed_at = ? WHERE id = ?').bind(inv.draft_emailed_at ?? null, inv.id).run();
     throw e;
   }
+  // Kept sealed for the one "still saved" reminder (server/draft-reminders.ts), which clears it
+  if (secret) await db.prepare('UPDATE invitations SET draft_link_sealed = ? WHERE id = ?').bind(await sealLink(request.headers.get('X-Manage-Token') ?? '', secret), inv.id).run();
   return json({ ok: true });
 }
