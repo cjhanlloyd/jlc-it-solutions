@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 // Customer emails for QR payment orders. Fire-and-forget: never throws, no-op when SMTP is disabled.
-import { CUSTOMER_MESSAGE, STATUS_LABEL, type OrderStatus } from '../shared/order-status';
+import { CUSTOMER_MESSAGE, CUSTOMER_STATUS_LABEL, STATUS_LABEL, type OrderStatus } from '../shared/order-status';
 import { sendSmtpEmail } from './email';
 import { occasionOf } from '../shared/occasions';
 import { tierOf } from '../shared/tiers';
@@ -43,7 +43,7 @@ export async function notify(db: D1Database, request: Request, orderId: number, 
     // "Key: value" lines: the HTML builder renders them as a table and keeps every URL
     const lines = [
       `Order reference: ${o.reference}`,
-      `Status: ${STATUS_LABEL[o.status as OrderStatus] ?? o.status}`,
+      `Status: ${CUSTOMER_STATUS_LABEL[o.status as OrderStatus] ?? o.status}`,
       o.design_name && `Design: ${o.design_name}`,
       `Package: ${o.package_name ?? 'Standard'}`,
       o.promo_code && `Promo code: ${o.promo_code}`,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATUSES, STATUS_LABEL, CUSTOMER_MESSAGE, canTransition, isFinal, PAID_STATUSES } from '../shared/order-status.ts';
+import { STATUSES, STATUS_LABEL, CUSTOMER_STATUS_LABEL, CUSTOMER_MESSAGE, canTransition, isFinal, PAID_STATUSES } from '../shared/order-status.ts';
 
 test('allowed and forbidden transitions', () => {
   assert.equal(canTransition('pending_payment', 'payment_verification'), true);
@@ -34,4 +34,9 @@ test('labels, messages, paid set', () => {
     assert.ok(!/paymongo/i.test(CUSTOMER_MESSAGE[s]));
   }
   assert.deepEqual([...PAID_STATUSES], ['payment_confirmed', 'in_production', 'for_review', 'revision_requested', 'completed', 'delivered']);
+});
+
+test('customers get plain status words', () => {
+  for (const s of STATUSES) assert.ok(CUSTOMER_STATUS_LABEL[s]);
+  for (const s of ['pending_payment', 'payment_verification', 'delivered']) assert.notEqual(CUSTOMER_STATUS_LABEL[s], STATUS_LABEL[s]);
 });

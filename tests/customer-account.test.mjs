@@ -114,7 +114,7 @@ test('account: lists only that email orders, newest first; live has a slug, pend
   assert.deepEqual(data.orders.map((o) => o.reference), ['JLC-2', 'JLC-1']);
   const [pending, liveOrder] = data.orders;
   assert.equal(liveOrder.slug, 'maria-1'); assert.equal(liveOrder.live, true);
-  assert.equal(liveOrder.statusLabel, 'Delivered'); assert.equal(liveOrder.tier, 'premium');
+  assert.equal(liveOrder.statusLabel, 'Live'); assert.equal(liveOrder.tier, 'premium');
   assert.equal(liveOrder.designName, 'Classic Elegance'); assert.equal(liveOrder.eventDate, '2027-06-12');
   assert.equal(liveOrder.invitationId, 1); assert.ok(liveOrder.title);
   assert.ok(!('slug' in pending) && !('live' in pending));

@@ -107,7 +107,8 @@ test('GET order with the tracking token → payment block; wrong, other or forei
   const o = await res.json();
   assert.equal(o.reference, a.reference);
   assert.equal(o.status, 'pending_payment');
-  assert.equal(o.statusLabel, 'Pending Payment');
+  assert.equal(o.statusLabel, 'Waiting for your payment');
+  assert.equal(o.events[0].label, 'Waiting for your payment');
   assert.equal(o.title, 'Maria & Juan');
   assert.equal(o.designName, 'Classic Elegance');
   assert.equal(o.amountCentavos, 99900);

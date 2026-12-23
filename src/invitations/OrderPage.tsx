@@ -103,7 +103,7 @@ export default function OrderPage({ reference }: { reference: string }) {
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-extrabold text-slate-900 font-display">Your order</h1>
-            <StatusPill status={order.status} />
+            <StatusPill status={order.status} label={order.statusLabel} />
           </div>
           <p className="text-sm text-slate-700">{order.message}</p>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">

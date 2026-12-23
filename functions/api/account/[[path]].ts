@@ -3,7 +3,7 @@ import { randomToken, sha256 } from '../../../server/crypto';
 import { customerFromToken } from '../../../server/customer-session';
 import { EMAIL_RE, sendSmtpEmail } from '../../../server/email';
 import { turnstileError } from '../../../server/turnstile';
-import { STATUS_LABEL, type OrderStatus } from '../../../shared/order-status';
+import { CUSTOMER_STATUS_LABEL, type OrderStatus } from '../../../shared/order-status';
 import { occasionOf } from '../../../shared/occasions';
 import { tierOf } from '../../../shared/tiers';
 import { validateReview } from '../../../shared/reviews';
@@ -125,7 +125,7 @@ async function account(request: Request, env: Env): Promise<Response> {
     try { title = occasionOf(r.product_type)?.title(details) ?? ''; } catch { /* purged details */ }
     const live = r.status === 'delivered' && r.inv_status === 'live';
     return {
-      reference: r.reference, status: r.status, statusLabel: STATUS_LABEL[r.status as OrderStatus] ?? r.status, createdAt: r.created_at,
+      reference: r.reference, status: r.status, statusLabel: CUSTOMER_STATUS_LABEL[r.status as OrderStatus] ?? r.status, createdAt: r.created_at,
       amountCentavos: r.amount_centavos, packageName: r.package_name, tier: tierOf(r), designName: r.design_name, productType: r.product_type,
       title, eventDate: details.eventDate ?? r.event_date ?? null, invitationId: r.inv_id ?? null,
       ...(live ? { slug: r.slug, live: true } : {}),

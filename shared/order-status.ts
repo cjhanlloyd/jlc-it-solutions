@@ -21,6 +21,20 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   refunded: 'Refunded',
 };
 
+// What customers see; admin screens keep STATUS_LABEL
+export const CUSTOMER_STATUS_LABEL: Record<OrderStatus, string> = {
+  pending_payment: 'Waiting for your payment',
+  payment_verification: 'Checking your payment',
+  payment_confirmed: 'Payment confirmed',
+  in_production: 'Getting your invitation ready',
+  for_review: 'Final check',
+  revision_requested: 'Making your changes',
+  completed: 'Ready',
+  delivered: 'Live',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+
 export const CUSTOMER_MESSAGE: Record<OrderStatus, string> = {
   pending_payment: 'Please scan our payment QR code with your preferred payment app and upload your receipt to confirm your order.',
   payment_verification: 'We received your payment receipt and are checking your payment.',

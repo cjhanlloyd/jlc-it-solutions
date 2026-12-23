@@ -12,7 +12,7 @@ import { SECURITY_HEADERS } from '../../../server/security-headers';
 import { turnstileError } from '../../../server/turnstile';
 import { LIMITS } from '../../../shared/invitation-fields';
 import { occasionOf } from '../../../shared/occasions';
-import { CUSTOMER_MESSAGE, CUSTOMER_MESSAGE_CUSTOM, STATUS_LABEL, type OrderStatus } from '../../../shared/order-status';
+import { CUSTOMER_MESSAGE, CUSTOMER_MESSAGE_CUSTOM, CUSTOMER_STATUS_LABEL, type OrderStatus } from '../../../shared/order-status';
 
 interface Env {
   DB: D1Database;
@@ -80,11 +80,11 @@ async function view(context: EventContext<Env, any, any>, order: any): Promise<R
     ? await env.DB.prepare("SELECT note FROM payments WHERE order_id = ? AND status = 'rejected' ORDER BY id DESC LIMIT 1").bind(order.id).first<any>()
     : null;
   return json({
-    reference: order.reference, status, statusLabel: STATUS_LABEL[status] ?? status, message: (order.package_kind === 'custom' ? CUSTOMER_MESSAGE_CUSTOM[status] : undefined) ?? CUSTOMER_MESSAGE[status] ?? '',
+    reference: order.reference, status, statusLabel: CUSTOMER_STATUS_LABEL[status] ?? status, message: (order.package_kind === 'custom' ? CUSTOMER_MESSAGE_CUSTOM[status] : undefined) ?? CUSTOMER_MESSAGE[status] ?? '',
     packageKind: order.package_kind ?? 'template',
     title: occasionOf(order.product_type)?.title(parse(order.details, {})) ?? '', designName: order.design_name ?? '', packageName: order.package_name ?? 'Standard',
     amountCentavos: order.amount_centavos, promoCode: order.promo_code ?? null, discountCentavos: order.promo_code ? order.discount_centavos : 0, subtotalCentavos: order.amount_centavos + (order.promo_code ? order.discount_centavos : 0), deadline: order.payment_deadline, createdAt: sqlUtcToIso(order.created_at),
-    events: (events || []).map((e) => ({ at: e.at, label: e.kind === 'status' ? STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status : 'Update', note: e.note })),
+    events: (events || []).map((e) => ({ at: e.at, label: e.kind === 'status' ? CUSTOMER_STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status : 'Update', note: e.note })),
     payment: status === 'pending_payment'
       ? paymentInstructions(await loadPaymentSettings(env.DB), { reference: order.reference, amountCentavos: order.amount_centavos, paymentDeadline: order.payment_deadline })
       : null,

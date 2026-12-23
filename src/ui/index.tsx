@@ -61,12 +61,13 @@ const STATUS_GROUP: Record<OrderStatus, keyof typeof GROUP> = {
   cancelled: 'stopped', refunded: 'refunded',
 };
 
-export function StatusPill({ status }: { status: string }) {
+// `label` overrides the admin wording (the customer order page passes its own)
+export function StatusPill({ status, label }: { status: string; label?: string }) {
   const known = Object.prototype.hasOwnProperty.call(STATUS_GROUP, status);
   const s = status as OrderStatus;
   return (
     <span className={cx('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', known ? GROUP[STATUS_GROUP[s]] : GROUP.stopped)}>
-      {known ? STATUS_LABEL[s] : status}
+      {label ?? (known ? STATUS_LABEL[s] : status)}
     </span>
   );
 }

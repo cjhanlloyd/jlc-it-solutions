@@ -231,6 +231,7 @@ test('placed email carries reference, amount and the tracking link', async () =>
   assert.ok(s.includes('PHP 1,500.00'));
   assert.match(s, /Package[^]*Standard/); // legacy NULL package_name
   assert.ok(s.includes('https://jlc.example/order/JLC-ABCDEF#tok123'));
+  assert.match(s, /Status[^]*?Waiting for your payment/);
   assert.ok(!/paymongo/i.test(s));
 });
 
