@@ -22,7 +22,7 @@ export function DebutForm({ draft, onChange, lockNames = false }: { draft: Debut
     <div className="space-y-6">
       <Section title="The debutante">
         <Field label="Name *">
-          <input className={inputCls} value={draft.debutante} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ debutante: e.target.value })} placeholder="e.g. Ana Reyes" />
+          <input id="f-debutante" className={inputCls} value={draft.debutante} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ debutante: e.target.value })} placeholder="e.g. Ana Reyes" />
         </Field>
         {line('headline', 'Headline', 'e.g. A night to remember')}
         {line('theme', 'Theme', 'e.g. Enchanted Garden')}
@@ -38,7 +38,7 @@ export function DebutForm({ draft, onChange, lockNames = false }: { draft: Debut
       <Section title="When">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Debut date *">
-            <input className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
+            <input id="f-eventDate" className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
           </Field>
           <Field label="Start time">
             <input className={inputCls} type="time" value={draft.eventTime} onChange={(e) => set({ eventTime: e.target.value })} />
@@ -48,7 +48,7 @@ export function DebutForm({ draft, onChange, lockNames = false }: { draft: Debut
 
       <Section title="Venue">
         <Field label="Venue name *">
-          <input className={inputCls} value={draft.venue.name} maxLength={LIMITS.venueName} required onChange={(e) => setVenue({ name: e.target.value })} placeholder="e.g. The Rose Ballroom" />
+          <input id="f-venue-name" className={inputCls} value={draft.venue.name} maxLength={LIMITS.venueName} required onChange={(e) => setVenue({ name: e.target.value })} placeholder="e.g. The Rose Ballroom" />
         </Field>
         <Field label="Address">
           <input className={inputCls} value={draft.venue.address} maxLength={LIMITS.address} onChange={(e) => setVenue({ address: e.target.value })} />

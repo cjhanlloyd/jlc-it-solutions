@@ -18,7 +18,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
   const set = (patch: Partial<PromoDraft>) => onChange({ ...draft, ...patch });
   const text = (k: 'headline' | 'phone' | 'address', label: string, extra: { max: number; placeholder?: string; req?: boolean; type?: string }) => (
     <Field label={label + (extra.req ? ' *' : '')}>
-      <input className={inputCls} type={extra.type} value={draft[k]} maxLength={extra.max} required={extra.req} onChange={(e) => set({ [k]: e.target.value })} placeholder={extra.placeholder} />
+      <input id={`f-${k}`} className={inputCls} type={extra.type} value={draft[k]} maxLength={extra.max} required={extra.req} onChange={(e) => set({ [k]: e.target.value })} placeholder={extra.placeholder} />
     </Field>
   );
   const link = (k: 'messengerUrl' | 'mapUrl' | 'facebook' | 'instagram' | 'tiktok' | 'website', label: string, hint?: string) => (
@@ -37,7 +37,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
     <div className="space-y-6">
       <Section title="Business">
         <Field label="Business name *">
-          <input className={inputCls} value={draft.businessName} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ businessName: e.target.value })} placeholder="e.g. Kusina ni Ana" />
+          <input id="f-businessName" className={inputCls} value={draft.businessName} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ businessName: e.target.value })} placeholder="e.g. Kusina ni Ana" />
         </Field>
         <p className="text-xs text-slate-600">Please double-check the spelling: the business name can't be changed after payment.</p>
         {onLogo && <GiftQrField value={logo} onChange={onLogo} copy={LOGO} />}
@@ -57,7 +57,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
         </Field>
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Promo ends on *" hint={`Today up to ${maxDays} days from today.`}>
-            <input className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
+            <input id="f-eventDate" className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
           </Field>
           <Field label="Ends at">
             <input className={inputCls} type="time" value={draft.eventTime} onChange={(e) => set({ eventTime: e.target.value })} />

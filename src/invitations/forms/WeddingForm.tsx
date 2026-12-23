@@ -29,7 +29,7 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
   const venueFields = (k: 'ceremony' | 'reception', label: string) => (
     <>
       <Field label={`${label} venue name${k === 'ceremony' ? ' *' : ''}`} error={k === 'reception' && receptionNeedsName(draft) ? 'Please add the reception venue name, or clear the reception fields.' : undefined}>
-        <input className={inputCls} value={draft[k].name} maxLength={LIMITS.venueName} required={k === 'ceremony'} onChange={(e) => setVenue(k, { name: e.target.value })} placeholder={k === 'ceremony' ? 'e.g. San Agustin Church' : 'e.g. The Manila Hotel'} />
+        <input id={`f-${k}-name`} className={inputCls} value={draft[k].name} maxLength={LIMITS.venueName} required={k === 'ceremony'} onChange={(e) => setVenue(k, { name: e.target.value })} placeholder={k === 'ceremony' ? 'e.g. San Agustin Church' : 'e.g. The Manila Hotel'} />
       </Field>
       <Field label="Address">
         <input className={inputCls} value={draft[k].address} maxLength={LIMITS.address} onChange={(e) => setVenue(k, { address: e.target.value })} />
@@ -46,7 +46,7 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
         <div className="grid sm:grid-cols-2 gap-4">
           {(['partner1', 'partner2'] as const).map((k, i) => (
             <div key={k}><Field label={`Partner ${i + 1} name *`}>
-              <input className={inputCls} value={draft[k]} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ [k]: e.target.value })} placeholder={i ? 'e.g. Juan' : 'e.g. Maria'} />
+              <input id={`f-${k}`} className={inputCls} value={draft[k]} maxLength={LIMITS.name} required disabled={lockNames} onChange={(e) => set({ [k]: e.target.value })} placeholder={i ? 'e.g. Juan' : 'e.g. Maria'} />
             </Field></div>
           ))}
         </div>
@@ -58,7 +58,7 @@ export function DetailsForm({ draft, onChange, lockNames = false }: { draft: Dra
       <Section title="When">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Wedding date *">
-            <input className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
+            <input id="f-eventDate" className={inputCls} type="date" value={draft.eventDate} required min={new Date().toISOString().slice(0, 10) /* UTC, like the server check */} onChange={(e) => set({ eventDate: e.target.value })} />
           </Field>
           <Field label="Start time">
             <input className={inputCls} type="time" value={draft.eventTime} onChange={(e) => set({ eventTime: e.target.value })} />
