@@ -228,9 +228,9 @@ function PaymentCard({ order, payment, token, now, reload, setNotice }: {
           <p className="font-semibold text-slate-900">Save the QR code</p>
           <img src={payment.qrUrl} alt="Payment QR code" className="w-full max-w-[240px] rounded-xl border border-slate-200 bg-white" />
           <a download="jlc-payment-qr.png" href={payment.qrUrl} className="inline-flex min-h-11 w-full max-w-[240px] items-center justify-center gap-2 rounded-control bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">
-            <Download className="h-4 w-4" aria-hidden="true" /> Save QR to Photos
+            <Download className="h-4 w-4" aria-hidden="true" /> Save QR code
           </a>
-          <p className="text-[13px] text-slate-600">On iPhone you can also press and hold the QR.</p>
+          <p className="text-[13px] text-slate-600">On iPhone, press and hold the QR, then tap Save to Photos.</p>
         </li>
         <li>Open GCash or Maya, choose <strong>Pay QR / Scan QR</strong>, then <strong>Upload from gallery</strong>.</li>
         <li className="space-y-1">
