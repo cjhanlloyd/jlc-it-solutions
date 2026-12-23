@@ -132,25 +132,33 @@ async function receipt(context: EventContext<Env, any, any>, order: any): Promis
   const body: any = await request.json().catch(() => ({}));
   const ref = body.customerReference ?? '';
   if (typeof ref !== 'string' || ref.trim().length > LIMITS.paymentRef) return json({ error: `The GCash reference number is too long (max ${LIMITS.paymentRef}).` }, 400);
-  const img = decodeImage(body.image, LIMITS.receiptBytes);
+  // Paid on Raket.ph: the buyer gives their Raket order number instead of a receipt image; the team matches it against Raket sales.
+  let raket: string | null = null;
+  if (body.raketOrder !== undefined) {
+    raket = typeof body.raketOrder === 'string' ? body.raketOrder.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9#-]{3,40}$/.test(raket)) return json({ error: 'Enter your Raket order number as shown on your Raket receipt.' }, 400);
+    const used = await env.DB.prepare('SELECT 1 FROM payments WHERE customer_reference = ?').bind(`Raket ${raket}`).first();
+    if (used) return json({ error: 'This Raket order number was already used. Message us if this is a mistake.' }, 409);
+  }
+  const img = raket ? null : decodeImage(body.image, LIMITS.receiptBytes);
   if (img === 'size') return json({ error: 'The receipt image is too large (max 5 MB).' }, 400);
   if (img === 'type') return json({ error: 'The receipt must be a JPEG, PNG or WebP image.' }, 400);
 
-  const key = `receipts/${order.id}/${now.getTime()}-${crypto.randomUUID().slice(0, 8)}.${img.ext}`;
-  await env.PHOTOS.put(key, img.bytes, { httpMetadata: { contentType: `image/${img.type}` } });
+  const key = img ? `receipts/${order.id}/${now.getTime()}-${crypto.randomUUID().slice(0, 8)}.${img.ext}` : null;
+  if (img && key) await env.PHOTOS.put(key, img.bytes, { httpMetadata: { contentType: `image/${img.type}` } });
   const at = now.toISOString();
   let moved = false;
   try {
     // One transaction: the order moves only if still pending and before its deadline, and the payment row only if it moved
     const [upd] = await env.DB.batch([
-      ...move(env.DB, order.id, 'pending_payment', 'payment_verification', { actor: 'customer', note: 'GCash receipt uploaded' }, at,
+      ...move(env.DB, order.id, 'pending_payment', 'payment_verification', { actor: 'customer', note: raket ? 'Raket order number given' : 'GCash receipt uploaded' }, at,
         ' AND (payment_deadline IS NULL OR payment_deadline >= ?5)', [at]),
       env.DB.prepare("INSERT INTO payments (order_id, provider, amount_centavos, status, customer_reference, receipt_key, submitted_at) SELECT ?, ?, ?, 'submitted', ?, ?, ? WHERE changes() = 1")
-        .bind(order.id, order.provider, order.amount_centavos, ref.trim() || null, key, at),
+        .bind(order.id, order.provider, order.amount_centavos, raket ? `Raket ${raket}` : ref.trim() || null, key, at),
     ]);
     moved = upd.meta.changes > 0;
   } finally {
-    if (!moved) await env.PHOTOS.delete(key);
+    if (!moved && key) await env.PHOTOS.delete(key);
   }
   if (!moved) return json({ error: 'This order is no longer waiting for payment. Reload the page.' }, 409);
   context.waitUntil(notify(env.DB, request, order.id, 'receipt'));

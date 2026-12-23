@@ -46,6 +46,7 @@ const ReviewsPage = React.lazy(() => import('./site/ReviewsPage.tsx'));
 const CheckinPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.CheckinPage })));
 const PassPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.PassPage })));
 const PolicyPage = React.lazy(() => import('./invitations/PolicyPage.tsx'));
+const RaketPage = React.lazy(() => import('./site/RaketPage.tsx'));
 import { go, Link } from './invitations/kit.tsx';
 import { routeFor, metaFor, withSearch, type Route } from './site/routes.ts';
 
@@ -214,6 +215,8 @@ export default function App() {
         return <React.Fragment key={r.key}><OccasionPage occasion={r.key} /></React.Fragment>;
       case 'guides':
         return <GuidesIndex />;
+      case 'raket':
+        return <RaketPage />;
       case 'guide':
         return <React.Fragment key={r.slug}><GuidePage slug={r.slug} /></React.Fragment>;
       case 'design':

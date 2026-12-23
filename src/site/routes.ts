@@ -5,7 +5,7 @@ export type Route =
   | { page: 'home' } | { page: 'designs' } | { page: 'promoPages' } | { page: 'design'; slug: string } | { page: 'customise'; slug: string }
   | { page: 'services' } | { page: 'about' } | { page: 'contact' }
   | { page: 'order'; ref: string } | { page: 'track' } | { page: 'manage' } | { page: 'edit' } | { page: 'account' } | { page: 'reviews' } | { page: 'policy'; kind: PolicyKind }
-  | { page: 'checkin' } | { page: 'pass'; code: string }
+  | { page: 'checkin' } | { page: 'pass'; code: string } | { page: 'raket' }
   | { page: 'occasion'; key: OccasionKey } | { page: 'guides' } | { page: 'guide'; slug: string }
   | { page: 'notFound' };
 
@@ -46,6 +46,7 @@ export const PAGE_META: Record<Route['page'], { title: string; description: stri
   pass: { title: 'Entry Pass' + SITE, description: 'A guest entry pass for an event.' },
   policy: { title: 'Policies' + SITE, description: 'Terms of service, refund policy and privacy policy of JLC Solutions.' },
   occasion: { title: 'Digital Invitations' + SITE, description: 'Digital invitations with RSVP you personalise, pay for with GCash or Maya and share with one link.' },
+  raket: { title: 'Set Up Your Raket Purchase' + SITE, description: 'Bought a JLC Solutions digital invitation on Raket.ph? Choose your design and set it up here.' },
   guides: { title: 'Invitation Guides and Wording Samples' + SITE, description: 'Free guides for Filipino celebrations: invitation wording samples in English and Tagalog for weddings, debuts and birthdays.' },
   guide: { title: 'Invitation Guide' + SITE, description: 'A guide to wording and sending your digital invitation.' },
   notFound: { title: 'Page Not Found' + SITE, description: 'This page could not be found. Browse our invitation designs or go to the homepage.' },
@@ -59,7 +60,7 @@ const LEGACY_TABS: Record<string, string> = {
 const STATIC: Record<string, Route> = {
   designs: { page: 'designs' }, 'promo-pages': { page: 'promoPages' }, services: { page: 'services' }, about: { page: 'about' }, contact: { page: 'contact' },
   track: { page: 'track' }, checkin: { page: 'checkin' }, manage: { page: 'manage' }, edit: { page: 'edit' }, account: { page: 'account' }, reviews: { page: 'reviews' },
-  guides: { page: 'guides' },
+  guides: { page: 'guides' }, raket: { page: 'raket' },
   'wedding-invitations': { page: 'occasion', key: 'wedding' }, 'debut-invitations': { page: 'occasion', key: 'debut' }, 'birthday-invitations': { page: 'occasion', key: 'birthday' },
   terms: { page: 'policy', kind: 'terms' }, 'refund-policy': { page: 'policy', kind: 'refund-policy' }, privacy: { page: 'policy', kind: 'privacy' },
 };
