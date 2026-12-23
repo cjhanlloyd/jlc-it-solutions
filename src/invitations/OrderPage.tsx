@@ -10,6 +10,7 @@ import { Alert, Link, peso } from './kit';
 import { timeLeft } from './countdown';
 import { LookupForm, orderKey } from './TrackPage';
 import { clearOrder, paidForStudio } from './studio/media-store';
+import { whatHappensNext } from './editor/next-steps';
 
 type Order = {
   reference: string; status: string; statusLabel: string; message: string; title: string; designName: string;
@@ -123,6 +124,14 @@ export default function OrderPage({ reference }: { reference: string }) {
         </Card>
 
         {order.payment && <PaymentCard order={order} payment={order.payment} token={token} now={now} reload={load} setNotice={setNotice} />}
+
+        {['pending_payment', 'payment_verification'].includes(order.status) && (
+          <Card className="space-y-2">
+            <h2 className="text-base font-extrabold text-slate-900 font-display">What happens next</h2>
+            {/* shortcut: the order view has no product type, so a promo page reads "invitation"; send it from the server to fix */}
+            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{whatHappensNext(order.packageKind ?? 'template', false).map((x) => <li key={x}>{x}</li>)}</ol>
+          </Card>
+        )}
 
         {!['delivered', 'cancelled', 'refunded'].includes(order.status) && (
           <Card className="space-y-2">

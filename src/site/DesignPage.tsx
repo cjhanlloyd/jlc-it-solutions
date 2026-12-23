@@ -201,7 +201,7 @@ export default function DesignPage({ slug }: { slug: string }) {
                 </p>
               </>
             )}
-            {!custom && <p className="mt-3 text-sm text-ink/80">Add your details next and see your invitation update as you type.</p>}
+            {!custom && <p className="mt-3 text-sm text-ink/80">Add your details next. You can preview your invitation any time before you pay.</p>}
           </div>
         </section>
       </div>
