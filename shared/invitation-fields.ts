@@ -54,6 +54,16 @@ export function venue(v: unknown, label: string, required: boolean): Venue {
   return { name: str(o.name, `${label} name`, LIMITS.venueName, required), address: str(o.address, `${label} address`, LIMITS.address), mapUrl };
 }
 
+// For display: an address that only repeats the venue name (typed into both boxes) is not printed twice.
+export function shownVenues<T extends Record<string, unknown>>(d: T): T {
+  const out: Record<string, unknown> = { ...d };
+  for (const k of ['ceremony', 'reception', 'venue']) {
+    const v = d[k] as Venue | undefined;
+    if (v?.address && v.address.trim().toLowerCase() === v.name?.trim().toLowerCase()) out[k] = { ...v, address: '' };
+  }
+  return out as T;
+}
+
 export function schedule(input: unknown): { time: string; label: string }[] {
   const sched = input ?? [];
   if (!Array.isArray(sched)) fail('Schedule must be a list');

@@ -1,7 +1,7 @@
 // Shared invitation field rules, used by both the Pages Functions and the React frontend.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateRsvp, makeSlug, LIMITS } from '../shared/invitation-fields.ts';
+import { validateRsvp, makeSlug, LIMITS, shownVenues } from '../shared/invitation-fields.ts';
 import { validateDetails, lockedFieldsChanged } from '../shared/occasions/wedding.ts';
 import { promo } from '../shared/occasions/promo.ts';
 import { LAYOUT_KEYS } from '../shared/occasions/index.ts';
@@ -104,4 +104,16 @@ test('promo buttons include discover and claim', () => {
   const bad = ok('buy');
   assert.equal(bad.ok, false);
   assert.ok(bad.error.includes('order, reserve, shop, inquire, contact, discover, claim'));
+});
+
+test('shownVenues: an address that only repeats the venue name is not printed again; real addresses stay', () => {
+  const church = { name: 'Malay Parish Church', address: ' malay parish church ', mapUrl: '' };
+  const hall = { name: 'Casa Hacienda', address: 'Talisay, Cebu', mapUrl: '' };
+  const d = shownVenues({ partner1: 'Ana', ceremony: church, reception: hall });
+  assert.equal(d.ceremony.address, '');
+  assert.equal(d.ceremony.name, 'Malay Parish Church');
+  assert.deepEqual(d.reception, hall);
+  assert.equal(d.partner1, 'Ana');
+  assert.equal(shownVenues({ venue: { ...church } }).venue.address, '');
+  assert.deepEqual(shownVenues({ headline: 'Sale', address: 'Cebu' }), { headline: 'Sale', address: 'Cebu' });
 });
