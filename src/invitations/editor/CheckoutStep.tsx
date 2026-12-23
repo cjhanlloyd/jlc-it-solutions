@@ -137,9 +137,9 @@ export default function CheckoutStep({ draftToken, designSlug, designName, pkg, 
       <label className="flex items-start gap-3 text-sm text-slate-700">
         <input type="checkbox" className="mt-1 h-4 w-4" checked={terms} onChange={(e) => setTerms(e.target.checked)} required />
         <span>
-          I agree to the <a className="inline-block py-3 underline font-semibold" href="/terms" target="_blank" rel="noopener">Terms</a>,{' '}
-          <a className="inline-block py-3 underline font-semibold" href="/refund-policy" target="_blank" rel="noopener">Refund Policy</a> and{' '}
-          <a className="inline-block py-3 underline font-semibold" href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>
+          I agree to the <a className="inline-block -my-3 py-3 underline font-semibold" href="/terms" target="_blank" rel="noopener">Terms</a>,{' '}
+          <a className="inline-block -my-3 py-3 underline font-semibold" href="/refund-policy" target="_blank" rel="noopener">Refund Policy</a> and{' '}
+          <a className="inline-block -my-3 py-3 underline font-semibold" href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>
           <span className="sr-only"> (open in new tabs)</span>
         </span>
       </label>
