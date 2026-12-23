@@ -2,7 +2,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 
-export default function GuestPreview({ children, onClose, onContinue, title = 'Preview as a guest' }: { children: React.ReactNode; onClose: () => void; onContinue?: () => void; title?: string }) {
+export default function GuestPreview({ children, onClose, title = 'Preview as a guest' }: { children: React.ReactNode; onClose: () => void; title?: string }) {
   const close = React.useRef<HTMLButtonElement>(null);
   const dialog = React.useRef<HTMLDivElement>(null);
   // Callers pass a new onClose each render; keep the latest without re-running the open/close effect.
@@ -32,7 +32,6 @@ export default function GuestPreview({ children, onClose, onContinue, title = 'P
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
         <p className="truncate text-sm font-bold text-slate-900">{title}</p>
         <div className="flex gap-2">
-          {onContinue && <button type="button" onClick={onContinue} className="min-h-11 rounded-full bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-700 cursor-pointer">Continue to checkout</button>}
           <button ref={close} type="button" onClick={onClose} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-300 px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer">
             <X className="h-4 w-4" aria-hidden="true" /> Close
           </button>

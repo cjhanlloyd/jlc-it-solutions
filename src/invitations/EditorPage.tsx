@@ -121,6 +121,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const [at, setAt] = React.useState(0); // the current step; not stored, so a reload starts at step 1
   const [reached, setReached] = React.useState(0);
   const [guest, setGuest] = React.useState(false); // the full-screen guest preview
+  const guestOpener = React.useRef<HTMLElement | null>(null); // recorded before leave() disables it, so closing can return focus
   const [busy, setBusy] = React.useState(false);
   const [askMissing, setAskMissing] = React.useState(false); // step 1's Next was refused: list what is still missing
   const [failed, setFailed] = React.useState<string[]>([]); // labels of extras whose save failed on leaving step 3
@@ -443,6 +444,15 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     await then();
     setBusy(false);
   };
+  const openGuest = () => {
+    guestOpener.current = document.activeElement as HTMLElement | null;
+    void leave(() => setGuest(true));
+  };
+  const closeGuest = () => {
+    setGuest(false);
+    const el = guestOpener.current;
+    setTimeout(() => (el?.isConnected && el !== document.body ? el : document.getElementById(STEP_HEADING))?.focus(), 0);
+  };
   const goTo = (i: number) => {
     if (draftStage && cur.id === 'details' && i > idx && stepOneMissing(d.productType, draft, pkg?.kind === 'custom', notes).length) return setAskMissing(true);
     void leave(() => show(i));
@@ -533,7 +543,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
       rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
   );
   const nav = cur.id === 'review' ? { nextLabel: 'Checkout', onNext: toCheckout }
-    : cur.id === 'extras' && !draftStage ? { nextLabel: 'Preview as a guest', onNext: () => void leave(() => setGuest(true)) }
+    : cur.id === 'extras' && !draftStage ? { nextLabel: 'Preview as a guest', onNext: openGuest }
       : { nextLabel: cur.id === 'extras' && nothingAdded ? 'Skip' : 'Next', onNext: () => goTo(idx + 1) };
   const wide = cur.id === 'review'; // the guest preview is inline, full width
 
@@ -608,7 +618,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
             </div>
           </fieldset>
           {cur.id !== 'checkout' && (
-            <StepNav btn={btn} busy={busy} onBack={idx > 0 ? () => goTo(idx - 1) : undefined} onPreview={wide ? undefined : () => void leave(() => setGuest(true))} {...nav} />
+            <StepNav btn={btn} busy={busy} onBack={idx > 0 ? () => goTo(idx - 1) : undefined} onPreview={wide ? undefined : openGuest} {...nav} />
           )}
         </div>
 
@@ -632,7 +642,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
         )}
       </div>
       {guest && (
-        <GuestPreview onClose={() => setGuest(false)}>
+        <GuestPreview onClose={closeGuest}>
           {invitation(true)}
         </GuestPreview>
       )}
