@@ -44,7 +44,7 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
         {text('phone', 'Phone', { max: 20, type: 'tel' })}
         {link('messengerUrl', 'Messenger link', 'Your m.me or Facebook page link.')}
         {text('address', 'Address', { max: LIMITS.address })}
-        {link('mapUrl', 'Google Maps link', 'Open the place in Google Maps, tap Share, copy the link and paste it here.')}
+        {link('mapUrl', 'Google Maps link', 'Optional. Paste the link from Google Maps so guests can tap for directions.')}
         <div className="grid sm:grid-cols-2 gap-4">
           {link('facebook', 'Facebook page')}{link('instagram', 'Instagram')}{link('tiktok', 'TikTok')}{link('website', 'Website')}
         </div>

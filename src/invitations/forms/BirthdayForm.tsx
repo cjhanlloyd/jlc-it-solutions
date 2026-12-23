@@ -54,7 +54,7 @@ export function BirthdayForm({ draft, onChange, lockNames = false }: { draft: Bi
         <Field label="Address">
           <input className={inputCls} value={draft.venue.address} maxLength={LIMITS.address} onChange={(e) => setVenue({ address: e.target.value })} />
         </Field>
-        <Field label="Google Maps link" hint="Open the place in Google Maps, tap Share, copy the link and paste it here.">
+        <Field label="Google Maps link" hint="Optional. Paste the link from Google Maps so guests can tap for directions.">
           <input className={inputCls} type="url" inputMode="url" value={draft.venue.mapUrl} maxLength={LIMITS.mapUrl} onChange={(e) => setVenue({ mapUrl: e.target.value })} placeholder="https://maps.app.goo.gl/..." />
         </Field>
       </Section>
@@ -84,7 +84,7 @@ export function BirthdayForm({ draft, onChange, lockNames = false }: { draft: Bi
 
       <Section title="Notes for guests (optional)">
         <Field label="Message to guests"><textarea className={inputCls} rows={4} {...text('message')} /></Field>
-        <Field label="RSVP deadline" hint="Guests can't RSVP after this date.">
+        <Field label="Last day for guests to reply" hint="Guests can't reply after this date.">
           <input className={inputCls} type="date" value={draft.rsvpDeadline} onChange={(e) => set({ rsvpDeadline: e.target.value })} />
         </Field>
       </Section>

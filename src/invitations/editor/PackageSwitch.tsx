@@ -24,7 +24,7 @@ export default function PackageSwitch({ packages, value, onChange, promo = false
           <label key={p.key} className="flex items-start gap-3 rounded-2xl border border-slate-200 p-3 cursor-pointer has-[:checked]:border-slate-900 has-[:checked]:ring-1 has-[:checked]:ring-slate-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-slate-900">
             <input type="radio" name="editor-package" className="mt-1" checked={p.key === value} onChange={() => pick(p)} />
             <span className="min-w-0 text-sm">
-              <span className="block font-bold text-slate-900">{p.name}{tierOf(p) === 'premium' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Premium</span>}</span>
+              <span className="block font-bold text-slate-900">{p.name}{tierOf(p) === 'premium' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Premium</span>}</span>
               <PriceTag price={p.priceCentavos} list={p.listPriceCentavos} />
             </span>
           </label>

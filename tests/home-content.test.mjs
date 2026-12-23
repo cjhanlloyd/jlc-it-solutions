@@ -1,7 +1,7 @@
 // Home page featured designs: the featured ones in sort order, else the first few.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { featuredDesigns } from '../src/site/home-content.ts';
+import { featuredDesigns, includeDetail } from '../src/site/home-content.ts';
 
 const d = (slug, featured = false) => ({ slug, featured });
 const slugs = (list) => list.map((x) => x.slug);
@@ -24,4 +24,12 @@ test('no featured designs: the first max in sort order', () => {
 
 test('empty list gives none', () => {
   assert.deepEqual(featuredDesigns([]), []);
+});
+
+test('includeDetail: package features get their one-line explanation by how they start', () => {
+  assert.match(includeDetail('Photo gallery (up to 6 photos)'), /favourite photos/);
+  assert.match(includeDetail('Countdown to the day'), /countdown/);
+  assert.match(includeDetail('Online until 6 months after the event'), /revisit/);
+  assert.equal(includeDetail('Up to 12 products'), undefined);
+  assert.equal(includeDetail(''), undefined);
 });

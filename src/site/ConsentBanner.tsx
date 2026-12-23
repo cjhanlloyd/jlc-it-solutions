@@ -25,13 +25,14 @@ export default function ConsentBanner() {
   };
 
   if (!open) return null;
-  const btn = 'rounded-full px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
+  const btn = 'min-h-11 rounded-full px-3 text-sm sm:px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
+  // One short line and two buttons, so it hides as little of the page as possible.
   return (
-    <div role="region" aria-label="Cookie choices" className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-4">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-card border border-gold-light bg-white p-4 text-ink shadow-card sm:flex-row sm:items-center sm:gap-5 sm:p-5">
-        <p className="text-sm leading-relaxed">
-          We use Google Analytics cookies to understand how visitors use our site, only if you allow it.{' '}
-          <NavLink href="/privacy" className="font-semibold text-brand-700 underline underline-offset-4">Privacy policy</NavLink>
+    <div role="region" aria-label="Cookie choices" className="fixed inset-x-0 bottom-0 z-50 p-2 sm:p-4">
+      <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-card border border-gold-light bg-white px-3 py-2 text-ink shadow-card sm:gap-5 sm:px-5">
+        <p className="min-w-0 flex-1 text-[13px] leading-snug sm:text-sm">
+          Allow analytics cookies?{' '}
+          <NavLink href="/privacy" className="font-semibold text-brand-700 underline underline-offset-4">Privacy</NavLink>
         </p>
         <div className="flex shrink-0 gap-2">
           <button type="button" onClick={() => choose(false)} className={`${btn} border border-gold text-ink hover:bg-sand`}>Decline</button>

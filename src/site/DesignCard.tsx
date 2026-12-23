@@ -25,9 +25,9 @@ export const sampleOf = (d: { productType: string; sampleDetails: any }) => {
 // "From" when the price depends on the package chosen.
 export const hasFrom = (d: Design) => d.packages.filter((p) => p.kind === 'template').length > 1 || d.packages.some((p) => p.kind === 'custom');
 
-// Gold-on-ink pill (about 10:1 contrast); sits over the top-left of a preview.
+// Gold-on-ink pill (about 10:1 contrast).
 export const PremiumBadge = ({ className = '' }: { className?: string }) => (
-  <span className={`rounded-full bg-ink/90 px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-gold-light ${className}`}>Premium</span>
+  <span className={`rounded-full bg-ink/90 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-light ${className}`}>Premium</span>
 );
 
 const RENDER_WIDTH = 400; // the layout renders at phone width, then scales to the frame
@@ -72,21 +72,23 @@ export default function DesignCard({ design, heading: Heading = 'h3' }: { design
   const href = `/designs/${encodeURIComponent(design.slug)}`;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-card border border-gold-light bg-white shadow-card transition duration-300 hover:shadow-lg motion-safe:hover:-translate-y-1 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-brand-700">
-      <div className="relative aspect-[4/5] overflow-hidden bg-sand">
+      {/* Square on phones (about half the screen), so the next card shows sooner. */}
+      <div className="relative aspect-square overflow-hidden bg-sand sm:aspect-[4/5]">
         {design.previewImages[0]
           ? <img src={design.previewImages[0]} alt={`${design.name} invitation design`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]" />
           : <LivePreview design={design} />}
-        {isPremium(design) && <PremiumBadge className="absolute left-3 top-3" />}
       </div>
-      <div className="flex flex-1 flex-col gap-1 border-t border-gold-light p-5">
+      <div className="relative flex flex-1 flex-col gap-1 border-t border-gold-light p-5">
+        {/* On the edge below the preview, so it never covers the design's own text. */}
+        {isPremium(design) && <PremiumBadge className="absolute right-4 top-0 -translate-y-1/2" />}
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">{occasionLabel(design.productType)}</p>
         <Heading className="font-serif text-2xl font-semibold leading-tight text-ink">
           {/* The ::after covers the whole card, so a click anywhere opens the design. */}
           <NavLink href={href} className="after:absolute after:inset-0 focus-visible:outline-none">{design.name}</NavLink>
         </Heading>
-        <div className="mt-auto flex items-center justify-between pt-3">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-3">
           <PriceTag launch={design.productType === 'promo_page'} from={hasFrom(design)} price={design.fromPriceCentavos} list={fromList(design.packages)} />
-          <span className="inline-flex items-center gap-1 text-sm font-medium text-brand-700" aria-hidden="true">
+          <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-brand-700 px-5 text-sm font-semibold text-white group-hover:bg-brand-800" aria-hidden="true">
             View design <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5" />
           </span>
         </div>

@@ -22,7 +22,7 @@ import {
 } from './types.js';
 
 import Navbar from './components/Navbar.tsx';
-import Footer from './components/Footer.tsx';
+import Footer, { SlimFooter } from './components/Footer.tsx';
 // Pages other than the homepage load on demand, so each page downloads only its own code
 const DesignsPage = React.lazy(() => import('./site/DesignsPage.tsx'));
 const PromoPagesPage = React.lazy(() => import('./site/PromoPagesPage.tsx'));
@@ -284,11 +284,10 @@ export default function App() {
 
       </main>
 
-      {/* Sticky Corporate Footer */}
-      <Footer
-        branding={branding}
-        content={content}
-      />
+      {/* Mid-purchase pages get the slim footer; the rest the full company footer. */}
+      {route.page === 'customise' || route.page === 'edit' || route.page === 'order'
+        ? <SlimFooter />
+        : <Footer branding={branding} content={content} />}
       <ConsentBanner />
 
     </div>

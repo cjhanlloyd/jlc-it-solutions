@@ -33,6 +33,10 @@ export const INCLUDES = [
   { label: 'Online until 6 months after the event (12 months with Premium)', detail: 'Your guests can revisit it long after the day.' },
 ];
 
+// The one-line explanation for a package feature, matched by its start ("Photo gallery (up to 6 photos)" → Photo gallery).
+export const includeDetail = (feature: string) =>
+  feature ? INCLUDES.find((it) => feature.startsWith(it.label) || it.label.startsWith(feature))?.detail : undefined;
+
 // Answers stick to how ordering works today; `link` points to the page the answer mentions.
 export const FAQS: { q: string; a: string; link?: { href: string; label: string } }[] = [
   { q: 'How do I pay?', a: 'Scan to pay with your preferred payment app: GCash, Maya or any bank app that supports QR Ph. After you place your order you see our payment QR code. Pay, then upload a screenshot of your receipt; our team verifies it.' },

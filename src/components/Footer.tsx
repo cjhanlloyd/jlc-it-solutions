@@ -12,6 +12,7 @@ import { fetchDesigns } from '../site/designs-api';
 import { invitationDesigns } from '../site/design-filter';
 import { occasionHref } from '../site/routes';
 import { OPEN_CONSENT } from '../site/ConsentBanner';
+import { MESSENGER_URL } from '../site/home-content';
 
 interface FooterProps {
   branding: BrandingSettings;
@@ -31,6 +32,21 @@ const COMPANY = [
   { href: '/about', label: 'About us' },
   { href: '/services', label: 'Other services' },
 ];
+
+// Under the editor, checkout and order pages: just help, Messenger and the policies, so nothing pulls attention mid-purchase.
+export function SlimFooter() {
+  const link = 'inline-flex min-h-11 items-center text-sm text-ivory/85 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light';
+  return (
+    <footer className="bg-brand-900 font-sans text-ivory" id="app-footer">
+      <nav aria-label="Help" className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 px-4 py-3 sm:px-6 lg:px-8">
+        <NavLink href="/contact" className={link}>Help</NavLink>
+        <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className={link}>Messenger</a>
+        <NavLink href="/terms" className={link}>Terms</NavLink>
+        <NavLink href="/privacy" className={link}>Privacy</NavLink>
+      </nav>
+    </footer>
+  );
+}
 
 export default function Footer({ branding, content }: FooterProps) {
   const year = new Date().getFullYear();

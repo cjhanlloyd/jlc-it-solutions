@@ -45,14 +45,14 @@ export function useInvitationFonts() {
 export { useTurnstile } from './turnstile';
 
 export const inputCls = 'w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 bg-white focus:outline-hidden focus:border-slate-900 focus:ring-1 focus:ring-slate-900 disabled:bg-slate-50 disabled:text-slate-500';
-export const labelCls = 'text-xs font-bold text-slate-700 uppercase tracking-wider font-display block mb-1.5';
+export const labelCls = 'text-sm font-semibold text-slate-700 font-display block mb-1.5';
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className={labelCls}>{label}</span>
       {children}
-      {hint && !error && <span className="text-[11px] text-slate-600 block mt-1">{hint}</span>}
+      {hint && !error && <span className="text-[13px] text-slate-600 block mt-1">{hint}</span>}
       {error && <span role="alert" className="text-xs text-red-600 block mt-1">{error}</span>}
     </label>
   );
