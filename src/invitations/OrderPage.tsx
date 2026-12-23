@@ -129,7 +129,7 @@ export default function OrderPage({ reference }: { reference: string }) {
           <Card className="space-y-2">
             <h2 className="text-base font-extrabold text-slate-900 font-display">What happens next</h2>
             {/* shortcut: the order view has no product type, so a promo page reads "invitation"; send it from the server to fix */}
-            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{whatHappensNext(order.packageKind ?? 'template', false).map((x) => <li key={x}>{x}</li>)}</ol>
+            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{[order.status === 'pending_payment' ? 'Pay with the QR code above and upload your receipt.' : 'We received your receipt.', ...whatHappensNext(order.packageKind ?? 'template', false).slice(1)].map((x) => <li key={x}>{x}</li>)}</ol>
           </Card>
         )}
 
