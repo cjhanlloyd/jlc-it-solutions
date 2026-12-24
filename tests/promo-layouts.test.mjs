@@ -248,3 +248,22 @@ test('FlashSale: a moving ticker (gone once ended), a giant "Flash sale" that ke
   assert.match(reduce, /\{ animation: none; \}/);
   for (const sel of ['.fs-ticker-run', '.fs .fs-low::after']) assert.ok(reduce.includes(sel), `${sel} stops`);
 });
+
+test('BookSlot: an appointment card over a soft aura with a calendar date block; a numbered service list; motion stops under reduced motion', () => {
+  const html = render('bookslot');
+  for (const cls of ['bk-aura', 'bk-cal']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  const cal = html.split('class="bk-cal"')[1].split('</div>')[0];
+  for (const part of ['Dec', '>25<', 'Fri']) assert.ok(cal.includes(part), `calendar shows ${part}`);
+  assert.match(html, /class="bk-card"/);
+  assert.match(html, /class="pr-list"/, 'still the list view');
+  assert.match(html, /class="cd /, 'countdown while open');
+  const ended = render('bookslot', { details: { ended: true } });
+  assert.doesNotMatch(ended, /class="cd /, 'no countdown once bookings close');
+  assert.match(ended, /Bookings are closed/);
+  const block = cssBlock('Book a Slot');
+  assert.match(block, /\.bk \.pr-row::before/, 'numbered rows');
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.bk-aura i, \.bk-cal::after \{ display: none; \}/); // the motion itself only runs under no-preference
+});

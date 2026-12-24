@@ -1512,24 +1512,96 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   .md2-steam path { animation: none; }
 }
 
-/* Book a Slot: the hero is an appointment card (a tab with the business name, a perforated edge, "Pick a service below"); products are a reserve-first list of rows */
-.bk .pr-hero { max-width: 560px; margin: 16px auto 0; padding: 0 16px 24px; border: 2px solid var(--p); border-radius: var(--r); background: color-mix(in srgb, var(--bg) 70%, white); }
-.bk-tab { margin: 0 -16px 16px; padding: 10px 16px; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; color: var(--bg); background: var(--p); }
-.bk .pr-headline { font-size: clamp(2rem, 9cqw, 3.2rem); overflow-wrap: anywhere; }
-.bk-where { margin: 4px 0 0; font-size: .95rem; overflow-wrap: anywhere; }
-.bk-pick { margin: 14px 0 0; padding-top: 10px; font-size: .8rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; border-top: 2px dashed var(--a); }
-.bk .pr-cta { margin-top: 8px; }
-/* First screen at 375 x 667: 10 margin + 38 tab + 10 gap + ~70 headline (2 lines) + 22 address + 25 date + 30 countdown + 32 pick + 8 + 56 button + 12 padding = ~315 px, so the heading starts near 330 and the first row near 380 */
-@container (max-width: 600px) {
-  .bk .pr-hero { margin: 10px 10px 0; padding: 0 12px 12px; }
-  .bk-tab { margin: 0 -12px 10px; padding: 8px 12px; font-size: .9rem; }
-  .bk .pr-headline { margin: 0 auto 2px; font-size: clamp(1.7rem, 8cqw, 2.8rem); }
-  .bk .pr-logo { width: 40px; height: 40px; margin: 8px auto 0; }
-  .bk .pr-message { margin-top: 4px; }
-  .bk .pr-until { margin-top: 4px; }
-  .bk-pick { margin-top: 8px; padding-top: 6px; }
-  .bk .pr-h { margin: 10px 0 8px; }
+/* Book a Slot: calm and airy. A soft aura and a fine salon arch (or the cover photo) behind an appointment card with a gold hairline frame,
+   a calendar block for the last booking day that catches a slow shimmer, and a ticket stub with the call to book; services as a numbered list */
+.bk {
+  --r: 16px;
+  --bk-card: color-mix(in srgb, var(--bg) 30%, white);
+  --bk-line: color-mix(in srgb, var(--a) 50%, transparent);
+  --bk-ink: color-mix(in srgb, var(--a) 55%, var(--fg)); /* the accent deepened toward the text: 4.5:1 or more as small text on the card for both stored schemes */
+  --bk-soft: color-mix(in srgb, var(--fg) 78%, var(--bg));
 }
+.bk .pr-hero { isolation: isolate; padding: 56px 18px 44px;
+  background: radial-gradient(ellipse 80% 60% at 50% 0, color-mix(in srgb, var(--p) 12%, transparent), transparent 70%), color-mix(in srgb, var(--p) 5%, var(--bg)); }
+.bk .pr-hero.inv-cover { padding-top: min(52cqw, 300px); }
+@container (max-width: 600px) { .bk .pr-hero { padding: 28px 12px 30px; } }
+.bk-aura { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.inv-cover .bk-aura { display: none; }
+.bk-aura::before, .bk-aura::after { content: ''; position: absolute; left: 50%; top: 18px; bottom: 0; width: min(600px, 90%); transform: translateX(-50%); border: 1px solid var(--bk-line); border-bottom: 0; border-radius: 999px 999px 0 0; }
+.bk-aura::after { top: 34px; width: min(568px, calc(90% - 32px)); opacity: .5; }
+.bk-aura i { position: absolute; left: -90px; top: -70px; width: 380px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--p) 20%, transparent), transparent 65%); }
+.bk-aura i + i { left: auto; top: auto; right: -110px; bottom: -80px; background: radial-gradient(circle, color-mix(in srgb, var(--a) 24%, transparent), transparent 65%); }
+@keyframes bk-drift { to { transform: translate(40px, 30px) scale(1.12); } }
+/* The card, two halves with notches cut where they meet (so the stub reads as a ticket over any backdrop); the cover's text colours stop at the card */
+.bk-card { position: relative; max-width: 520px; margin: 0 auto; filter: drop-shadow(0 24px 28px color-mix(in srgb, var(--p) 20%, transparent)) drop-shadow(0 2px 3px rgb(0 0 0 / .06)); }
+.bk .pr-hero .bk-card { color: var(--fg); text-shadow: none; }
+.bk .inv-cover .bk-card * { color: inherit; text-shadow: none; }
+.bk-main, .bk-stub { --n: 11px; position: relative; padding: 38px 28px 26px; }
+.bk-main { border-radius: 22px 22px 0 0; background: radial-gradient(circle at 0 100%, transparent var(--n), var(--bk-card) calc(var(--n) + .5px)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent var(--n), var(--bk-card) calc(var(--n) + .5px)) 100% 0 / 51% 100% no-repeat; }
+.bk-stub { padding: 20px 28px 26px; border-radius: 0 0 22px 22px; background: radial-gradient(circle at 0 0, transparent var(--n), var(--bk-card) calc(var(--n) + .5px)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent var(--n), var(--bk-card) calc(var(--n) + .5px)) 100% 0 / 51% 100% no-repeat; }
+.bk-main::before, .bk-stub::before { content: ''; position: absolute; inset: 9px 9px 0; border: 1px solid var(--bk-line); border-bottom: 0; border-radius: 15px 15px 0 0; pointer-events: none; }
+.bk-stub::before { inset: 0 9px 9px; border: 1px solid var(--bk-line); border-top: 0; border-radius: 0 0 15px 15px; }
+.bk-stub::after { content: ''; position: absolute; top: 0; left: 22px; right: 22px; border-top: 1.5px dashed var(--bk-line); pointer-events: none; }
+@container (max-width: 600px) { .bk-main { padding: 30px 20px 22px; } .bk-stub { padding: 16px 20px 22px; } }
+.bk .pr-logo { width: 76px; height: 76px; margin-bottom: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--bk-line), 0 0 0 5px var(--bk-card), 0 0 0 6px var(--bk-line); }
+.bk .bk-card .pr-business { font-size: .78rem; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; overflow-wrap: anywhere; color: var(--p); }
+.bk .bk-card .pr-headline { max-width: 13em; margin: 12px auto 0; font-size: clamp(2.1rem, 8.6cqw, 3.4rem); font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; color: var(--fg); }
+.bk .bk-card .pr-message { max-width: 26em; margin-top: 12px; font-size: .95rem; color: var(--bk-soft); }
+/* The when panel, the calendar block beside the booking date, the countdown and the address */
+.bk-when { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; max-width: 360px; margin: 22px auto 0; padding-top: 20px; text-align: left; border-top: 1px solid var(--bk-line); }
+.bk-cal { position: relative; display: flex; flex-direction: column; width: 72px; overflow: hidden; text-align: center; border-radius: 12px; background: var(--bk-card);
+  box-shadow: 0 0 0 1px var(--bk-line), 0 10px 18px -10px color-mix(in srgb, var(--p) 45%, transparent); }
+.bk .bk-card .bk-cal b { padding: 4px 0 3px; font-size: .7rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--bg); background: var(--p); }
+.bk .bk-card .bk-cal strong { padding-top: 6px; font-family: var(--serif); font-size: 2.3rem; font-weight: 600; line-height: 1; color: var(--fg); }
+.bk .bk-card .bk-cal span { padding: 2px 0 8px; font-size: .66rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--bk-soft); }
+.bk-cal::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .6) 50%, transparent 65%); transform: translateX(-130%); pointer-events: none; }
+@keyframes bk-shine { 18%, 100% { transform: translateX(130%); } }
+.bk .bk-card .pr-until { margin: 0; font-size: .95rem; font-weight: 500; line-height: 1.35; }
+.bk .bk-card .bk-label { display: block; margin-bottom: 2px; font-size: .68rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--bk-ink); }
+.bk .bk-card .pr-countdown { margin-top: 4px; font-size: .88rem; color: var(--bk-soft); }
+.bk .bk-card .cd-num { font-weight: 700; color: var(--p); }
+.bk .bk-card .bk-where { position: relative; margin-top: 4px; padding-left: 16px; font-size: .88rem; overflow-wrap: anywhere; color: var(--bk-soft); }
+.bk .bk-card .bk-where::before { content: ''; position: absolute; left: 0; top: .32em; width: 10px; height: 13px; background: var(--p);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 13'%3E%3Cpath d='M5 0a5 5 0 0 0-5 5c0 3.5 5 8 5 8s5-4.5 5-8a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 13'%3E%3Cpath d='M5 0a5 5 0 0 0-5 5c0 3.5 5 8 5 8s5-4.5 5-8a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.bk .bk-card .bk-pick { font-size: .72rem; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--bk-ink); }
+.bk .bk-card .pr-cta { margin-top: 12px; padding: 14px 36px; font-weight: 600; letter-spacing: .08em; color: var(--bg); background: var(--p); border: 0; border-radius: 99px; box-shadow: 0 12px 22px -10px color-mix(in srgb, var(--p) 75%, transparent); }
+.bk .bk-card .pr-cta:hover, .bk .pr-row .btn:hover { color: var(--bg); background: color-mix(in srgb, var(--p) 82%, black); opacity: 1; }
+.bk :focus-visible { outline: 2px solid var(--p); outline-offset: 3px; }
+.bk .pr-offer { margin: 18px 14px 0; background: var(--bk-card); border: 1px dashed var(--bk-line); }
+@container (min-width: 588px) { .bk .pr-offer { margin: 18px auto 0; } }
+/* Services as a numbered list of soft cards, each with a clear Reserve button */
+.bk .pr-shop { max-width: 640px; }
+.bk .pr-h { margin-top: 32px; text-align: center; font-size: 2.1rem; font-weight: 500; }
+.bk .pr-h::after { content: ''; display: block; width: 44px; height: 1px; margin: 12px auto 0; background: var(--a); }
+.bk .pr-note { text-align: center; color: var(--bk-soft); }
+.bk .pr-list { gap: 12px; padding-top: 8px; counter-reset: bk; }
+.bk .pr-row { position: relative; gap: 2px 14px; padding: 16px 16px 16px 58px; border: 1px solid color-mix(in srgb, var(--a) 32%, transparent); border-radius: var(--r); background: var(--bk-card);
+  box-shadow: 0 14px 26px -22px color-mix(in srgb, var(--p) 60%, transparent); }
+.bk .pr-row::before { counter-increment: bk; content: counter(bk, decimal-leading-zero); content: counter(bk, decimal-leading-zero) / ''; position: absolute; left: 18px; top: 16px; font-family: var(--serif); font-size: 1.35rem; font-style: italic; line-height: 1.2; color: var(--bk-ink); pointer-events: none; }
+.bk .pr-row .pr-open { margin-bottom: -8px; } /* keeps the 44 px tap height without a gap above the description */
+.bk .pr-row .pr-name { font-family: var(--serif); font-size: 1.3rem; line-height: 1.2; }
+.bk .pr-row .pr-desc { font-size: .88rem; color: var(--bk-soft); }
+.bk .pr-row .pr-price { margin-top: 2px; color: var(--p); }
+.bk .pr-row .btn { margin-top: 0; padding: 10px 20px; font-size: .85rem; font-weight: 600; color: var(--bg); background: var(--p); border-color: var(--p); border-radius: 99px; }
+.bk .pr-step button { border-radius: 99px; }
+@container (max-width: 440px) {
+  .bk .pr-row { padding-left: 50px; }
+  .bk .pr-row::before { left: 14px; }
+  .bk .pr-row .pr-open, .bk .pr-row .pr-desc { grid-column: 1 / -1; }
+  .bk .pr-row .btn, .bk .pr-row .pr-step, .bk .pr-row .pr-soldout { grid-row: 3; margin-top: 6px; }
+}
+.bk .pr-footer { border-top-color: var(--bk-line); }
+.bk .pr-footer h2 { font-weight: 500; }
+/* Soft motion only for those who have not asked for less (the aura drifts, the calendar catches a shimmer, rows lift on hover) */
+@media (prefers-reduced-motion: no-preference) {
+  .bk-aura i { animation: bk-drift 16s ease-in-out infinite alternate; }
+  .bk-aura i + i { animation-delay: -8s; }
+  .bk-cal::after { animation: bk-shine 7s ease-in-out 1.2s infinite; }
+  .bk .pr-row { transition: transform .25s, box-shadow .25s; }
+  .bk .pr-row:hover { transform: translateY(-2px); box-shadow: 0 18px 30px -20px color-mix(in srgb, var(--p) 60%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .bk-aura i, .bk-cal::after { display: none; } }
 .pr-list { display: grid; gap: 10px; margin: 0; padding: 0 0 12px; list-style: none; }
 .pr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--a); border-radius: var(--r); background: color-mix(in srgb, var(--bg) 70%, white); }
 .pr-row .pr-open { grid-column: 1; justify-self: start; text-align: left; }
