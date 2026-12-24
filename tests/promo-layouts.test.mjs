@@ -155,3 +155,15 @@ test('NewYear: fireworks, gold confetti and a midnight clock, decorative only; a
   // fireworks stay as static blooms; the clock hand and the flip tiles stand still
   assert.match(reduce, /\.ny-fireworks i, \.ny-confetti i, \.ny-confetti i::after, \.ny-sky::after, \.ny \.cd-num \{ animation: none; \}/);
 });
+
+test('NewYear: the focus ring stays visible on the midnight hero, with and without a cover', () => {
+  const block = cssBlock('NewYear');
+  assert.match(block, /\.ny \.pr-hero :focus-visible \{ outline-color: var\(--ny-gold\); \}/);
+  assert.match(block, /\.ny \.pr-hero\.inv-cover :focus-visible \{ outline-color: var\(--cover-fg\); \}/);
+});
+
+test('NewYear: hovering the button keeps it gold', () => {
+  const block = cssBlock('NewYear');
+  assert.match(block, /\.ny \.pr-cta, \.ny \.pr-cta:hover \{[^}]*color: var\(--ny-night\);[^}]*background: linear-gradient/);
+  assert.match(block, /\.ny \.pr-cta:hover \{ opacity: 1; filter: brightness/);
+});
