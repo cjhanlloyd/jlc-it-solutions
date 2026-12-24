@@ -205,3 +205,23 @@ test('Spotlight: a sweeping beam and drifting motes over a dark stage, decorativ
   assert.match(reduce, /\.sp-motes \{ display: none; \}/);
   assert.match(reduce, /\.sp-beam, \.sp-motes i \{ animation: none; \}/);
 });
+
+test('Menu Drop: a framed chalkboard hero with chalk doodles, decorative only; deck cards with dotted price leaders; steam stops under reduced motion', () => {
+  assert.equal(SHOP_VIEW.menudrop, 'deck');
+  const html = render('menudrop');
+  assert.match(html, /<header class="pr-hero md2-board"/);
+  for (const cls of ['md2-corners', 'md2-chalk']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  assert.match(html, /class="md2-steam"/);
+  assert.match(html, /class="pr-deck"/);
+  assert.match(html, /fonts\.googleapis\.com\/css2\?family=Caveat/, 'the hand-lettered font loads with the design');
+  assert.doesNotMatch(render('noel'), /family=Caveat/, 'and only with it');
+  const block = cssBlock('Menu Drop');
+  assert.match(block, /\.md2 \.pr-back \.pr-price::before \{[^}]*dotted/);
+  assert.match(block, /\.md2-board/);
+  assert.match(block, /\.md2 \.md2-board \.pr-cta:hover/, 'CTA hover stays on-brand on the board');
+  assert.match(block, /\.md2 \.md2-board :focus-visible/, 'focus ring visible on the board');
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.md2-steam path \{ animation: none; \}/);
+});
