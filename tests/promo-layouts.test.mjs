@@ -169,6 +169,8 @@ test('Launch: a shop awning, a ribbon that splits once, confetti and a "Now open
   const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
   // the split ribbon, landed confetti and stamp are the resting state, so stopping the animation leaves nothing hidden
   assert.match(reduce, /\.ln-ribbon i, \.ln-confetti i, \.ln-confetti i::after, \.ln-stamp \{ animation: none; \}/);
+});
+
 test('NewYear: the focus ring stays visible on the midnight hero, with and without a cover', () => {
   const block = cssBlock('NewYear');
   assert.match(block, /\.ny \.pr-hero :focus-visible \{ outline-color: var\(--ny-gold\); \}/);
