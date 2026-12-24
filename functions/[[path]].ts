@@ -39,6 +39,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       const first = (json: string | null) => { try { const a = JSON.parse(json || '[]'); return Array.isArray(a) && typeof a[0] === 'string' ? a[0] : ''; } catch { return ''; } };
       const shot = first(d.preview_images) || first(d.sample_photos);
       if (shot) image = new URL(shot, url.origin).href;
+      else if (d.product_type === 'promo_page') {
+        // promo designs have no photos: use the share card shipped in public/share/promo, if this design has one (a missing file serves the HTML shell)
+        const card = new URL(`/share/promo/${encodeURIComponent(route.slug)}.jpg`, url.origin);
+        const r = await env.ASSETS.fetch(card).catch(() => null);
+        if (r?.ok && r.headers.get('Content-Type')?.startsWith('image/')) image = card.href;
+      }
       if (route.page === 'design') {
         // the "from" price the shop shows: the cheapest template package, else the design's base price
         let pkgs: unknown = null;

@@ -139,7 +139,7 @@ export default function DesignPage({ slug }: { slug: string }) {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:px-8">
         <div className="lg:col-start-1 lg:row-start-1">
           <BackLink />
-          <p className={`mt-6 flex items-center gap-3 sm:mt-8 ${eyebrow}`}>{occasionLabel(design.productType)} {design.productType === 'promo_page' ? 'page' : 'invitation'}{isPremium(design) && <PremiumBadge />}</p>
+          <p className={`mt-6 flex items-center gap-3 sm:mt-8 ${eyebrow}`}>{occasionLabel(design.productType)}{design.productType === 'promo_page' ? '' : ' invitation'}{isPremium(design) && <PremiumBadge />}</p>
           <h1 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-6xl">{design.name}</h1>
           <div className="mt-5 h-px w-16 bg-gold" aria-hidden="true" />
           {design.description.trim() && <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-ink/80">{design.description}</p>}

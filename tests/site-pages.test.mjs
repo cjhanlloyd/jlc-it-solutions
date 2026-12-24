@@ -59,6 +59,18 @@ test('a design with no description falls back to the occasion line', async () =>
   assert.equal(meta(html, 'property', 'og:image'), 'https://site.test/og-image.png', 'no design photo: the brand image');
 });
 
+test('a promo design with no photo shares its own card when one ships, else the brand image', async () => {
+  x(`INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type, description, preview_images)
+    VALUES (4, 'flash-sale', 'Flash Sale', 'flash', 29900, '[${SCHEME}]', 1, 0, 'promo_page', '', '[]')`);
+  x(`INSERT INTO products_designs (id, slug, name, layout_key, price_centavos, color_schemes, active, sort_order, product_type, description, preview_images)
+    VALUES (5, 'no-card', 'No Card', 'flash', 29900, '[${SCHEME}]', 1, 0, 'promo_page', '', '[]')`);
+  const withCards = { fetch: async (u) => { const path = new URL(u.url ?? u).pathname;
+    return path === '/share/promo/flash-sale.jpg' ? new Response('x', { headers: { 'Content-Type': 'image/jpeg' } }) : new Response(SHELL, { headers: { 'Content-Type': 'text/html' } }); } };
+  const at = async (path) => (await page({ request: new Request('https://site.test' + path), env: { DB: db, ASSETS: withCards }, params: {}, waitUntil() {} })).text();
+  assert.equal(meta(await at('/designs/flash-sale'), 'property', 'og:image'), 'https://site.test/share/promo/flash-sale.jpg');
+  assert.equal(meta(await at('/designs/no-card'), 'property', 'og:image'), 'https://site.test/og-image.png', 'a missing card serves the page shell, not an image');
+});
+
 test('pages without a design photo share the brand image', async () => {
   for (const p of ['/', '/promo-pages', '/wedding-invitations']) {
     const html = await (await get(p)).text();
