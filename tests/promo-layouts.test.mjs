@@ -155,3 +155,17 @@ test('NewYear: fireworks, gold confetti and a midnight clock, decorative only; a
   // fireworks stay as static blooms; the clock hand and the flip tiles stand still
   assert.match(reduce, /\.ny-fireworks i, \.ny-confetti i, \.ny-confetti i::after, \.ny-sky::after, \.ny \.cd-num \{ animation: none; \}/);
 });
+
+test('Reveal: light rays behind the stage, decorative only; the photo stays veiled until shown; motion stops under reduced motion', () => {
+  const html = render('reveal');
+  assert.match(html, /<div class="rv-rays" aria-hidden="true"/);
+  assert.match(html, /data-shown="false"/, 'server markup stays veiled');
+  assert.match(render('reveal', { details: { ended: true } }), /<main class="inv pr rv rv-over"/, 'marked once the promo ends');
+  const block = cssBlock('The Reveal');
+  assert.match(block, /\.rv-stage\[data-shown='false'\] \.rv-frame > img \{[^}]*filter:/, 'the veil');
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.rv-rays::before, \.rv-stage\[data-shown='false'\]::before, \.rv:not\(\.rv-over\) \.pr-eyebrow::before, \.rv-stage\[data-shown='true'\] \.rv-frame::after \{ animation: none; \}/);
+  assert.match(reduce, /\.rv-frame::after \{ display: none; \}/, 'no light sweep');
+});

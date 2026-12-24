@@ -1,8 +1,9 @@
-// The Reveal: a dark "coming soon" hero over a glowing stage whose cover photo is veiled until the visitor taps Discover more or scrolls it into view.
+// The Reveal: a dark tech-launch hero over a glowing stage with turning light rays; the cover photo is veiled until the visitor taps Discover more
+// or scrolls it into view, then unblurs with a light sweep (all in the Reveal block of invitations.css).
 import { useEffect, useRef, useState } from 'react';
 import type { LayoutProps } from '.';
 import { longDate, schemeVars } from '../parts';
-import { coverFor } from '../style-render';
+import { coverFor, fontPair } from '../style-render';
 import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
 import { offerText } from '../../promo/ScratchCard';
@@ -27,6 +28,7 @@ function Stage({ d, url }: { d: PromoView; url?: string }) {
   const { big, small } = offerText(d.ended ? { ...d, bestDeal: undefined, hasPromoCode: false } : d); // an ended promo has no offer to tease
   return (
     <section id="reveal" ref={stage} className="rv-stage" data-shown={shown} aria-label="Reveal">
+      <div className="rv-rays" aria-hidden="true" />
       <div className="rv-frame">
         {url ? <img src={url} alt="" /> : <div className="rv-panel">{d.logo ? <img src={d.logo} alt={`${d.businessName} logo`} /> : Array.from(d.businessName)[0]?.toUpperCase()}</div>}
       </div>
@@ -39,7 +41,7 @@ function Stage({ d, url }: { d: PromoView; url?: string }) {
 export default function Reveal({ details: d, scheme, photos, style, rsvpSlot }: LayoutProps<PromoView>) {
   const { cover } = coverFor(style, photos);
   return (
-    <main className="inv pr rv" style={schemeVars(scheme, style)}>
+    <main className={`inv pr rv${d.ended ? ' rv-over' : ''}${fontPair(style) ? ' rv-own-font' : ''}`} style={schemeVars(scheme, style)}>
       <header className="pr-hero">
         <p className="pr-eyebrow">{d.ended ? 'Promo ended' : 'Coming soon'}</p>
         <h1 className="pr-headline">{d.headline}</h1>
