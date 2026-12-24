@@ -46,7 +46,7 @@ export const PAGE_META: Record<Route['page'], { title: string; description: stri
   pass: { title: 'Entry Pass' + SITE, description: 'A guest entry pass for an event.' },
   policy: { title: 'Policies' + SITE, description: 'Terms of service, refund policy and privacy policy of JLC Solutions.' },
   occasion: { title: 'Digital Invitations' + SITE, description: 'Digital invitations with RSVP you personalise, pay for with GCash or Maya and share with one link.' },
-  raket: { title: 'Set Up Your Raket Purchase' + SITE, description: 'Bought a JLC Solutions digital invitation on Raket.ph? Choose your design and set it up here.' },
+  raket: { title: 'Make Your Template Interactive' + SITE, description: 'Bought a JLC Solutions Canva template on Raket.ph? Get the interactive version with RSVP, map and countdown, 10% off.' },
   guides: { title: 'Invitation Guides and Wording Samples' + SITE, description: 'Free guides for Filipino celebrations: invitation wording samples in English and Tagalog for weddings, debuts and birthdays.' },
   guide: { title: 'Invitation Guide' + SITE, description: 'A guide to wording and sending your digital invitation.' },
   notFound: { title: 'Page Not Found' + SITE, description: 'This page could not be found. Browse our invitation designs or go to the homepage.' },

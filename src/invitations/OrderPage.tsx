@@ -11,7 +11,6 @@ import { timeLeft } from './countdown';
 import { LookupForm, orderKey } from './TrackPage';
 import { clearOrder, paidForStudio } from './studio/media-store';
 import { whatHappensNext } from './editor/next-steps';
-import { fromRaket } from './raket';
 
 type Order = {
   reference: string; status: string; statusLabel: string; message: string; title: string; designName: string;
@@ -130,7 +129,7 @@ export default function OrderPage({ reference }: { reference: string }) {
         {['pending_payment', 'payment_verification'].includes(order.status) && (
           <Card className="space-y-2">
             <h2 className="text-base font-extrabold text-slate-900 font-display">What happens next</h2>
-            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{[order.status === 'pending_payment' ? (fromRaket() ? 'Enter your Raket order number above.' : 'Pay with the QR code above and upload your receipt.') : fromRaket() ? 'We received your Raket order number.' : 'We received your receipt.', ...whatHappensNext(order.packageKind ?? 'template', order.productType === 'promo_page').slice(1)].map((x) => <li key={x}>{x}</li>)}</ol>
+            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-slate-700">{[order.status === 'pending_payment' ? 'Pay with the QR code above and upload your receipt.' : 'We received your receipt.', ...whatHappensNext(order.packageKind ?? 'template', order.productType === 'promo_page').slice(1)].map((x) => <li key={x}>{x}</li>)}</ol>
           </Card>
         )}
 
@@ -194,8 +193,6 @@ function PaymentCard({ order, payment, token, now, reload, setNotice }: {
   const [customerReference, setCustomerReference] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [raket, setRaket] = React.useState(fromRaket);
-  const [raketOrder, setRaketOrder] = React.useState('');
   const left = timeLeft(payment.deadline, now);
 
   async function pick(file: File | undefined) {
@@ -206,14 +203,14 @@ function PaymentCard({ order, payment, token, now, reload, setNotice }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (raket ? !raketOrder.trim() : !image) return setError(raket ? 'Please enter your Raket order number.' : 'Please choose a screenshot of your payment receipt.');
+    if (!image) return setError('Please choose a screenshot of your payment receipt.');
     setBusy(true);
     setError('');
     try {
       const res = await fetch(`/api/orders/${encodeURIComponent(order.reference)}/receipt`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Order-Token': token },
-        body: JSON.stringify(raket ? { raketOrder: raketOrder.trim() } : { image, customerReference: customerReference.trim() || undefined }),
+        body: JSON.stringify({ image, customerReference: customerReference.trim() || undefined }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok || res.status === 409) {
@@ -227,19 +224,6 @@ function PaymentCard({ order, payment, token, now, reload, setNotice }: {
     }
     setBusy(false);
   }
-
-  if (raket) return (
-    <Card className="space-y-4">
-      <h2 className="text-base font-extrabold text-slate-900 font-display">Bought on Raket.ph</h2>
-      <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-slate-700">You already paid on Raket, so there's nothing more to pay. Enter the order number from your Raket receipt and we'll check it.</p>
-        <TextField label="Raket order number" className="min-h-11" maxLength={LIMITS.paymentRef} value={raketOrder} onChange={(e) => setRaketOrder(e.target.value)} />
-        {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={busy} disabled={!!payment.deadline && !left} className="min-h-11 w-full">Submit Raket order number</Button>
-      </form>
-      <button type="button" onClick={() => { setRaket(false); setError(''); }} className="min-h-11 text-sm font-semibold text-brand-700 underline underline-offset-4">I didn't buy on Raket. Pay with GCash or Maya</button>
-    </Card>
-  );
 
   return (
     <Card className="space-y-4">

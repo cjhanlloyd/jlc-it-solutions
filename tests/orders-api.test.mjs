@@ -148,21 +148,13 @@ test('receipt: PNG → payment_verification + submitted payment under receipts/;
   assert.equal((await (await view(reference, trackingToken)).json()).payment, null);
 });
 
-test('receipt: a Raket order number replaces the image; the same Raket number cannot be used twice', async () => {
+test('receipt: a Raket order number is not a payment; a receipt image is still required', async () => {
   gcashReady();
   const a = await placed();
-  const res = await upload(a.reference, a.trackingToken, undefined, { raketOrder: ' RK-12345 ' });
-  assert.equal(res.status, 200);
-  const [p] = q('SELECT * FROM payments');
-  assert.deepEqual([p.status, p.customer_reference, p.receipt_key], ['submitted', 'Raket RK-12345', null]);
-  assert.equal(q('SELECT status FROM orders')[0].status, 'payment_verification');
-  assert.equal([...r2.map.keys()].filter(k => k.startsWith('receipts/')).length, 0);
-  const b = await placed({ email: 'other@example.com' });
-  const dup = await upload(b.reference, b.trackingToken, undefined, { raketOrder: 'rk-12345' });
-  assert.equal(dup.status, 409);
-  for (const bad of ['', 'ab', 'x'.repeat(41), 'RK 1;DROP']) {
-    assert.equal((await upload(b.reference, b.trackingToken, undefined, { raketOrder: bad })).status, 400, bad);
-  }
+  const res = await upload(a.reference, a.trackingToken, undefined, { raketOrder: 'RK-12345' });
+  assert.equal(res.status, 400);
+  assert.equal(q('SELECT * FROM payments').length, 0);
+  assert.equal(q('SELECT status FROM orders')[0].status, 'pending_payment');
 });
 
 test('receipt: SVG labelled PNG, mismatched type, or over 5 MB → 400, nothing stored', async () => {
