@@ -217,7 +217,20 @@ test("admin can't complete a custom order via status (B5); allowedNext offers de
   assert.ok((await (await admin(`/${o.id}`)).json()).allowedNext.includes('delivered'));
   const t = await addOrder('for_review', 'template');
   const tn = (await (await admin(`/${t.id}`)).json()).allowedNext;
-  assert.ok(tn.includes('completed') && tn.includes('delivered'));
+  assert.ok(tn.includes('delivered') && !tn.includes('completed'), 'a ready-made order goes straight live, with no Completed step');
+});
+
+test('custom orders: the proof and the customer move them; admin only refunds, delivers after approval, or starts a stuck paid order', async () => {
+  const next = async (s) => { const o = await addOrder(s); return [o, (await (await admin(`/${o.id}`)).json()).allowedNext]; };
+  assert.deepEqual((await next('payment_confirmed'))[1], ['in_production', 'refunded']);
+  for (const s of ['in_production', 'for_review', 'revision_requested']) {
+    const [o, n] = await next(s);
+    assert.deepEqual(n, ['refunded'], s);
+    for (const to of ['in_production', 'revision_requested']) if (to !== s) {
+      assert.equal((await admin(`/${o.id}`, { body: { action: 'status', to } })).status, 400, `${s} -> ${to}`);
+    }
+  }
+  assert.deepEqual((await next('completed'))[1], ['delivered', 'refunded']);
 });
 
 test('B6: admin cannot put a custom order in review without a proof; allowedNext omits for_review', async () => {

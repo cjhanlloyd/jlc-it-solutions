@@ -7,7 +7,8 @@ import { SECURITY_HEADERS } from '../../server/security-headers';
 
 interface Env { DB: D1Database; PHOTOS: R2Bucket }
 
-const NOT_FOUND = () => new Response('Not found', { status: 404 });
+// no-store: a photo asked for before its invitation is live must not stay cached as missing once it goes live
+const NOT_FOUND = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const key = decodeSegment(new URL(request.url).pathname.slice('/photos/'.length));

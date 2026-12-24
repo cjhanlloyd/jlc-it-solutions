@@ -74,6 +74,16 @@ export function canTransition(from: string, to: string): boolean {
   return (NEXT[from as OrderStatus] as readonly string[]).includes(to);
 }
 
+// The moves an admin makes by hand. The rest happen on their own: approving a receipt publishes a ready-made order,
+// sending a proof puts a custom one in review, and the customer approves it or asks for changes.
+const NOT_FOR_TEMPLATES: readonly OrderStatus[] = ['in_production', 'revision_requested', 'completed'];
+export function adminMoves(from: string, custom: boolean): OrderStatus[] {
+  if (!Object.prototype.hasOwnProperty.call(NEXT, from)) return [];
+  return NEXT[from as OrderStatus].filter((to) => custom
+    ? to !== 'for_review' && to !== 'completed' && to !== 'revision_requested' && (to !== 'in_production' || from === 'payment_confirmed') && (to !== 'delivered' || from === 'completed')
+    : !NOT_FOR_TEMPLATES.includes(to));
+}
+
 export function isFinal(s: string): boolean {
   return s === 'cancelled' || s === 'refunded';
 }

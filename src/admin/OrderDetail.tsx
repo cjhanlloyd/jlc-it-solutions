@@ -7,7 +7,7 @@ import type { InvitationStyle } from '../../shared/invitation-style';
 import { isSafeLink } from '../../shared/links';
 import { optimizeImage } from '../components/admin/images';
 import { STATUS_LABEL, type OrderStatus } from '../../shared/order-status';
-import { peso, photoSrc, useInvitationFonts } from '../invitations/kit';
+import { peso, useInvitationFonts } from '../invitations/kit';
 import { resolveCoverIndex } from '../invitations/style-render';
 import { viewEvents, type AttirePhoto, type WishItem } from '../invitations/event-view';
 import type { Extras } from '../../shared/extras';
@@ -22,7 +22,7 @@ type Detail = {
   assignees?: { email: string; name: string }[];
   customerId?: number | null;
   customer: { name: string; email?: string; phone?: string };
-  invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] } | null;
+  invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; logo?: string | null; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] } | null;
   payments: Payment[];
   proofs?: Proof[];
   events: { at: string; actor: string; kind: string; from: string | null; to: string | null; note: string | null; visible: boolean }[];
@@ -117,6 +117,27 @@ function ProofUploader({ busy, send }: { busy: boolean; send: (body: Record<stri
 }
 
 type Confirm = { kind: 'reject'; paymentId: number } | { kind: 'refund' } | { kind: 'cancel' };
+
+// The invitation preview, with its photos fetched through the signed-in admin route: before an invitation is live the public
+// /photos/ address answers "not found", and asking it early would leave a broken image in the browser after it goes live.
+function Preview({ session, orderId, invitation }: { session: Session; orderId: number; invitation: NonNullable<Detail['invitation']> }) {
+  const keys = [...invitation.photos, invitation.giftQr, invitation.logo].filter((k): k is string => !!k);
+  const [src, setSrc] = useState<Record<string, string> | null>(null);
+  const wanted = keys.join('|');
+  useEffect(() => {
+    let stale = false;
+    Promise.all(keys.map((k) => session.image(`/api/admin/orders/${orderId}/photo?key=${encodeURIComponent(k)}`).then((u) => [k, u] as const, () => [k, ''] as const)))
+      .then((pairs) => { if (!stale) setSrc(Object.fromEntries(pairs)); });
+    return () => { stale = true; };
+  }, [session, orderId, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!src) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600"><Spinner /> Loading preview…</p>;
+  const at = (k?: string | null) => (k && src[k]) || undefined;
+  const photos = invitation.photos.map((k) => at(k)).filter((u): u is string => !!u);
+  return (
+    <InvitationView layoutKey={invitation.layoutKey} scheme={invitation.colorScheme} details={invitation.logo && at(invitation.logo) ? { ...invitation.details, logo: at(invitation.logo) } : invitation.details}
+      photos={photos} style={resolveCoverIndex(invitation.style ?? {}, invitation.photos.filter((k) => at(k)))} giftQr={at(invitation.giftQr)} events={viewEvents(invitation)} />
+  );
+}
 
 export default function OrderDetail({ session, id }: { session: Session; id: number }) {
   useInvitationFonts();
@@ -319,8 +340,7 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
           <h2 className="font-display text-lg font-semibold">Invitation preview</h2>
           <div className="mt-3 max-h-[40rem] overflow-y-auto rounded-control border border-slate-200">
             <Suspense fallback={<p className="flex items-center gap-2 p-4 text-sm text-slate-600"><Spinner /> Loading preview…</p>}>
-              <InvitationView layoutKey={invitation.layoutKey} scheme={invitation.colorScheme} details={invitation.details} photos={invitation.photos.map(photoSrc)} style={resolveCoverIndex(invitation.style ?? {}, invitation.photos)}
-                giftQr={invitation.giftQr ? photoSrc(invitation.giftQr) : undefined} events={viewEvents(invitation)} />
+              <Preview session={session} orderId={order.id} invitation={invitation} />
             </Suspense>
           </div>
         </Card>

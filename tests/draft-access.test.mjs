@@ -86,7 +86,10 @@ test('guests reach neither a draft nor a pending invitation', async () => {
   for (const s of ['draft', 'pending']) {
     setStatus(s);
     assert.equal((await call(invitations, 'GET', '/api/invitations/i/maria-abc')).status, 404, s);
-    assert.equal((await call(photo, 'GET', '/photos/inv/1/0.jpg')).status, 404, s);
+    const res = await call(photo, 'GET', '/photos/inv/1/0.jpg');
+    assert.equal(res.status, 404, s);
+    // never cached: once the invitation goes live, the same address must show the photo at once
+    assert.equal(res.headers.get('Cache-Control'), 'no-store', s);
   }
 });
 

@@ -770,7 +770,8 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
 }
 /* The guest page's reserve dialog sits outside the layout, so it carries the scheme variables itself. */
 .inv.inv-dialog {
-  width: min(440px, calc(100% - 32px)); min-height: 0; max-height: calc(100% - 32px); overflow: auto; padding: 24px 20px;
+  /* margin: auto keeps it centred on site pages too, where the base styles reset every margin to 0 */
+  margin: auto; width: min(440px, calc(100% - 32px)); min-height: 0; max-height: calc(100% - 32px); overflow: auto; padding: 24px 20px;
   font-family: var(--sans); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 48px -24px rgb(0 0 0 / .45);
 }
 .inv-dialog::backdrop { background: rgb(0 0 0 / .55); }

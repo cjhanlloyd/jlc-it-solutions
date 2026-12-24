@@ -146,7 +146,7 @@ test('detail: Editor gets no contact fields or receipt URLs; Administrator does'
   assert.ok(!JSON.stringify(ed).includes('ana@example.com'));
   assert.ok(!JSON.stringify(ed).includes('0917'));
   assert.deepEqual(ed.payments, []); // no payment rows at all, so no receipt URLs
-  assert.deepEqual(ed.allowedNext, ['in_production', 'revision_requested', 'completed', 'delivered']);
+  assert.deepEqual(ed.allowedNext, ['delivered'], 'a ready-made order in review only goes live; designer steps do not apply');
   assert.equal(ed.invitation.layoutKey, 'classic');
   assert.deepEqual(ed.invitation.photos, ['inv/x/0.png']);
   assert.deepEqual(ed.invitation.style, {}, 'an invitation without a style reads as {}');
@@ -213,13 +213,15 @@ test('reject: reason required; with reason → pending_payment', async () => {
 });
 
 test('status: work moves allowed, non-allowed next → 400, unknown target → 400', async () => {
-  const id = addOrder('for_review');
+  const id = addOrder('in_production');
   assert.equal((await act(id, 'ed', { action: 'status', to: 'payment_confirmed' })).status, 400);
   assert.equal((await act(id, 'ed', { action: 'status', to: 'pending_payment' })).status, 400);
   assert.equal((await act(id, 'ed', { action: 'status', to: 'bogus' })).status, 400);
-  assert.equal((await act(id, 'ed', { action: 'status', to: 'revision_requested', note: 'Fix the date' })).status, 200);
-  assert.equal(q(`SELECT status FROM orders WHERE id = ${id}`)[0].status, 'revision_requested');
-  assert.equal((await act(id, 'ed', { action: 'status', to: 'completed' })).status, 400, 'revision_requested cannot go to completed');
+  assert.equal((await act(id, 'ed', { action: 'status', to: 'for_review' })).status, 200, 'a stuck ready-made order can be put back on its way to going live');
+  assert.equal(q(`SELECT status FROM orders WHERE id = ${id}`)[0].status, 'for_review');
+  for (const to of ['revision_requested', 'completed', 'in_production']) {
+    assert.equal((await act(id, 'ed', { action: 'status', to })).status, 400, `a ready-made order has no ${to} step`);
+  }
   const p = addOrder('pending_payment');
   assert.equal((await act(p, 'adm', { action: 'status', to: 'cancelled' })).status, 200);
   assert.equal(q(`SELECT status FROM orders WHERE id = ${p}`)[0].status, 'cancelled');
@@ -242,6 +244,25 @@ test('detail: lists the active admins an order can be assigned to, only for role
   assert.ok(asAdmin.assignees.every((a) => typeof a.email === 'string' && typeof a.name === 'string' && Object.keys(a).length === 2), 'email and name only');
   const asEditor = await (await api(`/${id}`, { as: 'ed' })).json();
   assert.deepEqual(asEditor.assignees, []);
+});
+
+test('order photo: the preview gets the invitation\'s own photos before it is live, never other files', async () => {
+  const id = addOrder('payment_verification');
+  const inv = q(`SELECT product_id FROM orders WHERE id = ${id}`)[0].product_id;
+  db.exec.exec(`UPDATE invitations SET photos = '["inv/${inv}/0.jpg"]', logo_key = 'inv/${inv}/logo-1.png' WHERE id = ${inv}`);
+  r2.map.set(`inv/${inv}/0.jpg`, { body: 'jpg', bytes: Buffer.from('jpg'), httpMetadata: { contentType: 'image/jpeg' } });
+  r2.map.set('inv/999/0.jpg', { body: 'other', bytes: Buffer.from('other'), httpMetadata: { contentType: 'image/jpeg' } });
+  const photo = (key, as = 'adm') => api(`/${id}/photo?key=${encodeURIComponent(key)}`, { as });
+  const ok = await photo(`inv/${inv}/0.jpg`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(ok.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal((await photo('inv/999/0.jpg')).status, 404, 'another invitation\'s file');
+  assert.equal((await photo(`receipts/${id}/1.png`)).status, 404, 'not an invitation photo');
+  assert.equal((await photo(`inv/${inv}/missing.jpg`)).status, 404);
+  assert.equal((await api(`/${id}/photo?key=${encodeURIComponent(`inv/${inv}/0.jpg`)}`)).status, 401, 'signed in only');
+  const detail = await (await api(`/${id}`, { as: 'adm' })).json();
+  assert.equal(detail.invitation.logo, `inv/${inv}/logo-1.png`);
 });
 
 test('refund, assign, note', async () => {

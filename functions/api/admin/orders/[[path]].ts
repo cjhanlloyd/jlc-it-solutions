@@ -10,7 +10,7 @@ import { SECURITY_HEADERS } from '../../../../server/security-headers';
 import { LIMITS } from '../../../../shared/invitation-fields';
 import { isSafeLink } from '../../../../shared/links';
 import { occasionOf } from '../../../../shared/occasions';
-import { canTransition, STATUSES, STATUS_LABEL, type OrderStatus } from '../../../../shared/order-status';
+import { adminMoves, canTransition, STATUSES, STATUS_LABEL, type OrderStatus } from '../../../../shared/order-status';
 
 interface Env {
   DB: D1Database;
@@ -57,6 +57,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const o = await env.DB.prepare('SELECT reference FROM orders WHERE id = ?').bind(Number(proofM[1])).first<any>();
       return (o && await streamProof(env.DB, env.PHOTOS, Number(proofM[1]), Number(proofM[2]), o.reference)) || json({ error: 'Proof not found.' }, 404);
     }
+    const photoM = route.match(/^GET \/(\d+)\/photo$/);
+    if (photoM) return await orderPhoto(env, Number(photoM[1]), new URL(request.url).searchParams.get('key') ?? '');
     const m = route.match(/^(GET|POST) \/(\d+)$/);
     if (!m) return json({ error: 'Not found.' }, 404);
     return m[1] === 'GET' ? await detail(env, me, Number(m[2])) : await action(context, me, Number(m[2]));
@@ -116,7 +118,7 @@ async function list(env: Env, me: Admin, params: URLSearchParams): Promise<Respo
 
 async function detail(env: Env, me: Admin, id: number): Promise<Response> {
   const o = await env.DB.prepare(
-    `SELECT o.*, i.slug, i.tier, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
+    `SELECT o.*, i.slug, i.tier, i.logo_key AS inv_logo, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
   ).bind(id).first<any>();
   if (!o) return NOT_FOUND();
   const assign = can(me.role, 'orders.assign');
@@ -142,7 +144,7 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
     customerId: o.customer_id ?? null,
     customer: { name: o.customer_name ?? '', ...(can(me.role, 'orders.contact') ? { email: o.customer_email, phone: o.customer_phone ?? '' } : {}) },
     invitation: o.slug ? {
-      slug: o.slug, status: o.invitation_status, layoutKey: o.layout_key, colorScheme: parse(o.color_scheme, {}), style: parse(o.style, {}), details: parse(o.details, {}), photos: parse(o.photos, []), giftQr: o.inv_gift_qr ?? null, ...features,
+      slug: o.slug, status: o.invitation_status, layoutKey: o.layout_key, colorScheme: parse(o.color_scheme, {}), style: parse(o.style, {}), details: parse(o.details, {}), photos: parse(o.photos, []), giftQr: o.inv_gift_qr ?? null, logo: o.inv_logo ?? null, ...features,
     } : null,
     // Payments (amounts, references, reviewers) are admin-only
     payments: !review ? [] : (payments.results || []).map((p) => ({
@@ -152,9 +154,16 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
     })),
     events: (events.results || []).map((e) => ({ at: e.at, actor: e.actor, kind: e.kind, from: e.from_status, to: e.to_status, note: e.note, visible: !!e.visible })),
     // Custom orders: only the customer completes them, and delivery waits for that approval
-    allowedNext: STATUSES.filter((s) => canTransition(o.status, s) && can(me.role, NEXT_ACTION[s])
-      && !(custom && (s === 'completed' || s === 'for_review' || (s === 'delivered' && o.status !== 'completed')))),
+    allowedNext: STATUSES.filter((s) => adminMoves(o.status, custom).includes(s) && can(me.role, NEXT_ACTION[s])),
   });
+}
+
+// The order's own invitation files for the admin preview, live or not: the public /photos/ route serves only live invitations
+async function orderPhoto(env: Env, orderId: number, key: string): Promise<Response> {
+  const o = await env.DB.prepare('SELECT product_id FROM orders WHERE id = ?').bind(orderId).first<{ product_id: number }>();
+  const obj = o && key.startsWith(`inv/${o.product_id}/`) && !key.includes('..') ? await env.PHOTOS.get(key) : null;
+  if (!obj) return json({ error: 'Photo not found.' }, 404);
+  return new Response(obj.body, { headers: { ...SECURITY_HEADERS, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store' } });
 }
 
 async function receipt(env: Env, orderId: number, paymentId: number): Promise<Response> {
@@ -219,6 +228,7 @@ async function action(context: EventContext<Env, any, any>, me: Admin, id: numbe
       if (!canTransition(order.status, b.to)) return json({ error: `An order in ${label(order.status)} cannot move to ${label(b.to)}.` }, 400);
       if (b.to === 'completed' && order.package_kind === 'custom') return json({ error: 'Only the customer can approve a custom design.' }, 400);
       if (b.to === 'for_review' && order.package_kind === 'custom') return json({ error: 'Send a proof to put a custom order in review.' }, 400);
+      if (!adminMoves(order.status, order.package_kind === 'custom').includes(b.to)) return json({ error: `${label(b.to)} is not a step for this order.` }, 400);
       const r = await transition(env.DB, id, b.to, { actor, note: note || undefined });
       if (!r.ok) return fail(r);
       if (b.to === 'cancelled') later('cancelled');
