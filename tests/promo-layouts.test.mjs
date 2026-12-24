@@ -155,3 +155,25 @@ test('NewYear: fireworks, gold confetti and a midnight clock, decorative only; a
   // fireworks stay as static blooms; the clock hand and the flip tiles stand still
   assert.match(reduce, /\.ny-fireworks i, \.ny-confetti i, \.ny-confetti i::after, \.ny-sky::after, \.ny \.cd-num \{ animation: none; \}/);
 });
+
+test('FlashSale: a moving ticker (gone once ended), a giant "Flash sale" that keeps the deal a surprise, an urgency countdown, and "almost gone" only on Limited products', () => {
+  const html = render('flashsale', { details: { bestDeal: { name: 'Hoodie', percentOff: 35 } }, products: [...items(1, { tag: 'limited' }), ...items(2).slice(1)] });
+  assert.match(html, /<div class="fs-ticker" aria-hidden="true"/);
+  const runs = (html.split('fs-ticker-run')[1].split('</div>')[0].match(/<span/g) ?? []).length;
+  assert.ok(runs > 0 && runs <= 16, `${runs} ticker items`);
+  assert.match(html, /<p class="fs-big" aria-hidden="true">Flash sale<\/p>/);
+  assert.equal(html.split('35%').length - 1, 1, 'the deal shows only inside the scratch card');
+  assert.equal((html.match(/\bfs-low\b/g) ?? []).length, 1, 'only the Limited product');
+  const ended = render('flashsale', { details: { ended: true, bestDeal: { name: 'Hoodie', percentOff: 35 } } });
+  assert.match(ended, /<main class="inv pr fs fs-over"/);
+  assert.match(ended, /<p class="fs-big" aria-hidden="true">Sale ended<\/p>/);
+  const view = promoSampleView({ productType: 'promo_page', layoutKey: 'flashsale', sampleDetails: D, samplePhotos: [] });
+  assert.ok(view.details.bestDeal?.percentOff > 0, 'the design page sample has a deal to show');
+  const block = cssBlock('Flash Sale');
+  for (const sel of ['.fs .fs-low', '.fs .pr-countdown .cd-num', '.fs-over .pr-countdown', '.fs .pr-cta:hover', '.fs :focus-visible']) assert.ok(block.includes(sel), sel);
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\{ animation: none; \}/);
+  for (const sel of ['.fs-ticker-run', '.fs .fs-low::after']) assert.ok(reduce.includes(sel), `${sel} stops`);
+});
