@@ -366,7 +366,7 @@ test('reveal: a veiled cover stage with a Discover more button; no cover gives a
 test('reveal: the shop stays visible; blur and transition only under no-preference; phone sizing uses a container query', () => {
   assert.ok(RV({}, { rsvpSlot: createElement('p', null, 'Shelf') }).includes('<p>Shelf</p>'));
   const css = readFileSync(fileURLToPath(new URL('../src/invitations/invitations.css', import.meta.url)), 'utf8');
-  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^}]*\})*\}/g, '');
+  const outside = css.replace(/@media \(prefers-reduced-motion: (?:no-preference|reduce)\) \{(?:[^{}]|\{[^}]*\})*\}/g, ''); // a reduce rule only stops motion
   assert.doesNotMatch(outside, /\.rv[^{]*\{[^}]*(?:animation|transition)/);
   assert.match(css, /no-preference\) \{[^@]*\.rv-frame img \{[^}]*transition/);
   assert.doesNotMatch(css, /@media[^{]*(?:min|max)-width[^{]*\{[^}]*\.rv/);

@@ -268,3 +268,17 @@ test('BookSlot: an appointment card over a soft aura with a calendar date block;
   const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(reduce, /\.bk-aura i, \.bk-cal::after \{ display: none; \}/); // the motion itself only runs under no-preference
 });
+
+test('Reveal: light rays behind the stage, decorative only; the photo stays veiled until shown; motion stops under reduced motion', () => {
+  const html = render('reveal');
+  assert.match(html, /<div class="rv-rays" aria-hidden="true"/);
+  assert.match(html, /data-shown="false"/, 'server markup stays veiled');
+  assert.match(render('reveal', { details: { ended: true } }), /<main class="inv pr rv rv-over"/, 'marked once the promo ends');
+  const block = cssBlock('The Reveal');
+  assert.match(block, /\.rv-stage\[data-shown='false'\] \.rv-frame > img \{[^}]*filter:/, 'the veil');
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.rv-rays::before, \.rv-stage\[data-shown='false'\]::before, \.rv:not\(\.rv-over\) \.pr-eyebrow::before, \.rv-stage\[data-shown='true'\] \.rv-frame::after \{ animation: none; \}/);
+  assert.match(reduce, /\.rv-frame::after \{ display: none; \}/, 'no light sweep');
+});
