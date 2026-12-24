@@ -119,12 +119,15 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
     `SELECT o.*, i.slug, i.tier, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
   ).bind(id).first<any>();
   if (!o) return NOT_FOUND();
-  const [payments, events, proofs, features] = await Promise.all([
+  const assign = can(me.role, 'orders.assign');
+  const [payments, events, proofs, features, assignees] = await Promise.all([
     env.DB.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY id').bind(id).all<any>(),
     env.DB.prepare('SELECT at, actor, kind, from_status, to_status, note, visible FROM order_events WHERE order_id = ? ORDER BY at, id').bind(id).all<any>(),
     proofList(env.DB, id),
     // What guests see in the event sections, so the preview matches the guest page (read-only, no reserver names)
     o.slug ? guestFeatures(env.DB, { id: o.product_id, extras: o.inv_extras, tier: o.tier }, null) : null,
+    // Who the order can be assigned to: active admin accounts only (the assign action refuses anyone else)
+    assign ? env.DB.prepare("SELECT email, fullName FROM admins WHERE status = 'Active' ORDER BY fullName, email").all<any>() : null,
   ]);
   const review = can(me.role, 'payments.review');
   const custom = o.package_kind === 'custom';
@@ -135,6 +138,7 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
       deliveredAt: o.delivered_at, assignedTo: o.assigned_to, designerNotes: o.designer_notes ?? null,
     },
     proofs,
+    assignees: (assignees?.results || []).map((a) => ({ email: a.email, name: a.fullName || a.email })),
     customerId: o.customer_id ?? null,
     customer: { name: o.customer_name ?? '', ...(can(me.role, 'orders.contact') ? { email: o.customer_email, phone: o.customer_phone ?? '' } : {}) },
     invitation: o.slug ? {

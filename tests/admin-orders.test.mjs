@@ -235,6 +235,15 @@ test('deliver → invitation live, delivered, emailed reflects SMTP', async () =
   assert.equal((await act(id, 'ed', { action: 'deliver' })).status, 409);
 });
 
+test('detail: lists the active admins an order can be assigned to, only for roles that can assign', async () => {
+  const id = addOrder('for_review');
+  const asAdmin = await (await api(`/${id}`, { as: 'adm' })).json();
+  assert.ok(asAdmin.assignees.some((a) => a.email === 'ed@jlc.test' && a.name === 'ed'));
+  assert.ok(asAdmin.assignees.every((a) => typeof a.email === 'string' && typeof a.name === 'string' && Object.keys(a).length === 2), 'email and name only');
+  const asEditor = await (await api(`/${id}`, { as: 'ed' })).json();
+  assert.deepEqual(asEditor.assignees, []);
+});
+
 test('refund, assign, note', async () => {
   const id = addOrder('delivered');
   assert.equal((await act(id, 'adm', { action: 'refund', note: 'Customer asked' })).status, 200);

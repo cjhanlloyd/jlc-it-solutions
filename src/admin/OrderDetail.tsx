@@ -1,6 +1,6 @@
 // One order: header, receipts with Approve/Reject, invitation preview, actions, assignment, notes and timeline.
 // Buttons follow server/permissions; the server enforces every action again.
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { can } from '../../server/permissions';
 import { LIMITS } from '../../shared/invitation-fields';
 import type { InvitationStyle } from '../../shared/invitation-style';
@@ -11,7 +11,7 @@ import { peso, photoSrc, useInvitationFonts } from '../invitations/kit';
 import { resolveCoverIndex } from '../invitations/style-render';
 import { viewEvents, type AttirePhoto, type WishItem } from '../invitations/event-view';
 import type { Extras } from '../../shared/extras';
-import { Button, Card, Spinner, StatusPill, TextArea, TextField } from '../ui';
+import { Button, Card, Select, Spinner, StatusPill, TextArea, TextField } from '../ui';
 import { fmtDate, fmtManila, type Session } from './api';
 
 const InvitationView = lazy(() => import('../invitations/InvitationView'));
@@ -19,6 +19,7 @@ const InvitationView = lazy(() => import('../invitations/InvitationView'));
 type Payment = { id: number; status: string; amountCentavos: number; customerReference: string | null; submittedAt: string; verifiedBy: string | null; verifiedAt: string | null; adminReference: string | null; note: string | null; receiptUrl?: string };
 type Detail = {
   order: { id: number; reference: string; status: OrderStatus; title: string; designName: string; amountCentavos?: number; promoCode?: string | null; discountCentavos?: number; packageName?: string; packageKind?: string; tier?: string; designerNotes?: string | null; createdAt: string; paymentDeadline: string | null; deliveredAt: string | null; assignedTo: string | null };
+  assignees?: { email: string; name: string }[];
   customerId?: number | null;
   customer: { name: string; email?: string; phone?: string };
   invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] } | null;
@@ -130,6 +131,9 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
   const [adminRef, setAdminRef] = useState('');
   const [assignTo, setAssignTo] = useState('');
   const [note, setNote] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  // The confirmation opens as a modal over the page, wherever the button was, with the text box focused
+  useEffect(() => { const d = dialog.current; if (confirm && d && !d.open) d.showModal(); if (!confirm && d?.open) d.close(); }, [confirm]);
 
   const load = useCallback(() => session.api<Detail>(`/api/admin/orders/${id}`).then(setData, (e: Error) => setLoadError(e.message)), [session, id]);
   useEffect(() => { load(); }, [load]);
@@ -211,14 +215,17 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
         </Card>
       )}
 
-      <div aria-live="polite">
-        {notice && <p role="status" className="rounded-control bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</p>}
-        {error && <p role="alert" className="rounded-control bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{error}</p>}
+      {/* Fixed to the bottom of the screen, so the result shows next to whichever button was pressed */}
+      <div aria-live="polite" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-xl space-y-2">
+        {notice && <p role="status" className="flex items-start gap-3 rounded-control bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-lg ring-1 ring-emerald-200"><span className="flex-1">{notice}</span><button type="button" onClick={() => setNotice('')} className="font-semibold underline">Dismiss</button></p>}
+        {error && !confirm && <p role="alert" className="flex items-start gap-3 rounded-control bg-red-50 px-4 py-3 text-sm font-medium text-red-800 shadow-lg ring-1 ring-red-200"><span className="flex-1">{error}</span><button type="button" onClick={() => setError('')} className="font-semibold underline">Dismiss</button></p>}
       </div>
 
+      <dialog ref={dialog} aria-labelledby="confirm-title" onClose={() => { setConfirm(null); setConfirmText(''); }}
+        className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-red-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/40">
       {confirm && (
-        <Card className="border-red-200">
-          <h2 className="font-display text-lg font-semibold">{confirm.kind === 'reject' ? 'Reject this payment?' : confirm.kind === 'refund' ? 'Refund this order?' : 'Cancel this order?'}</h2>
+        <form method="dialog" className="p-5" onSubmit={(e) => { e.preventDefault(); if (!busy && !(confirm.kind === 'reject' && !confirmText.trim())) submitConfirm(); }}>
+          <h2 id="confirm-title" className="font-display text-lg font-semibold">{confirm.kind === 'reject' ? 'Reject this payment?' : confirm.kind === 'refund' ? 'Refund this order?' : 'Cancel this order?'}</h2>
           <p className="mt-1 text-sm text-slate-600">
             {confirm.kind === 'reject' ? 'The order goes back to Pending Payment and the customer is emailed the reason.'
               : confirm.kind === 'refund' ? 'The invitation goes offline. Refund the customer in GCash first. This cannot be undone.'
@@ -226,16 +233,18 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
           </p>
           <div className="mt-3">
             <TextArea label={confirm.kind === 'reject' ? 'Reason (shown to the customer)' : 'Note (shown to the customer)'} rows={3} required={confirm.kind === 'reject'}
-              maxLength={confirm.kind === 'reject' ? LIMITS.rejectReason : 1000} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+              maxLength={confirm.kind === 'reject' ? LIMITS.rejectReason : 1000} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoFocus />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="danger" loading={busy} disabled={confirm.kind === 'reject' && !confirmText.trim()} onClick={submitConfirm}>
+            <Button type="submit" variant="danger" loading={busy} disabled={confirm.kind === 'reject' && !confirmText.trim()}>
               {confirm.kind === 'reject' ? 'Reject payment' : confirm.kind === 'refund' ? 'Confirm refund' : 'Cancel order'}
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => { setConfirm(null); setConfirmText(''); }}>Go back</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => { setConfirm(null); setConfirmText(''); }}>Go back</Button>
           </div>
-        </Card>
+          {error && <p role="alert" className="mt-3 rounded-control bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{error}</p>}
+        </form>
       )}
+      </dialog>
 
       {/* Payments are admin-only; the API sends none to other roles */}
       {can(role, 'payments.review') && <Card>
@@ -321,11 +330,18 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
         {can(role, 'orders.assign') && (
           <Card>
             <h2 className="font-display text-lg font-semibold">Assignment</h2>
-            <p className="mt-1 text-sm text-slate-600">Assigned to {order.assignedTo || 'nobody'}.</p>
-            <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: 'assign', email: assignTo.trim() }, () => 'Assigned.')) setAssignTo(''); }}>
-              <div className="min-w-48 flex-1"><TextField label="Admin email" type="email" required value={assignTo} onChange={(e) => setAssignTo(e.target.value)} /></div>
-              <Button type="submit" variant="secondary" disabled={busy}>Assign</Button>
+            <p className="mt-1 text-sm text-slate-600">Who is working on this order. Designers see the orders assigned to them, plus paid orders nobody has taken. It is only for your team: the customer is not told.</p>
+            <p className="mt-2 text-sm">Assigned to <span className="font-semibold">{order.assignedTo ? (data.assignees?.find((a) => a.email === order.assignedTo)?.name ?? order.assignedTo) : 'nobody'}</span>.</p>
+            <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: 'assign', email: assignTo }, (_, n = data.assignees?.find((a) => a.email === assignTo)?.name) => `Assigned to ${n ?? assignTo}.`)) setAssignTo(''); }}>
+              <div className="min-w-48 flex-1">
+                <Select label="Team member" required value={assignTo} onChange={(e) => setAssignTo(e.target.value)} hint="Only people with an admin account are listed.">
+                  <option value="">Choose…</option>
+                  {(data.assignees ?? []).filter((a) => a.email !== order.assignedTo).map((a) => <option key={a.email} value={a.email}>{a.name === a.email ? a.email : `${a.name} (${a.email})`}</option>)}
+                </Select>
+              </div>
+              <Button type="submit" variant="secondary" disabled={busy || !assignTo}>Assign</Button>
             </form>
+            {can(role, 'users.manage') && <p className="mt-2 text-xs text-slate-600">To assign someone new, add them under <a href="#/users" className="font-semibold text-brand-800 underline">Users</a> first.</p>}
             <div className="mt-2 flex gap-2">
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => run({ action: 'assign', email: session.user.email }, () => 'Assigned to you.')}>Assign to me</Button>
               {order.assignedTo && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run({ action: 'assign', email: null }, () => 'Unassigned.')}>Unassign</Button>}
