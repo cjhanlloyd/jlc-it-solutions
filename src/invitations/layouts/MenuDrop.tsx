@@ -7,7 +7,7 @@ import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
 
 // The one hand-lettered font for this design, loaded only when a Menu Drop page renders.
-export const MD2_FONT = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap';
+const MD2_FONT = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap';
 
 // Chalk doodles: a bowl of rice with rising steam between two herb sprigs (hidden when the business has a logo), and corner flourishes.
 const Sprig = ({ flip }: { flip?: boolean }) => (

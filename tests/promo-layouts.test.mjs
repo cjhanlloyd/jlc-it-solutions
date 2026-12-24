@@ -221,6 +221,7 @@ test('Menu Drop: a framed chalkboard hero with chalk doodles, decorative only; d
   assert.match(block, /\.md2-board/);
   assert.match(block, /\.md2 \.md2-board \.pr-cta:hover/, 'CTA hover stays on-brand on the board');
   assert.match(block, /\.md2 \.md2-board :focus-visible/, 'focus ring visible on the board');
+  assert.match(block, /\.md2 \.md2-board \.pr-cta:focus-visible \{ outline-offset: 7px; \}/, 'CTA focus ring sits outside its decorative ring');
   assert.match(block, /pointer-events: none/);
   assertMotionStops(block);
   const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
