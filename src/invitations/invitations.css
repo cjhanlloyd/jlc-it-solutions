@@ -1092,15 +1092,116 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   .ny-fireworks i, .ny-confetti i, .ny-confetti i::after, .ny-sky::after, .ny .cd-num { animation: none; }
 }
 
-/* Launch: bold and left-aligned, square cards, a heavy bar */
-.ln { --r: 0; }
-.ln .pr-hero { max-width: 960px; margin: 0 auto; padding: 48px 20px 36px 24px; text-align: left; border-left: 12px solid var(--p); }
-.ln-bar { width: 72px; height: 10px; margin-bottom: 18px; background: var(--a); }
-.ln .pr-logo { margin-left: 0; border-radius: 0; }
-.ln .pr-headline { margin-left: 0; font-family: var(--sans); font-weight: 800; letter-spacing: -.03em; text-transform: uppercase; }
-.ln .pr-message { margin-left: 0; }
-.ln .pr-card { border: 0; border-top: 6px solid var(--p); }
-.ln .pr-h { font-family: var(--sans); font-weight: 800; text-transform: uppercase; }
+/* Launch: a grand opening. A striped shop awning over a bright sunburst hero, a satin ribbon that splits once on load, confetti from the cut and a "Now open" stamp; bold grotesk type, lifted cards */
+.ln {
+  --r: 18px;
+  --ln-awn: 30px; /* awning height, scallops included */
+  --ln-ry: 86px; /* the ribbon's centre line, also where the stamp lands and the confetti bursts from */
+  --ln-st: 108px; /* stamp size */
+  --ln-gap: calc(var(--ln-st) / 2 + 10px); /* how far each ribbon half pulls back from the centre */
+  --ln-sun: color-mix(in srgb, var(--a) 45%, white);
+  --ln-satin: linear-gradient(180deg, color-mix(in srgb, var(--a) 55%, white), var(--a) 45%, color-mix(in srgb, var(--a) 72%, black));
+  --ln-grot: 'Space Grotesk', var(--sans);
+}
+@container (min-width: 900px) { .ln { --ln-awn: 42px; --ln-ry: 120px; --ln-st: 152px; } }
+.ln .pr-hero { isolation: isolate; padding: calc(var(--ln-ry) + var(--ln-st) / 2 + 18px) 20px 56px; }
+@container (min-width: 900px) { .ln .pr-hero { padding-bottom: 84px; } }
+.ln .pr-hero:not(.inv-cover) {
+  background:
+    radial-gradient(ellipse 60% 46% at 50% var(--ln-ry), color-mix(in srgb, var(--ln-sun) 40%, transparent), transparent 70%),
+    radial-gradient(circle at 50% var(--ln-ry), transparent 0, var(--bg) 78%),
+    repeating-conic-gradient(from 0deg at 50% var(--ln-ry), color-mix(in srgb, var(--p) 9%, transparent) 0 5deg, transparent 5deg 10deg),
+    linear-gradient(var(--bg) 40%, color-mix(in srgb, var(--p) 8%, var(--bg)));
+}
+.ln .inv-cover .ln-confetti { background: radial-gradient(ellipse 80% 55% at 50% 60%, var(--cover-overlay), transparent); } /* deepens the customer's own overlay behind the text */
+.ln-awning, .ln-confetti, .ln-ribbon, .ln-stamp { position: absolute; pointer-events: none; }
+/* A striped shop awning with a scalloped edge, one scallop per stripe */
+.ln-awning { inset: 0 0 auto; z-index: 1; height: var(--ln-awn);
+  background: linear-gradient(rgb(0 0 0 / .14), transparent 60%), repeating-linear-gradient(90deg, var(--p) 0 28px, color-mix(in srgb, var(--bg) 85%, white) 28px 56px);
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 14px) no-repeat, radial-gradient(circle 14px at 50% 0, #000 96%, transparent) 0 100% / 28px 14px repeat-x;
+  mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 14px) no-repeat, radial-gradient(circle 14px at 50% 0, #000 96%, transparent) 0 100% / 28px 14px repeat-x; }
+/* The satin ribbon, two halves meeting in the middle that snap apart once and droop a little, cut ends notched */
+.ln-ribbon { inset: calc(var(--ln-ry) - 17px) 0 auto; z-index: 1; height: 34px; filter: drop-shadow(0 6px 6px rgb(0 0 0 / .22)); }
+.ln-ribbon i { position: absolute; top: 0; left: 0; width: 50%; height: 100%; background: var(--ln-satin); transform-origin: 0 50%;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%);
+  transform: translateX(calc(var(--ln-gap) * -1)) rotate(2.5deg); animation: ln-split-l 1s cubic-bezier(.6, -.35, .25, 1.35) .55s both; }
+.ln-ribbon i + i { left: 50%; transform-origin: 100% 50%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 16px 50%);
+  transform: translateX(var(--ln-gap)) rotate(-2.5deg); animation-name: ln-split-r; }
+.ln-ribbon i::before { content: ''; position: absolute; inset: 5px 0; border-block: 1.5px dashed rgb(255 255 255 / .55); }
+@keyframes ln-split-l { from { transform: none; } }
+@keyframes ln-split-r { from { transform: none; } }
+/* The stamp lands in the gap after the cut */
+.ln-stamp { top: calc(var(--ln-ry) - var(--ln-st) / 2); left: 50%; z-index: 2; width: var(--ln-st); height: var(--ln-st); margin-left: calc(var(--ln-st) / -2);
+  transform: rotate(-10deg); filter: drop-shadow(0 10px 14px rgb(0 0 0 / .3)); animation: ln-stamp .55s cubic-bezier(.3, 1.5, .5, 1) 1.15s both; }
+.ln-stamp svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ln-stamp-disc { fill: var(--p); stroke: var(--ln-sun); stroke-width: 4; }
+.ln-stamp-line { fill: none; stroke: var(--ln-sun); stroke-width: 2.5; stroke-dasharray: 5 5; }
+.ln-stamp text { font-family: var(--ln-grot); font-weight: 700; text-anchor: middle; fill: var(--bg); }
+.ln-stamp .ln-stamp-ring { font-size: 17px; text-anchor: start; letter-spacing: 1px; }
+.ln-stamp-big { font-size: 36px; letter-spacing: -.5px; }
+@keyframes ln-stamp { from { opacity: 0; transform: rotate(-32deg) scale(2.3); } }
+/* Confetti bursting from the cut, tumbling once and landing around the awning and ribbon */
+.ln-confetti { inset: 0; z-index: -1; overflow: hidden; }
+.ln-confetti i { position: absolute; top: var(--ln-ry); left: 50%; width: 7px; height: 15px; margin: -7px 0 0 -3px;
+  transform: translate(calc(var(--dx) * 1cqw), var(--dy)) rotate(var(--r)); animation: ln-burst 1.3s cubic-bezier(.1, .8, .3, 1) var(--t) both; }
+.ln-confetti i::after { content: ''; position: absolute; inset: 0; border-radius: 2px; background: var(--c); animation: ln-tumble 1.3s ease-out var(--t) both; }
+.ln-confetti .ln-dot { width: 10px; height: 10px; }
+.ln-confetti .ln-dot::after { border-radius: 50%; }
+.ln-p { --c: var(--p); }
+.ln-a { --c: var(--a); }
+.ln-y { --c: var(--ln-sun); }
+.ln-confetti .ln-low { display: none; }
+@container (min-width: 1000px) { .ln-confetti .ln-low { display: block; } }
+@keyframes ln-burst { from { opacity: 0; transform: translate(0, 0) rotate(0) scale(.3); } 12% { opacity: 1; } }
+@keyframes ln-tumble { from { transform: rotateX(900deg) rotate(360deg); } }
+/* Type, a bold grotesk headline in the primary, the business name as a pill */
+.ln .pr-logo { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--bg) 85%, white), 0 14px 28px -12px rgb(0 0 0 / .5); }
+.ln .pr-eyebrow { font-family: var(--ln-grot); font-weight: 700; letter-spacing: .3em; }
+.ln .pr-hero:not(.inv-cover) .pr-eyebrow, .ln .pr-hero:not(.inv-cover) .pr-until { color: var(--p); }
+.ln .pr-eyebrow::before, .ln .pr-eyebrow::after { content: ''; display: inline-block; width: 22px; height: 3px; margin: 0 10px; vertical-align: middle; border-radius: 2px; background: var(--a); }
+.ln .pr-headline { max-width: 13em; margin: 14px auto 0; font-family: var(--ln-grot); font-size: clamp(2.3rem, 10cqw, 5.2rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.ln .pr-headline::after { content: ''; display: block; width: 76px; height: 7px; margin: 20px auto 0; border-radius: 4px; background: var(--a); }
+.ln .pr-business { display: inline-block; max-width: 100%; margin-top: 18px; padding: 6px 18px; font-size: .82rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; overflow-wrap: anywhere; border: 2px solid currentColor; border-radius: 99px; }
+.ln .pr-hero:not(.inv-cover) .pr-business { color: var(--p); background: color-mix(in srgb, var(--bg) 70%, white); }
+.ln .pr-message { margin-top: 18px; font-size: 1.12rem; line-height: 1.5; }
+.ln .pr-until { margin-top: 24px; font-size: .78rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+/* The countdown as bold tiles */
+.ln .pr-countdown { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-top: 12px; }
+.ln .cd-unit:not(:last-child) { display: inline-flex; flex-direction: column; align-items: center; min-width: 84px; padding: 10px 12px 8px; color: var(--fg); text-shadow: none; border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 40%, white); box-shadow: inset 0 -4px 0 var(--a), 0 12px 22px -14px rgb(0 0 0 / .45); }
+.ln .cd-unit:not(:last-child) .cd-num { font-family: var(--ln-grot); font-size: 2.3rem; font-weight: 700; line-height: 1; color: var(--p); text-shadow: none; font-variant-numeric: tabular-nums; }
+.ln .cd-unit:not(:last-child) .cd-label { font-size: .66rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--fg); text-shadow: none; }
+.ln .cd-unit:last-child { font-family: var(--ln-grot); font-weight: 600; }
+/* The CTA, a solid primary pill, with its own hover and focus ring, since the shared ones repaint with --fg */
+.ln .pr-hero .pr-cta { margin-top: 28px; padding: 15px 38px; font-family: var(--ln-grot); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--bg); text-shadow: none;
+  background: var(--p); border: 0; border-radius: 99px; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--p) 70%, black), 0 14px 28px -12px color-mix(in srgb, var(--p) 80%, black); transition: transform .2s, background-color .2s; }
+.ln .pr-hero .pr-cta:hover { opacity: 1; color: var(--bg); background: color-mix(in srgb, var(--p) 82%, black); transform: translateY(-2px); }
+.ln .pr-hero :focus-visible { outline: 3px solid var(--p); outline-offset: 4px; }
+.ln .pr-hero.inv-cover :focus-visible { outline-color: var(--cover-fg); }
+.ln .pr-offer { margin: 18px 14px 0; border: 2px dashed var(--a); background: color-mix(in srgb, var(--bg) 40%, white); }
+@container (min-width: 588px) { .ln .pr-offer { margin: 18px auto 0; } }
+/* Products as lifted white cards with rounded photos */
+.ln .pr-h { margin-top: 30px; text-align: center; font-family: var(--ln-grot); font-size: 2rem; font-weight: 700; letter-spacing: -.02em; color: var(--p); }
+.ln .pr-h::after { content: ''; display: block; width: 56px; height: 5px; margin: 10px auto 0; border-radius: 3px; background: var(--a); }
+.ln .pr-note { text-align: center; }
+.ln .pr-grid { gap: 18px 14px; padding-top: 8px; }
+.ln .pr-card { padding: 10px 10px 14px; border: 0; background: color-mix(in srgb, var(--bg) 30%, white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 10%, transparent), 0 20px 32px -24px color-mix(in srgb, var(--p) 70%, black); transition: transform .25s, box-shadow .25s; }
+.ln .pr-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 18%, transparent), 0 26px 36px -24px color-mix(in srgb, var(--p) 80%, black); }
+.ln .pr-card:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 320px); }
+.ln .pr-open img, .ln .pr-noimg { border-radius: 14px; }
+.ln .pr-noimg { background: radial-gradient(circle, color-mix(in srgb, var(--a) 45%, transparent) 0 3px, transparent 3.5px) 0 0 / 22px 22px, radial-gradient(circle, color-mix(in srgb, var(--p) 25%, transparent) 0 2px, transparent 2.5px) 11px 11px / 22px 22px, color-mix(in srgb, var(--p) 8%, var(--bg)); }
+.ln .pr-name { font-family: var(--ln-grot); font-size: 1.05rem; }
+.ln .pr-price strong { color: var(--p); }
+.ln .pr-footer { border-top: 2px solid color-mix(in srgb, var(--a) 50%, transparent); }
+.ln .pr-footer h2 { font-family: var(--ln-grot); font-weight: 700; color: var(--p); }
+@media (prefers-reduced-motion: reduce) {
+  /* the split ribbon, landed confetti and stamp are the resting state, so stopping the animation hides nothing */
+  .ln-ribbon i, .ln-confetti i, .ln-confetti i::after, .ln-stamp { animation: none; }
+  .ln-ribbon i + i { animation: none; }
+  .ln .pr-hero .pr-cta, .ln .pr-card { transition: none; }
+  .ln .pr-hero .pr-cta:hover, .ln .pr-card:hover { transform: none; }
+}
 
 /* Spotlight: clean and neutral */
 .sp { --r: 8px; }

@@ -155,3 +155,18 @@ test('NewYear: fireworks, gold confetti and a midnight clock, decorative only; a
   // fireworks stay as static blooms; the clock hand and the flip tiles stand still
   assert.match(reduce, /\.ny-fireworks i, \.ny-confetti i, \.ny-confetti i::after, \.ny-sky::after, \.ny \.cd-num \{ animation: none; \}/);
 });
+
+test('Launch: a shop awning, a ribbon that splits once, confetti and a "Now open" stamp, decorative only; motion stops under reduced motion', () => {
+  const html = render('launch');
+  for (const cls of ['ln-awning', 'ln-ribbon', 'ln-confetti', 'ln-stamp']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  const bits = (html.split('ln-confetti')[1].split('</div>')[0].match(/<i/g) ?? []).length;
+  assert.ok(bits > 0 && bits <= 24, `${bits} confetti`);
+  const block = cssBlock('Launch');
+  assert.match(block, /pointer-events: none/);
+  assert.match(block, /\.ln \.pr-hero \.pr-cta:hover/, 'own CTA hover');
+  assert.match(block, /\.ln \.pr-hero :focus-visible/, 'own focus ring');
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  // the split ribbon, landed confetti and stamp are the resting state, so stopping the animation leaves nothing hidden
+  assert.match(reduce, /\.ln-ribbon i, \.ln-confetti i, \.ln-confetti i::after, \.ln-stamp \{ animation: none; \}/);
+});
