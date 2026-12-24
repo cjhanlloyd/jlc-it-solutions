@@ -12,6 +12,7 @@ import { fromList } from '../../shared/packages';
 import { sampleStyle } from '../../shared/invitation-style';
 import { PROMO_SAMPLES, sampleItemsFor } from '../../shared/promo-samples';
 import Shop, { SHOP_VIEW } from '../promo/Shop';
+import { bestDeal } from '../promo/cart';
 
 const loadView = () => import('../invitations/InvitationView');
 const InvitationView = React.lazy(loadView);
@@ -29,7 +30,9 @@ const sampleOf = (d: { productType: string; sampleDetails: any }) => {
 export function promoSampleView(design: Pick<Design, 'productType' | 'layoutKey' | 'sampleDetails' | 'samplePhotos'>, business = true) {
   const promo = design.productType === 'promo_page';
   const sample = promo ? PROMO_SAMPLES[design.layoutKey as keyof typeof PROMO_SAMPLES] : undefined;
-  const details = sample && business ? { ...sampleOf(design), logo: sample.logo } : sampleOf(design);
+  // A promo sample also gets its products' best deal, as a customer's page does, so offer figures are not empty.
+  const base = promo ? { ...sampleOf(design), bestDeal: bestDeal(sampleItemsFor(design.layoutKey)) } : sampleOf(design);
+  const details = sample && business ? { ...base, logo: sample.logo } : base;
   const photos = design.samplePhotos?.length ? design.samplePhotos : sample && business ? [sample.cover] : [];
   const rsvpSlot = promo ? <Shop slug="preview" items={sampleItemsFor(design.layoutKey)} details={details} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[design.layoutKey]} /> : undefined;
   return { details, photos, style: sampleStyle(photos.length), rsvpSlot };

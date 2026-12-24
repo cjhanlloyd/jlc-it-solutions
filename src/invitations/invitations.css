@@ -1296,36 +1296,111 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   .sp-beam, .sp-motes i { animation: none; }
 }
 
-/* Flash Sale: loud, square-cornered, a giant figure, a scratch card and a scrolling strip of products */
-.fs { --r: 4px; }
-.fs .pr-hero { padding: 44px 16px 32px; border-bottom: 6px solid var(--p); }
-.fs .pr-headline { font-family: var(--sans); font-weight: 900; letter-spacing: -.03em; text-transform: uppercase; overflow-wrap: anywhere; }
-.fs-big { margin: 0 auto 4px; font-family: var(--sans); font-size: clamp(2rem, 13cqw, 4.5rem); font-weight: 900; line-height: 1; color: var(--bg); background: var(--p); display: inline-block; padding: 6px 14px; transform: rotate(-2deg); overflow-wrap: anywhere; max-width: 100%; }
-/* First screen at 375 x 667: ~20 padding + 48 figure + 64 headline + 28 business + 25 date + 30 countdown + 56 button + 22 spare = ~295 px, so the card starts near 310 */
-@container (max-width: 600px) {
-  .fs .pr-hero { padding: 20px 16px 16px; }
-  .fs .pr-headline { margin: 6px auto 2px; font-size: clamp(1.8rem, 8cqw, 3.4rem); }
-  .fs .pr-logo { width: 56px; height: 56px; margin-bottom: 8px; }
-  .fs .pr-message { margin-top: 6px; }
-  .fs .pr-until { margin-top: 6px; }
-  .fs .pr-cta { margin-top: 10px; }
-  .fs-claim { margin-top: 12px; }
+/* Flash Sale: high energy. A ticker tape across the top, a giant stacked "Flash sale" over a turning sunburst, hard-edged countdown blocks,
+   square cards with a hard shadow, "almost gone" only on Limited products, the scratch card as a sale ticket and a scrolling strip of products */
+.fs {
+  --r: 4px;
+  --fs-ink: #1d1012; /* fixed dark text on the accent: both stored accents (#f2a900, #ffd166) give 8:1 or more with it */
+  --fs-hard: 5px 5px 0;
 }
-.fs-claim { max-width: 420px; margin: 20px auto 0; padding: 0 14px; text-align: center; }
-.fs-card { position: relative; min-height: 150px; overflow: hidden; border: 3px dashed var(--a); border-radius: var(--r); background: color-mix(in srgb, var(--a) 14%, var(--bg)); }
-.fs-offer { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; padding: 12px; overflow-wrap: anywhere; }
-.fs-offer strong { font-size: 2rem; font-weight: 900; line-height: 1.05; color: var(--p); }
+.fs :focus-visible { outline: 3px solid var(--p); outline-offset: 3px; }
+/* The ticker is a tilted-feeling tape in the primary colour, text in the background colour (5.5:1 or more in both stored schemes) */
+.fs-ticker { position: relative; z-index: 1; overflow: hidden; padding: 9px 0; color: var(--bg); background: var(--p); border-bottom: 4px solid var(--a); pointer-events: none; }
+.fs-ticker-run { display: flex; width: max-content; font-family: 'Space Grotesk', var(--sans); font-size: .95rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.fs-ticker-run span::after { content: '✦'; content: '✦' / ''; margin: 0 22px; color: var(--a); }
+@keyframes fs-ticker { to { transform: translateX(-50%); } }
+.fs .pr-hero { isolation: isolate; padding: 40px 16px 40px; border-bottom: 6px solid var(--p); }
+@container (min-width: 900px) { .fs .pr-hero { padding: 64px 40px 60px; } }
+/* A sunburst of primary rays behind the figure, faded toward the edges; it turns once every 90 seconds */
+.fs-burst { position: absolute; z-index: -1; left: 50%; top: 30%; width: max(150%, 1100px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--p) 11%, transparent) 0 6deg, transparent 6deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, rgb(0 0 0 / .5) 30%, transparent 62%); mask: radial-gradient(closest-side, #000 8%, rgb(0 0 0 / .5) 30%, transparent 62%); }
+.fs .inv-cover .fs-burst { opacity: .5; }
+@keyframes fs-spin { to { transform: translate(-50%, -50%) rotate(1turn); } }
+.fs .pr-logo { width: 72px; height: 72px; border-radius: var(--r); background: var(--bg); box-shadow: 0 0 0 3px var(--fg), var(--fs-hard) var(--p); }
+/* The giant figure is "Flash sale" stacked one word a line, the first in the text colour, the second in the primary, both with an accent drop */
+.fs-big { width: min-content; max-width: 100%; margin: 4px auto 0; font-family: 'Space Grotesk', var(--sans); font-size: clamp(4rem, 23cqw, 9.5rem); font-weight: 700; line-height: .84; letter-spacing: -.05em;
+  text-transform: uppercase; overflow-wrap: normal; transform: skewX(-8deg); }
+.fs .fs-big { color: var(--p); text-shadow: .04em .04em 0 var(--a); }
+.fs .fs-big::first-line { color: var(--fg); }
+.fs-over .fs-big { font-size: clamp(3rem, 16cqw, 6.5rem); }
+.fs .inv-cover .fs-big, .fs .inv-cover .fs-big::first-line { color: var(--cover-fg); text-shadow: .04em .04em 0 var(--p); }
+.fs .pr-headline { max-width: 16em; margin: 18px auto 6px; font-family: var(--sans); font-size: clamp(1.7rem, 7cqw, 3.2rem); font-weight: 900; line-height: 1.02; letter-spacing: -.03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fs .pr-hero:not(.inv-cover) .pr-headline { color: var(--fg); }
+.fs .pr-business { font-size: .85rem; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fs .pr-until { margin-top: 18px; font-size: .78rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+/* The countdown in hard-edged blocks with a pulsing "live" dot */
+.fs .pr-countdown { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
+.fs .pr-countdown::before { content: ''; align-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 25%, transparent); }
+@keyframes fs-live { to { opacity: .35; transform: scale(.7); } }
+.fs-over .pr-countdown { display: none; }
+.fs .cd-unit { display: inline-flex; align-items: baseline; gap: 6px; }
+.fs .pr-countdown .cd-num { min-width: 1.5em; padding: 2px 10px; font-family: 'Space Grotesk', var(--sans); font-size: clamp(1.8rem, 8cqw, 2.6rem); font-weight: 700; line-height: 1.15; color: var(--bg); text-shadow: none; background: var(--fg); border-radius: var(--r); box-shadow: 4px 4px 0 var(--p); }
+.fs .cd-label { font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.fs .pr-hero .pr-cta { margin-top: 24px; padding: 15px 34px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--bg); text-shadow: none; background: var(--p); border: 0; border-radius: var(--r); box-shadow: var(--fs-hard) var(--a); }
+.fs .pr-cta:hover { color: var(--bg); background: var(--p); opacity: 1; transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--a); }
+/* First screen at 375 x 667, tape 42 + padding 28 + figure ~150 + headline ~70 + business 24 + countdown 50 + button 56, so the button shows */
+@container (max-width: 600px) {
+  .fs .pr-hero { padding: 22px 16px 26px; }
+  .fs .pr-logo { width: 52px; height: 52px; margin-bottom: 6px; }
+  .fs .pr-headline { margin-top: 12px; }
+  .fs .pr-message { margin-top: 8px; }
+  .fs .pr-until { margin-top: 10px; }
+  .fs .pr-hero .pr-cta { margin-top: 16px; }
+  .fs-claim { margin-top: 16px; }
+}
+/* The scratch card as a sale ticket, solid frame, hard primary shadow, notched sides */
+.fs-claim { max-width: 420px; margin: 26px auto 0; padding: 0 14px; text-align: center; }
+.fs-card { position: relative; min-height: 150px; overflow: hidden; border: 3px solid var(--fg); border-radius: var(--r); background: color-mix(in srgb, var(--a) 16%, var(--bg)); box-shadow: 6px 6px 0 var(--p);
+  -webkit-mask: radial-gradient(circle 10px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 10px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 10px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 10px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; }
+.fs-offer { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; padding: 12px 22px; overflow-wrap: anywhere; }
+.fs-offer strong { font-family: 'Space Grotesk', var(--sans); font-size: clamp(1.5rem, 7cqw, 2.1rem); font-weight: 700; line-height: 1.05; text-transform: uppercase; color: var(--p); }
+.fs-offer span { font-weight: 700; }
 .fs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--p); touch-action: none; cursor: crosshair; }
 .fs-canvas-off { display: none; }
-.fs-claim .btn { margin-top: 12px; }
-.pr-marquee { overflow: hidden; margin: 0 -14px 12px; padding: 10px 0; color: var(--bg); background: var(--p); font-weight: 800; text-transform: uppercase; white-space: nowrap; }
+.fs-claim .btn { margin-top: 16px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; border-width: 2px; }
+/* The offer strip as an accent band */
+.fs .pr-offer { max-width: none; margin: 22px 0 0; padding: 10px 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--fs-ink); background: var(--a); border: 0; border-radius: 0; }
+/* Products as square cards, a hard primary shadow, sale prices loud */
+.fs .pr-h { margin-top: 26px; font-family: var(--sans); font-size: clamp(1.6rem, 6cqw, 2.2rem); font-weight: 900; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; }
+.fs .pr-h::after { content: ''; display: block; width: 64px; height: 6px; margin-top: 6px; background: var(--p); box-shadow: 10px 0 0 var(--a); }
+.fs .pr-grid { gap: 18px 14px; padding: 4px 6px 16px 0; }
+.fs .pr-card { position: relative; border: 2px solid var(--fg); border-radius: var(--r); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); box-shadow: var(--fs-hard) color-mix(in srgb, var(--fg) 85%, transparent); }
+.fs .pr-card:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 320px); }
+.fs .pr-open img, .fs .pr-noimg { border-radius: 2px; }
+.fs .pr-noimg { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--p) 18%, var(--bg)) 0 12px, color-mix(in srgb, var(--p) 8%, var(--bg)) 12px 24px); }
+.fs .pr-name { font-weight: 800; }
+.fs .pr-chip { border-radius: 2px; text-transform: uppercase; letter-spacing: .08em; }
+.fs .pr-price s { opacity: .7; }
+.fs .pr-price strong { font-size: 1.15rem; font-weight: 900; color: var(--p); }
+.fs .pr-step button { border-width: 2px; }
+/* "Almost gone" marks only products the business tagged Limited (no stock level is invented); a red frame and a pulsing flag over the photo */
+.fs .fs-low { border-color: var(--p); box-shadow: var(--fs-hard) var(--p); }
+.fs .fs-low .pr-chip { color: var(--bg); background: var(--p); }
+.fs .fs-low::after { content: 'Almost gone'; content: 'Almost gone' / ''; position: absolute; top: 16px; left: -6px; padding: 4px 10px; font-size: .7rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--fs-ink); background: var(--a); box-shadow: 3px 3px 0 var(--fg); pointer-events: none; }
+@keyframes fs-flag { to { transform: scale(1.08) rotate(-3deg); } }
+/* The strip of product names over the grid, a dark tape under the red ticker */
+.pr-marquee { overflow: hidden; margin: 0 -14px 16px; padding: 10px 0; color: var(--bg); background: var(--fg); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .pr-marquee-run { display: flex; gap: 28px; width: max-content; padding-left: 14px; }
-.pr-marquee-run span::before { content: '★'; margin-right: 28px; color: var(--a); }
+.pr-marquee-run span::before { content: '★'; content: '★' / ''; margin-right: 28px; color: var(--a); }
+@keyframes pr-marquee { to { transform: translateX(-50%); } }
+.fs .pr-footer h2 { font-weight: 900; text-transform: uppercase; }
+/* All motion only when the visitor has not asked for less */
 @media (prefers-reduced-motion: no-preference) {
+  .fs-ticker-run { animation: fs-ticker 22s linear infinite; }
+  .fs-burst { animation: fs-spin 90s linear infinite; }
+  .fs .pr-countdown::before { animation: fs-live 1.2s ease-in-out infinite alternate; }
+  .fs .fs-low::after { animation: fs-flag 1.4s ease-in-out infinite alternate; }
   .pr-marquee-run { animation: pr-marquee 24s linear infinite; }
+  .fs .pr-hero .pr-cta { transition: transform .15s; }
   .fs-canvas-off { display: block; opacity: 0; transition: opacity .5s; pointer-events: none; }
 }
-@keyframes pr-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .fs-ticker-run, .fs-burst, .fs .pr-countdown::before, .fs .fs-low::after, .pr-marquee-run { animation: none; }
+  .fs .pr-hero .pr-cta { transition: none; }
+}
 
 /* Menu Drop: a café chalkboard in a wooden frame over a faint gingham tablecloth, hand-lettered in Caveat, a steaming bowl drawn in chalk; products are a swipeable deck of flip cards drawn as little chalkboards with dotted price leaders */
 .md2 {

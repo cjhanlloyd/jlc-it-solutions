@@ -77,7 +77,7 @@ export default function Shop({ slug, items: given, details: d, orderingOpen, has
   const list = (
       <ul className="pr-grid">
         {items.map((it) => (
-          <li key={it.id} className={`pr-card${it.availability === 'soldout' ? ' pr-out' : ''}`}>
+          <li key={it.id} className={`pr-card${it.availability === 'soldout' ? ' pr-out' : it.tag === 'limited' && view === 'strip' ? ' fs-low' : ''}`}>
             <button type="button" className="pr-open" onClick={() => { tap(it.id); setOpen(it); }}>
               {it.photo ? <img src={it.photo} alt="" loading="lazy" decoding="async" /> : <span className="pr-noimg" aria-hidden="true" />}
               <span className="pr-name">{it.name}</span>
