@@ -26,40 +26,51 @@ import Footer, { SlimFooter } from './components/Footer.tsx';
 // Pages other than the homepage load on demand, so each page downloads only its own code.
 // chunk(): one shared download per page file, so the loading screen can fetch the current page's code ahead of time.
 const chunks = new Map<string, Promise<any>>();
+const loaded = new Map<string, any>();
 const loaders = new Map<string, () => Promise<any>>();
 const chunk = (key: string, load: () => Promise<any>) => {
   const get = () => {
     let p = chunks.get(key);
-    if (!p) { p = load().catch((e) => { chunks.delete(key); throw e; }); chunks.set(key, p); }
+    if (!p) { p = load().then((m) => { loaded.set(key, m); return m; }, (e) => { chunks.delete(key); throw e; }); chunks.set(key, p); }
     return p;
   };
   loaders.set(key, get);
   return get;
 };
-const DesignsPage = React.lazy(chunk('./site/DesignsPage.tsx', () => import('./site/DesignsPage.tsx')));
-const PromoPagesPage = React.lazy(chunk('./site/PromoPagesPage.tsx', () => import('./site/PromoPagesPage.tsx')));
-const OccasionPage = React.lazy(chunk('./site/OccasionPage.tsx', () => import('./site/OccasionPage.tsx')));
-const GuidePage = React.lazy(chunk('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx')));
-const GuidesIndex = React.lazy(() => chunk('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx'))().then((m: any) => ({ default: m.GuidesIndex })));
-const ServicesPage = React.lazy(chunk('./site/ServicesPage', () => import('./site/ServicesPage')));
-const AboutPage = React.lazy(chunk('./site/AboutPage', () => import('./site/AboutPage')));
-const ContactPage = React.lazy(chunk('./site/ContactPage', () => import('./site/ContactPage')));
+// Like React.lazy, but once the code is in it renders at once instead of showing the empty fallback for a frame.
+function lazyPage<P extends object>(key: string, load: () => Promise<any>, pick: (m: any) => React.ComponentType<P> = (m) => m.default) {
+  const get = chunk(key, load);
+  const Lazy = React.lazy(() => get().then((m) => ({ default: pick(m) })));
+  return function Page(props: P) {
+    // Decided once per mount: switching from Lazy to the real component later would remount the page and lose its state
+    const [C] = React.useState<React.ComponentType<P>>(() => (loaded.has(key) ? pick(loaded.get(key)) : Lazy));
+    return <C {...props} />;
+  };
+}
+const DesignsPage = lazyPage('./site/DesignsPage.tsx', () => import('./site/DesignsPage.tsx'));
+const PromoPagesPage = lazyPage('./site/PromoPagesPage.tsx', () => import('./site/PromoPagesPage.tsx'));
+const OccasionPage = lazyPage('./site/OccasionPage.tsx', () => import('./site/OccasionPage.tsx'));
+const GuidePage = lazyPage('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx'));
+const GuidesIndex = lazyPage('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx'), (m) => m.GuidesIndex);
+const ServicesPage = lazyPage('./site/ServicesPage', () => import('./site/ServicesPage'));
+const AboutPage = lazyPage('./site/AboutPage', () => import('./site/AboutPage'));
+const ContactPage = lazyPage('./site/ContactPage', () => import('./site/ContactPage'));
 import SiteBanner from './site/SiteBanner.tsx';
 import SiteLoader from './site/SiteLoader.tsx';
 import { firstPaintReady } from './site/first-paint.ts';
 import ConsentBanner from './site/ConsentBanner.tsx';
 import HomePage from './site/HomePage.tsx';
-const DesignPage = React.lazy(chunk('./site/DesignPage.tsx', () => import('./site/DesignPage.tsx')));
-const EditorPage = React.lazy(chunk('./invitations/EditorPage.tsx', () => import('./invitations/EditorPage.tsx')));
-const OrderPage = React.lazy(chunk('./invitations/OrderPage.tsx', () => import('./invitations/OrderPage.tsx')));
-const TrackPage = React.lazy(chunk('./invitations/TrackPage.tsx', () => import('./invitations/TrackPage.tsx')));
-const ManagePage = React.lazy(chunk('./invitations/ManagePage.tsx', () => import('./invitations/ManagePage.tsx')));
-const AccountPage = React.lazy(chunk('./invitations/AccountPage.tsx', () => import('./invitations/AccountPage.tsx')));
-const ReviewsPage = React.lazy(chunk('./site/ReviewsPage.tsx', () => import('./site/ReviewsPage.tsx')));
+const DesignPage = lazyPage('./site/DesignPage.tsx', () => import('./site/DesignPage.tsx'));
+const EditorPage = lazyPage('./invitations/EditorPage.tsx', () => import('./invitations/EditorPage.tsx'));
+const OrderPage = lazyPage('./invitations/OrderPage.tsx', () => import('./invitations/OrderPage.tsx'));
+const TrackPage = lazyPage('./invitations/TrackPage.tsx', () => import('./invitations/TrackPage.tsx'));
+const ManagePage = lazyPage('./invitations/ManagePage.tsx', () => import('./invitations/ManagePage.tsx'));
+const AccountPage = lazyPage('./invitations/AccountPage.tsx', () => import('./invitations/AccountPage.tsx'));
+const ReviewsPage = lazyPage('./site/ReviewsPage.tsx', () => import('./site/ReviewsPage.tsx'));
 const CheckinPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.CheckinPage })));
 const PassPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.PassPage })));
-const PolicyPage = React.lazy(chunk('./invitations/PolicyPage.tsx', () => import('./invitations/PolicyPage.tsx')));
-const RaketPage = React.lazy(chunk('./site/RaketPage.tsx', () => import('./site/RaketPage.tsx')));
+const PolicyPage = lazyPage('./invitations/PolicyPage.tsx', () => import('./invitations/PolicyPage.tsx'));
+const RaketPage = lazyPage('./site/RaketPage.tsx', () => import('./site/RaketPage.tsx'));
 import { go, Link } from './invitations/kit.tsx';
 import { routeFor, metaFor, withSearch, type Route } from './site/routes.ts';
 
