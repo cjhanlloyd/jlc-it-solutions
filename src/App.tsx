@@ -34,6 +34,7 @@ const AboutPage = React.lazy(() => import('./site/AboutPage'));
 const ContactPage = React.lazy(() => import('./site/ContactPage'));
 import SiteBanner from './site/SiteBanner.tsx';
 import SiteLoader from './site/SiteLoader.tsx';
+import { firstPaintReady } from './site/first-paint.ts';
 import ConsentBanner from './site/ConsentBanner.tsx';
 import HomePage from './site/HomePage.tsx';
 const DesignPage = React.lazy(() => import('./site/DesignPage.tsx'));
@@ -122,6 +123,7 @@ export default function App() {
 
   // Fetch corporate public data on mount
   const loadPublicData = async () => {
+    const ready = firstPaintReady(route.page === 'home'); // in parallel with the request below
     try {
       const response = await fetch('/api/public-data');
       if (response.ok) {
@@ -140,6 +142,7 @@ export default function App() {
     } catch (err) {
       console.error("Failed to load public settings from server, using default static presets.", err);
     } finally {
+      await ready;
       setIsDataLoading(false);
     }
   };

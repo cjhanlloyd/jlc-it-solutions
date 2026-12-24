@@ -7,6 +7,9 @@ export type Design = {
 };
 
 let memo: Promise<Design[]> | null = null;
+let ready: Design[] | null = null;
+/** The list, if this page load already fetched it: lets a page start with it instead of a placeholder. */
+export const designsNow = () => ready;
 
 export function fetchDesigns(): Promise<Design[]> {
   return (memo ??= fetch('/api/invitations/designs')
@@ -14,7 +17,7 @@ export function fetchDesigns(): Promise<Design[]> {
       if (!res.ok) throw new Error('designs');
       const data = await res.json();
       if (!Array.isArray(data?.designs)) throw new Error('designs');
-      return data.designs as Design[];
+      return (ready = data.designs as Design[]);
     })
     .catch((e) => { memo = null; throw e; })); // a failed request is retried by the next caller
 }

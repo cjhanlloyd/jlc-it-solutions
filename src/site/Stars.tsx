@@ -1,7 +1,8 @@
 // Star rating (decorative SVG, text alternative on the wrapper) and the public review card. Review text is a plain React text node.
 import React from 'react';
+import { fetchReviews, reviewsNow, type PublicReview, type ReviewData } from './reviews-api.ts';
 
-export type PublicReview = { displayName: string; rating: number; body: string; date: string };
+export type { PublicReview } from './reviews-api.ts';
 
 export function Stars({ rating, className = 'h-5 w-5' }: { rating: number; className?: string }) {
   return (
@@ -28,10 +29,10 @@ export function ReviewCard({ r }: { r: PublicReview }) {
 }
 
 export function useReviews(limit: number) {
-  const [data, setData] = React.useState<{ average: number | null; count: number; reviews: PublicReview[] } | null | 'offline'>(null);
+  const [data, setData] = React.useState<ReviewData | null | 'offline'>(() => reviewsNow(limit));
   React.useEffect(() => {
-    setData(null);
-    fetch(`/api/reviews?limit=${limit}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setData, () => setData('offline'));
+    setData(reviewsNow(limit));
+    fetchReviews(limit).then(setData, () => setData('offline'));
   }, [limit]);
   return data;
 }

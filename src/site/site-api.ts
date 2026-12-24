@@ -8,19 +8,22 @@ export type SiteContent = {
 };
 
 let memo: Promise<SiteContent> | null = null;
+let ready: SiteContent | null = null;
+/** The content, if this page load already fetched it: lets a page start with it instead of the defaults. */
+export const siteNow = () => ready;
 
 export function fetchSite(): Promise<SiteContent> {
   return (memo ??= fetch('/api/site')
     .then(async (res) => {
       if (!res.ok) throw new Error('site');
       const d = await res.json();
-      return {
+      return (ready = {
         home: d?.home ?? null,
         faqs: Array.isArray(d?.faqs) ? d.faqs : [],
         promoFaqs: Array.isArray(d?.promoFaqs) ? d.promoFaqs : [],
         testimonials: Array.isArray(d?.testimonials) ? d.testimonials : [],
         banner: d?.banner ?? null,
-      } as SiteContent;
+      } as SiteContent);
     })
     .catch((e) => { memo = null; throw e; })); // a failed request is retried by the next caller
 }

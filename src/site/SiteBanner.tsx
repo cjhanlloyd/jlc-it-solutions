@@ -2,14 +2,14 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { NavLink } from './NavLink';
-import { fetchSite, type SiteContent } from './site-api';
+import { fetchSite, siteNow, type SiteContent } from './site-api';
 import { isSafeLink } from '../../shared/links';
 
 const key = (m: string) => `jlc_banner_dismissed:${m}`;
 const dismissed = (m: string) => { try { return sessionStorage.getItem(key(m)) === '1'; } catch { return false; } };
 
 export default function SiteBanner() {
-  const [banner, setBanner] = React.useState<SiteContent['banner']>(null);
+  const [banner, setBanner] = React.useState<SiteContent['banner']>(() => { const b = siteNow()?.banner; return b && !dismissed(b.message) ? b : null; });
   React.useEffect(() => { fetchSite().then((s) => setBanner(s.banner && !dismissed(s.banner.message) ? s.banner : null), () => {}); }, []);
   if (!banner) return null;
   const link = banner.link && isSafeLink(banner.link) ? banner.link : null;

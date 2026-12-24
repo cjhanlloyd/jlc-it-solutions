@@ -4,9 +4,9 @@ import { ArrowRight, CalendarCheck, Heart, Images, KeyRound, MapPin, Plus, Timer
 import DesignCard, { preloadLivePreview } from './DesignCard';
 import DesignShowcase from './DesignShowcase';
 import { NavLink } from './NavLink';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { invitationDesigns } from './design-filter';
-import { fetchSite, type SiteContent } from './site-api';
+import { fetchSite, siteNow, type SiteContent } from './site-api';
 import { splitAnswer } from './faq-text';
 import { FAQS, HERO, HOW_STEPS, INCLUDES, MESSENGER_URL, featuredDesigns } from './home-content';
 import { occasionLabel } from '../invitations/occasions';
@@ -35,7 +35,7 @@ function SectionHead({ id, kicker, title }: { id: string; kicker: string; title:
 }
 
 export default function HomePage() {
-  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
+  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(() => { const all = designsNow(); return all && invitationDesigns(all); });
   React.useEffect(() => { preloadLivePreview(); fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
 
   // Arriving on /#how: the designs above change the page height, so scroll again once they have rendered.
@@ -44,7 +44,7 @@ export default function HomePage() {
   }, [designs]);
 
   // Managed copy; the built-in defaults show while loading, when a field is empty, or if the request fails.
-  const [site, setSite] = React.useState<SiteContent | null>(null);
+  const [site, setSite] = React.useState<SiteContent | null>(siteNow);
   React.useEffect(() => { fetchSite().then(setSite, () => {}); }, []);
   const hero = { eyebrow: site?.home?.eyebrow?.trim() || HERO.eyebrow, title: site?.home?.headline?.trim() || HERO.title, lead: site?.home?.subheadline?.trim() || HERO.lead };
   const faqs: { q: string; a: string; link?: { href: string; label: string } }[] = site?.faqs.length ? site.faqs : FAQS;
