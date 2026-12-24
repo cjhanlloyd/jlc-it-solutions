@@ -10,6 +10,8 @@ import { isPremium } from './design-tier';
 import PriceTag from './PriceTag';
 import { fromList } from '../../shared/packages';
 import { sampleStyle } from '../../shared/invitation-style';
+import { PROMO_SAMPLES, sampleItemsFor } from '../../shared/promo-samples';
+import Shop, { SHOP_VIEW } from '../promo/Shop';
 
 const loadView = () => import('../invitations/InvitationView');
 const InvitationView = React.lazy(loadView);
@@ -17,10 +19,20 @@ const InvitationView = React.lazy(loadView);
 export const preloadLivePreview = () => { loadView().catch(() => {}); };
 
 // Same normalising the customiser preview does, so layouts get a complete details object.
-export const sampleOf = (d: { productType: string; sampleDetails: any }) => {
+const sampleOf = (d: { productType: string; sampleDetails: any }) => {
   const f = formOf(d.productType);
   return f ? f.preview(f.toDraft(d.sampleDetails), f.toDraft(d.sampleDetails)) : d.sampleDetails;
 };
+
+// What a public sample of a design renders; a Promo Page design also gets its sample business's logo, cover and products.
+export function promoSampleView(design: Pick<Design, 'productType' | 'layoutKey' | 'sampleDetails' | 'samplePhotos'>) {
+  const promo = design.productType === 'promo_page';
+  const sample = promo ? PROMO_SAMPLES[design.layoutKey as keyof typeof PROMO_SAMPLES] : undefined;
+  const details = sample ? { ...sampleOf(design), logo: sample.logo } : sampleOf(design);
+  const photos = design.samplePhotos?.length ? design.samplePhotos : sample ? [sample.cover] : [];
+  const rsvpSlot = promo ? <Shop slug="preview" items={sampleItemsFor(design.layoutKey)} details={details} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[design.layoutKey]} /> : undefined;
+  return { details, photos, style: sampleStyle(photos.length), rsvpSlot };
+}
 
 // "From" when the price depends on the package chosen.
 export const hasFrom = (d: Design) => d.packages.filter((p) => p.kind === 'template').length > 1 || d.packages.some((p) => p.kind === 'custom');
@@ -59,7 +71,7 @@ export function LivePreview({ design, eager = false }: { design: Design; eager?:
         {(near || eager) && scale > 0 && scheme && (
           <div style={{ width: RENDER_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
             <React.Suspense fallback={null}>
-              <InvitationView layoutKey={design.layoutKey} scheme={scheme} details={sampleOf(design)} photos={design.samplePhotos ?? []} style={sampleStyle(design.samplePhotos?.length ?? 0)} />
+              <InvitationView layoutKey={design.layoutKey} scheme={scheme} {...promoSampleView(design)} />
             </React.Suspense>
           </div>
         )}

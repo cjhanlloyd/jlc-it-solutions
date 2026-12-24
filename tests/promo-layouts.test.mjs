@@ -1,0 +1,91 @@
+// Promo Page designs: per-design samples, and every layout against awkward content.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { PROMO_SAMPLES, SAMPLE_ITEMS, sampleItemsFor } from '../shared/promo-samples.ts';
+import { PROMO_CTAS } from '../shared/occasions/promo.ts';
+
+globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
+const LAYOUTS = { noel: 'Noel', newyear: 'NewYear', launch: 'Launch', spotlight: 'Spotlight', flashsale: 'FlashSale', menudrop: 'MenuDrop', bookslot: 'BookSlot', reveal: 'Reveal' };
+const outdir = fileURLToPath(new URL('../node_modules/.cache/jlc-tests/promo-layouts', import.meta.url));
+const src = (p) => fileURLToPath(new URL(`../src/${p}`, import.meta.url));
+await build({
+  entryPoints: [...Object.values(LAYOUTS).map((n) => src(`invitations/layouts/${n}.tsx`)), src('promo/Shop.tsx'), src('site/DesignCard.tsx')],
+  bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', outdir, outbase: src(''), outExtension: { '.js': '.mjs' }, logLevel: 'warning',
+});
+const load = (p) => import(pathToFileURL(`${outdir}/${p}.mjs`).href);
+const ShopModule = await load('promo/Shop');
+const Shop = ShopModule.default, { SHOP_VIEW } = ShopModule;
+const { promoSampleView } = await load('site/DesignCard');
+const L = Object.fromEntries(await Promise.all(Object.entries(LAYOUTS).map(async ([k, n]) => [k, (await load(`invitations/layouts/${n}`)).default])));
+
+const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
+const D = { businessName: 'Casa Bonita', headline: 'Merry Christmas', eventDate: '2099-12-25', cta: 'order', fulfilment: ['delivery', 'pickup'], askDate: false, message: 'Thank you for a wonderful year.' };
+const items = (n, over = {}) => Array.from({ length: n }, (_, i) => ({ ...SAMPLE_ITEMS[i % 6], id: i + 1, name: `Product ${i + 1}`, ...over }));
+const render = (key, { details = {}, products = items(4) } = {}) => {
+  const d = { ...D, ...details };
+  const rsvpSlot = createElement(Shop, { slug: 'preview', items: products, details: d, orderingOpen: !d.ended, hasPromoCode: false, preview: true, view: SHOP_VIEW[key] });
+  return renderToStaticMarkup(createElement(L[key], { details: d, scheme, photos: [], style: {}, rsvpSlot }));
+};
+
+test('every promo layout has a sample with a logo, a cover and 4–6 products with photos, and the files exist', () => {
+  for (const key of Object.keys(LAYOUTS)) {
+    const s = PROMO_SAMPLES[key];
+    assert.ok(s, key);
+    assert.ok(s.items.length >= 4 && s.items.length <= 6, `${key}: ${s.items.length} items`);
+    assert.deepEqual(s.items.map((i) => i.id), s.items.map((_, n) => n + 1), key);
+    for (const path of [s.logo, s.cover, ...s.items.map((i) => i.photo)]) assert.ok(path && existsSync('public' + path), `${key}: ${path}`);
+  }
+  assert.ok(PROMO_SAMPLES.flashsale.items.some((i) => i.tag === 'limited'));
+  assert.ok(PROMO_SAMPLES.bookslot.items.every((i) => i.mode === 'reserve'));
+});
+
+test('sampleItemsFor falls back to the generic samples for other layouts', () => {
+  assert.equal(sampleItemsFor('classic'), SAMPLE_ITEMS);
+  assert.equal(sampleItemsFor('noel'), PROMO_SAMPLES.noel.items);
+});
+
+test('Shop preview shows the products it is given', () => {
+  const html = renderToStaticMarkup(createElement(Shop, { slug: 'preview', items: PROMO_SAMPLES.noel.items, details: D, orderingOpen: true, hasPromoCode: false, preview: true }));
+  assert.ok(html.includes(PROMO_SAMPLES.noel.items[0].name));
+  assert.ok(!html.includes('Signature gift box'));
+});
+
+test('a promo design page gets the sample logo, cover and products; other designs are unchanged', () => {
+  const design = { productType: 'promo_page', layoutKey: 'noel', sampleDetails: D, samplePhotos: [] };
+  const view = promoSampleView(design);
+  assert.equal(view.details.logo, PROMO_SAMPLES.noel.logo);
+  assert.deepEqual(view.photos, [PROMO_SAMPLES.noel.cover]);
+  assert.equal(view.style.cover.photo, 0);
+  assert.ok(renderToStaticMarkup(view.rsvpSlot).includes(PROMO_SAMPLES.noel.items[0].name));
+  assert.deepEqual(promoSampleView({ ...design, samplePhotos: ['/a.jpg'] }).photos, ['/a.jpg']);
+  const other = promoSampleView({ productType: 'wedding_invitation', layoutKey: 'classic', sampleDetails: {} });
+  assert.deepEqual([other.photos, other.style, other.rsvpSlot, other.details.logo], [[], {}, undefined, undefined]);
+});
+
+const CASES = {
+  bare: { details: { message: undefined } },
+  long: { details: { headline: 'A very long promo headline that keeps going '.repeat(3).slice(0, 90), businessName: 'B'.repeat(60) } },
+  'one product': { products: items(1) },
+  'twelve products': { products: items(12) },
+  'sold out': { products: items(4, { availability: 'soldout' }) },
+  ended: { details: { ended: true } },
+  'ended, contact CTA': { details: { ended: true, cta: 'contact' } },
+  ...Object.fromEntries(PROMO_CTAS.map((cta) => [`CTA ${cta}`, { details: { cta } }])),
+};
+for (const [key, name] of Object.entries(LAYOUTS)) {
+  for (const [label, c] of Object.entries(CASES)) {
+    test(`${name}: ${label} renders`, () => {
+      const html = render(key, c);
+      const d = { ...D, ...c.details };
+      assert.ok(html.includes(d.headline), 'headline');
+      const talk = d.cta === 'inquire' || d.cta === 'contact';
+      assert.equal(/<a [^>]*\bpr-cta\b/.test(html), !d.ended || talk, 'CTA link');
+      if (d.ended) assert.ok(!/class="[^"]*-ticker\b|data-urgent/.test(html), 'no urgency once ended');
+    });
+  }
+}

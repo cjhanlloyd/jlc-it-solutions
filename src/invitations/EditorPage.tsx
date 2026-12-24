@@ -11,7 +11,7 @@ import { orderKey } from './TrackPage';
 import ProductsTab from '../promo/ProductsTab';
 import Shop, { SHOP_VIEW } from '../promo/Shop';
 import { bestDeal } from '../promo/cart';
-import { SAMPLE_ITEMS } from '../../shared/promo-samples';
+import { sampleItemsFor } from '../../shared/promo-samples';
 import { formOf } from './forms';
 import type { Scheme } from './parts';
 import type { LayoutKey } from './layouts';
@@ -405,7 +405,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const lockNames = d.lock !== 'none';
   const daysLeft = d.purchased ? Math.max(0, PROMO_LIMITS.endDays[tier] - Math.floor((Date.now() - Date.parse(d.purchased)) / 86_400_000)) : PROMO_LIMITS.endDays[tier];
   const fallback = form.toDraft(stage === 'draft' ? design!.sampleDetails : d.details);
-  const previewDetails = isPromo ? { ...form.preview(draft, fallback), logo: logo ? photoSrc(logo) : undefined, ended: false, bestDeal: bestDeal(SAMPLE_ITEMS) } : form.preview(draft, fallback);
+  const previewDetails = isPromo ? { ...form.preview(draft, fallback), logo: logo ? photoSrc(logo) : undefined, ended: false, bestDeal: bestDeal(sampleItemsFor(layoutKey)) } : form.preview(draft, fallback);
   const events = { ...viewEvents({ extras, guestPhotos: d.guestPhotos }), attirePhotos: attirePhotos.map((p) => ({ url: photoSrc(p.key), caption: p.caption })), giftItems: giftItems.map((g) => ({ ...g, reserved: g.reservedAt != null })) };
   const sc = effectiveScheme(chosen, style);
   const card = occasionOf(d.productType)?.card(previewDetails ?? {});
@@ -551,7 +551,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const invitation = (rsvp: boolean) => (
     <InvitationView layoutKey={layoutKey} scheme={chosen} details={previewDetails} photos={photos.map(photoSrc)} style={out} giftQr={giftQr ? photoSrc(giftQr) : undefined}
       events={{ ...events, ...(rsvp && tier === 'premium' && extras.guestPhotos?.enabled ? { guestShare: <p className="text-center text-sm">Guests share their photos here once your invitation is live.</p> } : {}) }}
-      rsvpSlot={isPromo ? <Shop slug="preview" items={[]} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
+      rsvpSlot={isPromo ? <Shop slug="preview" items={sampleItemsFor(layoutKey)} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
   );
   const nav = cur.id === 'review' ? { nextLabel: 'Checkout', onNext: toCheckout }
     : cur.id === 'extras' && !draftStage ? { nextLabel: 'Preview as a guest', onNext: openGuest }

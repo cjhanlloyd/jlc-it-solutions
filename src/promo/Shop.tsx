@@ -39,7 +39,7 @@ export function Stepper({ item, qty, onSet }: { item: ShopItem; qty: number; onS
 }
 
 export default function Shop({ slug, items: given, details: d, orderingOpen, hasPromoCode, preview, view = 'grid' }: Props) {
-  const items = preview ? SAMPLE_ITEMS : given;
+  const items = preview && !given.length ? SAMPLE_ITEMS : given;
   const [lines, setLines] = useState<Line[]>([]);
   const [stage, setStage] = useState<'shop' | 'form'>('shop');
   const [open, setOpen] = useState<ShopItem | null>(null);

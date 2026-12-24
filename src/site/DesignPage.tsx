@@ -3,7 +3,6 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, Check, Expand } from 'lucide-react';
 import InvitationView from '../invitations/InvitationView';
 import GuestPreview from '../invitations/editor/GuestPreview';
-import { sampleStyle } from '../../shared/invitation-style';
 import { useInvitationFonts } from '../invitations/kit';
 import { formOf } from '../invitations/forms';
 import { occasionLabel } from '../invitations/occasions';
@@ -11,7 +10,7 @@ import { pickPackage, type Package } from '../../shared/packages';
 import { track } from './track';
 import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { includeDetail } from './home-content';
-import { PremiumBadge, sampleOf } from './DesignCard';
+import { PremiumBadge, promoSampleView } from './DesignCard';
 import { isPremium } from './design-tier';
 import { NavLink } from './NavLink';
 import PricingCompare from './PricingCompare';
@@ -128,7 +127,7 @@ export default function DesignPage({ slug }: { slug: string }) {
   const pkg = pickPackage(design.packages, pkgKey) ?? design.packages[0] ?? null;
   const custom = pkg?.kind === 'custom';
   const orderable = formOf(design.productType) !== null;
-  const preview = scheme && <InvitationView layoutKey={design.layoutKey} scheme={scheme} details={sampleOf(design)} photos={design.samplePhotos ?? []} style={sampleStyle(design.samplePhotos?.length ?? 0)} />;
+  const preview = scheme && <InvitationView layoutKey={design.layoutKey} scheme={scheme} {...promoSampleView(design)} />;
 
   const price = pkg?.priceCentavos ?? design.priceCentavos;
   const personaliseHref = orderable && pkg ? `/designs/${encodeURIComponent(design.slug)}/customise?package=${encodeURIComponent(pkg.key)}` : null;
