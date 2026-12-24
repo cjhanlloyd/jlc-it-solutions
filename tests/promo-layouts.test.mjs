@@ -194,10 +194,11 @@ test('Spotlight: a sweeping beam and drifting motes over a dark stage, decorativ
   assert.match(logo, /sp-feature sp-mark" aria-hidden="true"><img src="\/l.svg"/, 'no cover: the logo is the feature');
   assert.ok(!logo.includes('class="pr-logo"'), 'and is not repeated');
   const cov = render('spotlight', { details: { logo: '/l.svg' }, photos: ['/c.jpg'] });
-  assert.match(cov, /sp-feature sp-photo" aria-hidden="true"><img src="\/c.jpg"/, 'the cover is the feature');
+  assert.match(cov, /sp-feature sp-photo" aria-hidden="true"><span class="sp-frame"><img src="\/c.jpg"/, 'the cover is the feature, in a clipping frame');
   assert.ok(!cov.includes('inv-cover'), 'the cover is not behind the text');
   const block = cssBlock('Spotlight');
   assert.match(block, /pointer-events: none/);
+  assert.match(block, /\.sp-frame \{ display: block; height: 100%; overflow: hidden; \}/, 'a zoomed cover stays inside the arch');
   assert.match(block, /\.sp \.pr-hero :focus-visible/);
   assert.match(block, /\.sp \.pr-hero \.pr-cta:hover/);
   assertMotionStops(block);

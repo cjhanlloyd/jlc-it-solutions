@@ -21,7 +21,7 @@ export default function Spotlight({ details: d, scheme, photos, style, rsvpSlot 
       </div>
       {/* The featured piece: decorative, since the cover is decorative everywhere and the logo/name are read out by the header */}
       <div className={`sp-feature${cover ? ' sp-photo' : d.logo ? ' sp-mark' : ' sp-initial'}`} aria-hidden="true">
-        {cover ? <img src={cover.url} alt="" decoding="async" style={{ objectPosition: `${cover.x}% ${cover.y}%`, transform: `scale(${cover.zoom})`, transformOrigin: `${cover.x}% ${cover.y}%` }} />
+        {cover ? <span className="sp-frame"><img src={cover.url} alt="" decoding="async" style={{ objectPosition: `${cover.x}% ${cover.y}%`, transform: `scale(${cover.zoom})`, transformOrigin: `${cover.x}% ${cover.y}%` }} /></span>
           : d.logo ? <img src={d.logo} alt="" decoding="async" /> : <span>{initial}</span>}
       </div>
     </>
