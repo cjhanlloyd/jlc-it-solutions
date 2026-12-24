@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { PROMO_SAMPLES, SAMPLE_ITEMS, sampleItemsFor } from '../shared/promo-samples.ts';
 import { PROMO_CTAS } from '../shared/occasions/promo.ts';
+import { sampleStyle } from '../shared/invitation-style.ts';
 
 globalThis.window = { location: { hostname: 'localhost' } }; // turnstile.ts reads it when loaded
 const LAYOUTS = { noel: 'Noel', newyear: 'NewYear', launch: 'Launch', spotlight: 'Spotlight', flashsale: 'FlashSale', menudrop: 'MenuDrop', bookslot: 'BookSlot', reveal: 'Reveal' };
@@ -26,10 +27,10 @@ const L = Object.fromEntries(await Promise.all(Object.entries(LAYOUTS).map(async
 const scheme = { primary: '#8b1e3f', accent: '#c9a66b', background: '#fbf7f2', text: '#2b2b2b' };
 const D = { businessName: 'Casa Bonita', headline: 'Merry Christmas', eventDate: '2099-12-25', cta: 'order', fulfilment: ['delivery', 'pickup'], askDate: false, message: 'Thank you for a wonderful year.' };
 const items = (n, over = {}) => Array.from({ length: n }, (_, i) => ({ ...SAMPLE_ITEMS[i % 6], id: i + 1, name: `Product ${i + 1}`, ...over }));
-const render = (key, { details = {}, products = items(4) } = {}) => {
+const render = (key, { details = {}, products = items(4), photos = [] } = {}) => {
   const d = { ...D, ...details };
   const rsvpSlot = createElement(Shop, { slug: 'preview', items: products, details: d, orderingOpen: !d.ended, hasPromoCode: false, preview: true, view: SHOP_VIEW[key] });
-  return renderToStaticMarkup(createElement(L[key], { details: d, scheme, photos: [], style: {}, rsvpSlot }));
+  return renderToStaticMarkup(createElement(L[key], { details: d, scheme, photos, style: sampleStyle(photos.length), rsvpSlot }));
 };
 
 test('every promo layout has a sample with a logo, a cover and 4–6 products with photos, and the files exist', () => {
@@ -95,3 +96,42 @@ for (const [key, name] of Object.entries(LAYOUTS)) {
     });
   }
 }
+
+for (const [key, name] of Object.entries(LAYOUTS)) {
+  test(`${name}: its own sample logo, cover and products render`, () => {
+    const s = PROMO_SAMPLES[key];
+    const html = render(key, { details: { logo: s.logo }, photos: [s.cover], products: s.items });
+    // The Reveal shows the logo only in place of a missing cover; a list view has no product photos.
+    const paths = [s.cover, key !== 'reveal' && s.logo, SHOP_VIEW[key] !== 'list' && s.items[0].photo].filter(Boolean);
+    for (const path of paths) assert.ok(html.includes(path), path);
+  });
+}
+
+// A design's own CSS block: from its "/* Name:" comment to the next line-start "/* Name:" (comments inside a block have no colon).
+const cssBlock = (name) => {
+  const css = readFileSync(src('invitations/invitations.css'), 'utf8');
+  const start = css.indexOf(`/* ${name}:`);
+  assert.ok(start >= 0, `${name} CSS block`);
+  const end = css.slice(start + 1).search(/\n\/\* [A-Z][\w ]*:/);
+  return css.slice(start, end < 0 ? undefined : start + 1 + end);
+};
+// Every selector with an animation is named again in the block's reduced-motion rule.
+const assertMotionStops = (block) => {
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(reduce.length < block.length, 'has a reduced-motion rule');
+  const animated = [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^}]*\banimation\s*:/g)].map((m) => m[1].trim()).filter((sel) => !sel.startsWith('@'));
+  assert.ok(animated.length > 0, 'has motion');
+  for (const sel of animated) for (const one of sel.split(',')) assert.ok(reduce.includes(one.trim()), `${one.trim()} stops under reduced motion`);
+};
+
+test('Noel: a hanging ornament garland and falling snow, decorative only; gift-tag countdown and ribboned cards', () => {
+  const html = render('noel');
+  for (const cls of ['nl-ornaments', 'nl-snow']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  const flakes = html.split('nl-snow')[1].split('</div>')[0].match(/<i/g) ?? [];
+  assert.ok(flakes.length > 0 && flakes.length <= 24, `${flakes.length} flakes`);
+  const block = cssBlock('Noel');
+  assert.match(block, /\.nl \.cd-unit/);
+  assert.match(block, /\.nl \.pr-card::before/);
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+});
