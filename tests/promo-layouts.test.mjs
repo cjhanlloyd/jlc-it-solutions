@@ -182,3 +182,26 @@ test('NewYear: hovering the button keeps it gold', () => {
   assert.match(block, /\.ny \.pr-cta, \.ny \.pr-cta:hover \{[^}]*color: var\(--ny-night\);[^}]*background: linear-gradient/);
   assert.match(block, /\.ny \.pr-cta:hover \{ opacity: 1; filter: brightness/);
 });
+
+test('Spotlight: a sweeping beam and drifting motes over a dark stage, decorative only; the cover, else the logo, else the initial is the lit feature', () => {
+  const html = render('spotlight');
+  for (const cls of ['sp-stage', 'sp-motes']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  assert.match(html, /class="sp-beam"/);
+  const motes = (html.split('sp-motes')[1].split('</div>')[0].match(/<i/g) ?? []).length;
+  assert.ok(motes > 0 && motes <= 12, `${motes} motes`);
+  assert.match(html, /<div class="sp-feature sp-initial" aria-hidden="true"><span>C<\/span>/, 'no cover, no logo: the initial');
+  const logo = render('spotlight', { details: { logo: '/l.svg' } });
+  assert.match(logo, /sp-feature sp-mark" aria-hidden="true"><img src="\/l.svg"/, 'no cover: the logo is the feature');
+  assert.ok(!logo.includes('class="pr-logo"'), 'and is not repeated');
+  const cov = render('spotlight', { details: { logo: '/l.svg' }, photos: ['/c.jpg'] });
+  assert.match(cov, /sp-feature sp-photo" aria-hidden="true"><img src="\/c.jpg"/, 'the cover is the feature');
+  assert.ok(!cov.includes('inv-cover'), 'the cover is not behind the text');
+  const block = cssBlock('Spotlight');
+  assert.match(block, /pointer-events: none/);
+  assert.match(block, /\.sp \.pr-hero :focus-visible/);
+  assert.match(block, /\.sp \.pr-hero \.pr-cta:hover/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.sp-motes \{ display: none; \}/);
+  assert.match(reduce, /\.sp-beam, \.sp-motes i \{ animation: none; \}/);
+});
