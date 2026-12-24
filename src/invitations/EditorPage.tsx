@@ -607,7 +607,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
           {notice && <Alert>{notice}</Alert>}
 
           {cur.id === 'checkout' && authRef.current && (
-            <CheckoutStep draftToken={draftToken} designSlug={design!.slug} designName={design!.name} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={autosave.flush}
+            <CheckoutStep draftToken={draftToken} designSlug={design!.slug} designName={design!.name} pkg={pkg!} isPromo={isPromo} email={d.draftEmail ?? ''} btn={btn} flush={() => withTimeout(autosave.flush(), SAVE_WAIT, false)}
               onBack={() => show(idx - 1)} onRefused={open}
               onOrdered={() => { if (slug) remember(slug, null); remember(design!.slug, null); track('begin_checkout', design!, pkg!.priceCentavos); }} />
           )}

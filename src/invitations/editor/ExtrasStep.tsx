@@ -11,7 +11,8 @@ const ADD_HINT: Partial<Record<TabId, string>> = {
   gifts: 'Tap “Add gift” to keep it, or clear it.',
   products: 'Fill it in and tap “Add product”, or tap Cancel.',
 };
-export const notSavedHint = (t: TabId, unadded: boolean) => (unadded && ADD_HINT[t]) || 'Finish it or remove it.';
+// A failed save points to the error shown inside the card instead of repeating a generic instruction.
+export const notSavedHint = (t: TabId, unadded: boolean) => (unadded ? ADD_HINT[t] || 'Finish it or remove it.' : 'It couldn’t be saved: open it to see why.');
 
 type Props = { tabs: EditorTab[]; tier: Tier; panel: (t: TabId) => React.ReactNode; notSaved: Partial<Record<TabId, string>>; upgrade?: { more: number; onUpgrade: () => void } };
 

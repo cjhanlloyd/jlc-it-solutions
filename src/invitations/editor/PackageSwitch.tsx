@@ -18,7 +18,7 @@ export default function PackageSwitch({ packages, value, onChange, promo = false
   if (packages.length < 2) return null;
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-bold uppercase tracking-wider text-slate-700 font-display mb-1.5">Package</legend>
+      <legend className="mb-1.5 text-base font-extrabold text-slate-900 font-display">Package</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {packages.map((p) => (
           <label key={p.key} className="flex items-start gap-3 rounded-2xl border border-slate-200 p-3 cursor-pointer has-[:checked]:border-slate-900 has-[:checked]:ring-1 has-[:checked]:ring-slate-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-slate-900">

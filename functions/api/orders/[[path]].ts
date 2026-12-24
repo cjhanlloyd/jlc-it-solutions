@@ -37,7 +37,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const key = (await loadPaymentSettings(env.DB)).qrKey;
       const obj = key && await env.PHOTOS.get(key);
       if (!obj) return json({ error: 'Not found.' }, 404);
-      return new Response(obj.body, { headers: { ...SECURITY_HEADERS, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'public, max-age=300' } });
+      // The saved file's own extension, so "Save QR to Photos" never names a JPEG or WebP file .png
+      const ext = key.split('.').pop()?.replace(/[^a-z]/gi, '') || 'png';
+      return new Response(obj.body, { headers: { ...SECURITY_HEADERS, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Content-Disposition': `inline; filename="jlc-payment-qr.${ext}"`, 'Cache-Control': 'public, max-age=300' } });
     }
     if (route === 'POST /api/orders/lookup') return await lookup(request, env);
 

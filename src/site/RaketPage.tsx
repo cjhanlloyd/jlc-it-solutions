@@ -3,7 +3,7 @@
 import React from 'react';
 import DesignCard from './DesignCard';
 import { NavLink } from './NavLink';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { RAKET_CODE, raketPick } from '../invitations/raket';
 
 const eyebrow = 'text-xs font-semibold uppercase tracking-[0.22em] text-brand-700';
@@ -12,7 +12,7 @@ const PROMO = ['Customers order or book right on the page', 'Your products, pric
 
 export default function RaketPage() {
   const t = React.useMemo(() => new URLSearchParams(window.location.search).get('t'), []);
-  const [all, setAll] = React.useState<Design[] | null | 'offline'>(null);
+  const [all, setAll] = React.useState<Design[] | null | 'offline'>(designsNow);
   const [copied, setCopied] = React.useState(false);
   React.useEffect(() => { fetchDesigns().then(setAll, () => setAll('offline')); }, []);
   const { match, more, promo } = raketPick(Array.isArray(all) ? all : [], t);

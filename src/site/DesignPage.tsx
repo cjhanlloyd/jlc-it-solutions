@@ -9,7 +9,7 @@ import { formOf } from '../invitations/forms';
 import { occasionLabel } from '../invitations/occasions';
 import { pickPackage, type Package } from '../../shared/packages';
 import { track } from './track';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { includeDetail } from './home-content';
 import { PremiumBadge, sampleOf } from './DesignCard';
 import { isPremium } from './design-tier';
@@ -20,6 +20,9 @@ import PriceTag from './PriceTag';
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
 const primaryBtn = `inline-flex items-center justify-center gap-2 rounded-full bg-brand-700 px-8 py-4 text-base font-semibold text-white shadow-card hover:bg-brand-800 ${focusRing}`;
 const eyebrow = 'text-xs font-semibold uppercase tracking-[0.22em] text-brand-700';
+
+/** The ready-made package to show first, or a made-to-order one when the design has no ready-made package. */
+const firstPackage = (packages: Package[]) => pickPackage(packages) ?? packages[0] ?? null;
 
 function BackLink() {
   return (
@@ -69,14 +72,15 @@ function Skeleton() {
 
 export default function DesignPage({ slug }: { slug: string }) {
   useInvitationFonts();
-  const [design, setDesign] = React.useState<Design | null | 'missing' | 'offline'>(null);
-  const [schemeName, setSchemeName] = React.useState('');
+  const cached = designsNow()?.find((x) => x.slug === slug) ?? null; // already fetched by the loading screen: no skeleton flash
+  const [design, setDesign] = React.useState<Design | null | 'missing' | 'offline'>(cached);
+  const [schemeName, setSchemeName] = React.useState(cached?.colorSchemes[0]?.name ?? '');
   const [full, setFull] = React.useState(false);
-  const [pkgKey, setPkgKey] = React.useState('');
-  const [all, setAll] = React.useState<Design[]>([]);
+  const [pkgKey, setPkgKey] = React.useState(cached ? firstPackage(cached.packages)?.key ?? '' : '');
+  const [all, setAll] = React.useState<Design[]>(() => designsNow() ?? []);
 
   const load = React.useCallback((alive: () => boolean = () => true) => {
-    setDesign(null);
+    if (!designsNow()?.some((x) => x.slug === slug)) setDesign(null);
     fetchDesigns().then((all) => {
       if (!alive()) return;
       setAll(all);
@@ -84,8 +88,8 @@ export default function DesignPage({ slug }: { slug: string }) {
       setDesign(d ?? 'missing');
       if (!d) { document.title = 'Design not found | JLC Solutions'; return; }
       setSchemeName(d.colorSchemes[0]?.name ?? '');
-      setPkgKey(pickPackage(d.packages)?.key ?? '');
-      track('view_item', d, pickPackage(d.packages)?.priceCentavos);
+      setPkgKey(firstPackage(d.packages)?.key ?? '');
+      track('view_item', d, firstPackage(d.packages)?.priceCentavos);
       document.title = `${d.name} | JLC Solutions`;
       document.querySelector('meta[name="description"]')?.setAttribute('content',
         d.description.trim() || `${occasionLabel(d.productType)} invitation design — personalise it, scan to pay, share one link.`);
@@ -121,7 +125,7 @@ export default function DesignPage({ slug }: { slug: string }) {
   }
 
   const scheme = design.colorSchemes.find((s) => s.name === schemeName) ?? design.colorSchemes[0];
-  const pkg = pickPackage(design.packages, pkgKey);
+  const pkg = pickPackage(design.packages, pkgKey) ?? design.packages[0] ?? null;
   const custom = pkg?.kind === 'custom';
   const orderable = formOf(design.productType) !== null;
   const preview = scheme && <InvitationView layoutKey={design.layoutKey} scheme={scheme} details={sampleOf(design)} photos={design.samplePhotos ?? []} style={sampleStyle(design.samplePhotos?.length ?? 0)} />;

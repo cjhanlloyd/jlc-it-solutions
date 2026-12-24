@@ -234,6 +234,14 @@ test('gcash-qr streams the QR from R2; 404 when unset', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Cache-Control'), 'public, max-age=300');
   assert.equal(res.headers.get('Content-Type'), 'image/png');
+  assert.equal(res.headers.get('Content-Disposition'), 'inline; filename="jlc-payment-qr.png"');
+});
+
+test('gcash-qr: a JPEG QR downloads as .jpg, not .png', async () => {
+  db.exec.exec("UPDATE payment_settings SET gcash_account_name = 'JLC', gcash_number = '09171234567', qr_key = 'settings/gcash-qr-1.jpg'");
+  r2.map.set('settings/gcash-qr-1.jpg', { body: 'qr', bytes: new Uint8Array([1]), httpMetadata: { contentType: 'image/jpeg' } });
+  const res = await orders(ctx(req('/api/orders/gcash-qr')));
+  assert.equal(res.headers.get('Content-Disposition'), 'inline; filename="jlc-payment-qr.jpg"');
 });
 
 test('receipts are never served by the photo route', async () => {

@@ -19,6 +19,7 @@ export default function CheckinTab({ api, extras, getExtras, onExtras, active }:
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const enabled = extras.checkin?.enabled === true;
+  const root = React.useRef<HTMLDivElement>(null);
 
   const load = React.useCallback(() => {
     api('/checkin').then((r) => (r.ok ? r.json() : Promise.reject())).then(setData, () => {});
@@ -26,7 +27,8 @@ export default function CheckinTab({ api, extras, getExtras, onExtras, active }:
   React.useEffect(() => {
     if (!active) return;
     load();
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 5000);
+    // Only while the card is open: a folded card's panel has no layout (offsetParent is null)
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && root.current?.offsetParent) load(); }, 5000);
     return () => clearInterval(t);
   }, [active, load, enabled]);
 
@@ -54,7 +56,7 @@ export default function CheckinTab({ api, extras, getExtras, onExtras, active }:
   const shown = (data?.guests ?? []).filter((g) => g.name.toLowerCase().includes(search.trim().toLowerCase()));
   const t = data?.totals;
   return (
-    <div className="space-y-6">
+    <div ref={root} className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-800">QR check-in is <strong>{enabled ? 'on' : 'off'}</strong>.</p>
         <button type="button" disabled={busy} onClick={toggle} className={ghostBtn} aria-pressed={enabled}>{enabled ? 'Turn off' : 'Turn on'}</button>

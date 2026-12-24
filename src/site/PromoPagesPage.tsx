@@ -3,7 +3,7 @@ import React from 'react';
 import { ArrowRight, Check, Plus } from 'lucide-react';
 import DesignCard from './DesignCard';
 import { NavLink } from './NavLink';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { fetchSite } from './site-api';
 import { isPromo } from './design-filter';
 import { peso } from '../invitations/event-view';
@@ -29,7 +29,7 @@ const FALLBACK_FAQS = [
 ];
 
 export default function PromoPagesPage() {
-  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
+  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(() => designsNow()?.filter(isPromo) ?? null);
   const [faqs, setFaqs] = React.useState(FALLBACK_FAQS);
   React.useEffect(() => { fetchDesigns().then((all) => setDesigns(all.filter(isPromo)), () => setDesigns('offline')); }, []);
   React.useEffect(() => { fetchSite().then((s) => s.promoFaqs.length && setFaqs(s.promoFaqs), () => {}); }, []);

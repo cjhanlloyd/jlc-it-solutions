@@ -54,9 +54,9 @@ export default function PremiumExtras({ tracks, style, onStyle, active = true, c
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-extrabold text-slate-900 font-display pr-3">Premium extras</legend>
-      <label className={`flex items-center gap-3 text-sm font-semibold text-slate-800 ${focusCls}`}>
-        <input type="checkbox" className="h-4 w-4" checked={style.intro !== false} onChange={(e) => onStyle(e.target.checked ? noIntro : { ...style, intro: false })} />
-        Opening animation
+      <label className={`flex items-start gap-3 text-sm font-semibold text-slate-800 ${focusCls}`}>
+        <input type="checkbox" className="mt-0.5 h-4 w-4" checked={style.intro !== false} onChange={(e) => onStyle(e.target.checked ? noIntro : { ...style, intro: false })} />
+        <span>Opening animation<span className="block text-[13px] font-normal text-slate-600">A short animated opening plays before guests see your invitation.</span></span>
       </label>
       <div role="radiogroup" aria-label="Background music" className="space-y-2">
         <p className="text-sm font-semibold text-slate-800">Background music</p>

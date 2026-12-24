@@ -3,7 +3,7 @@ import React from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import DesignCard from './DesignCard';
 import PricingCompare from './PricingCompare';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { filterDesigns, invitationDesigns, parseQuery, toQuery, type FilterState } from './design-filter';
 import { occasionLabel } from '../invitations/occasions';
 
@@ -11,13 +11,17 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const DEFAULTS: FilterState = { q: '', occasion: 'all', sort: 'featured' };
 
 export default function DesignsPage() {
-  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
+  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(() => { const all = designsNow(); return all && invitationDesigns(all); });
   const [state, setState] = React.useState<FilterState>(() => parseQuery(window.location.search));
   // Open from the start when the URL already carries a search or sort.
   const [tools, setTools] = React.useState(() => !!state.q || state.sort !== DEFAULTS.sort);
   React.useEffect(() => { fetchDesigns().then((all) => setDesigns(invitationDesigns(all)), () => setDesigns('offline')); }, []);
   React.useEffect(() => {
-    const onPop = () => setState(parseQuery(window.location.search));
+    const onPop = () => {
+      const next = parseQuery(window.location.search);
+      setState(next);
+      if (next.q || next.sort !== DEFAULTS.sort) setTools(true); // Back to a search: show the search it restored
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

@@ -3,7 +3,7 @@ import React from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import DesignCard from './DesignCard';
 import { NavLink } from './NavLink';
-import { fetchDesigns, type Design } from './designs-api';
+import { designsNow, fetchDesigns, type Design } from './designs-api';
 import { OCCASION_PAGES, GUIDES, type OccasionKey } from './routes';
 import { OCCASION_COPY } from './landing-content';
 import { peso } from '../invitations/event-view';
@@ -28,7 +28,7 @@ export default function OccasionPage({ occasion }: { occasion: OccasionKey }) {
   const meta = OCCASION_PAGES[occasion];
   const copy = OCCASION_COPY[occasion];
   const guide = GUIDES.find((g) => g.slug === copy.guide);
-  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(null);
+  const [designs, setDesigns] = React.useState<Design[] | null | 'offline'>(() => designsNow()?.filter((d) => d.productType === meta.productType) ?? null);
   React.useEffect(() => { fetchDesigns().then((all) => setDesigns(all.filter((d) => d.productType === meta.productType)), () => setDesigns('offline')); }, [meta.productType]);
   const list = Array.isArray(designs) ? designs : [];
   const from = list.length ? Math.min(...list.map((d) => d.fromPriceCentavos)) : null;

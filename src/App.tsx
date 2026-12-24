@@ -123,7 +123,7 @@ export default function App() {
 
   // Fetch corporate public data on mount
   const loadPublicData = async () => {
-    const ready = firstPaintReady(route.page === 'home'); // in parallel with the request below
+    const ready = firstPaintReady(route.page); // in parallel with the request below
     try {
       const response = await fetch('/api/public-data');
       if (response.ok) {

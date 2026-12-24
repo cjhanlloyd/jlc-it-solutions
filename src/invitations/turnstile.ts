@@ -32,9 +32,9 @@ export function useTurnstile({ interactionOnly = false } = {}) {
       widgetId.current = (window as any).turnstile.render(el, {
         sitekey: TURNSTILE_SITE_KEY,
         ...(interactionOnly ? { appearance: 'interaction-only', 'before-interactive-callback': () => setAsking(true), 'after-interactive-callback': () => setAsking(false) } : {}),
-        callback: (t: string) => { setToken(t); setError(''); },
+        callback: (t: string) => { setToken(t); setError(''); setAsking(false); },
         'expired-callback': () => setToken(''),
-        'error-callback': () => setToken(''),
+        'error-callback': () => { setToken(''); setAsking(false); }, // the error message replaces the "tick the box" note
       });
     }).catch(() => setError('The anti-spam check could not load. Please disable content blockers for this site and reload.'));
     return () => {
@@ -46,6 +46,7 @@ export function useTurnstile({ interactionOnly = false } = {}) {
   }, []);
   const reset = () => {
     setToken('');
+    setAsking(false);
     if (widgetId.current) (window as any).turnstile?.reset(widgetId.current);
   };
   return { ref, token, error, reset, asking };

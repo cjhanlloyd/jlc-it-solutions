@@ -79,9 +79,8 @@ export default function DesignCard({ design, heading: Heading = 'h3' }: { design
           : <LivePreview design={design} />}
       </div>
       <div className="relative flex flex-1 flex-col gap-1 border-t border-gold-light p-5">
-        {/* On the edge below the preview, so it never covers the design's own text. */}
-        {isPremium(design) && <PremiumBadge className="absolute right-4 top-0 -translate-y-1/2" />}
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">{occasionLabel(design.productType)}</p>
+        {/* Beside the occasion, clear of the preview, so it never covers or touches the design. */}
+        <p className="flex items-center justify-between gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">{occasionLabel(design.productType)}{isPremium(design) && <PremiumBadge />}</p>
         <Heading className="font-serif text-2xl font-semibold leading-tight text-ink">
           {/* The ::after covers the whole card, so a click anywhere opens the design. */}
           <NavLink href={href} className="after:absolute after:inset-0 focus-visible:outline-none">{design.name}</NavLink>
