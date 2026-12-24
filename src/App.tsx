@@ -23,33 +23,55 @@ import {
 
 import Navbar from './components/Navbar.tsx';
 import Footer, { SlimFooter } from './components/Footer.tsx';
-// Pages other than the homepage load on demand, so each page downloads only its own code
-const DesignsPage = React.lazy(() => import('./site/DesignsPage.tsx'));
-const PromoPagesPage = React.lazy(() => import('./site/PromoPagesPage.tsx'));
-const OccasionPage = React.lazy(() => import('./site/OccasionPage.tsx'));
-const GuidePage = React.lazy(() => import('./site/GuidePage.tsx'));
-const GuidesIndex = React.lazy(() => import('./site/GuidePage.tsx').then((m) => ({ default: m.GuidesIndex })));
-const ServicesPage = React.lazy(() => import('./site/ServicesPage'));
-const AboutPage = React.lazy(() => import('./site/AboutPage'));
-const ContactPage = React.lazy(() => import('./site/ContactPage'));
+// Pages other than the homepage load on demand, so each page downloads only its own code.
+// chunk(): one shared download per page file, so the loading screen can fetch the current page's code ahead of time.
+const chunks = new Map<string, Promise<any>>();
+const loaders = new Map<string, () => Promise<any>>();
+const chunk = (key: string, load: () => Promise<any>) => {
+  const get = () => {
+    let p = chunks.get(key);
+    if (!p) { p = load().catch((e) => { chunks.delete(key); throw e; }); chunks.set(key, p); }
+    return p;
+  };
+  loaders.set(key, get);
+  return get;
+};
+const DesignsPage = React.lazy(chunk('./site/DesignsPage.tsx', () => import('./site/DesignsPage.tsx')));
+const PromoPagesPage = React.lazy(chunk('./site/PromoPagesPage.tsx', () => import('./site/PromoPagesPage.tsx')));
+const OccasionPage = React.lazy(chunk('./site/OccasionPage.tsx', () => import('./site/OccasionPage.tsx')));
+const GuidePage = React.lazy(chunk('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx')));
+const GuidesIndex = React.lazy(() => chunk('./site/GuidePage.tsx', () => import('./site/GuidePage.tsx'))().then((m: any) => ({ default: m.GuidesIndex })));
+const ServicesPage = React.lazy(chunk('./site/ServicesPage', () => import('./site/ServicesPage')));
+const AboutPage = React.lazy(chunk('./site/AboutPage', () => import('./site/AboutPage')));
+const ContactPage = React.lazy(chunk('./site/ContactPage', () => import('./site/ContactPage')));
 import SiteBanner from './site/SiteBanner.tsx';
 import SiteLoader from './site/SiteLoader.tsx';
 import { firstPaintReady } from './site/first-paint.ts';
 import ConsentBanner from './site/ConsentBanner.tsx';
 import HomePage from './site/HomePage.tsx';
-const DesignPage = React.lazy(() => import('./site/DesignPage.tsx'));
-const EditorPage = React.lazy(() => import('./invitations/EditorPage.tsx'));
-const OrderPage = React.lazy(() => import('./invitations/OrderPage.tsx'));
-const TrackPage = React.lazy(() => import('./invitations/TrackPage.tsx'));
-const ManagePage = React.lazy(() => import('./invitations/ManagePage.tsx'));
-const AccountPage = React.lazy(() => import('./invitations/AccountPage.tsx'));
-const ReviewsPage = React.lazy(() => import('./site/ReviewsPage.tsx'));
+const DesignPage = React.lazy(chunk('./site/DesignPage.tsx', () => import('./site/DesignPage.tsx')));
+const EditorPage = React.lazy(chunk('./invitations/EditorPage.tsx', () => import('./invitations/EditorPage.tsx')));
+const OrderPage = React.lazy(chunk('./invitations/OrderPage.tsx', () => import('./invitations/OrderPage.tsx')));
+const TrackPage = React.lazy(chunk('./invitations/TrackPage.tsx', () => import('./invitations/TrackPage.tsx')));
+const ManagePage = React.lazy(chunk('./invitations/ManagePage.tsx', () => import('./invitations/ManagePage.tsx')));
+const AccountPage = React.lazy(chunk('./invitations/AccountPage.tsx', () => import('./invitations/AccountPage.tsx')));
+const ReviewsPage = React.lazy(chunk('./site/ReviewsPage.tsx', () => import('./site/ReviewsPage.tsx')));
 const CheckinPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.CheckinPage })));
 const PassPage = React.lazy(() => import('./invitations/CheckinPages.tsx').then((m) => ({ default: m.PassPage })));
-const PolicyPage = React.lazy(() => import('./invitations/PolicyPage.tsx'));
-const RaketPage = React.lazy(() => import('./site/RaketPage.tsx'));
+const PolicyPage = React.lazy(chunk('./invitations/PolicyPage.tsx', () => import('./invitations/PolicyPage.tsx')));
+const RaketPage = React.lazy(chunk('./site/RaketPage.tsx', () => import('./site/RaketPage.tsx')));
 import { go, Link } from './invitations/kit.tsx';
 import { routeFor, metaFor, withSearch, type Route } from './site/routes.ts';
+
+const PAGE_FILE: Partial<Record<Route['page'], string>> = {
+  designs: './site/DesignsPage.tsx', promoPages: './site/PromoPagesPage.tsx', occasion: './site/OccasionPage.tsx', guides: './site/GuidePage.tsx',
+  guide: './site/GuidePage.tsx', raket: './site/RaketPage.tsx', design: './site/DesignPage.tsx', customise: './invitations/EditorPage.tsx',
+  edit: './invitations/EditorPage.tsx', services: './site/ServicesPage', about: './site/AboutPage', contact: './site/ContactPage',
+  order: './invitations/OrderPage.tsx', track: './invitations/TrackPage.tsx', manage: './invitations/ManagePage.tsx',
+  account: './invitations/AccountPage.tsx', reviews: './site/ReviewsPage.tsx', policy: './invitations/PolicyPage.tsx',
+};
+/** Starts (or reuses) the download of the page's code; resolves when it is in, or at once if the page has none. */
+const pageCode = (page: Route['page']): Promise<unknown> => { const f = PAGE_FILE[page]; return (f && loaders.get(f)?.()) || Promise.resolve(); };
 
 // The route of the current URL; legacy URLs are replaced in history (not pushed) so Back doesn't bounce to them.
 function currentRoute(): Route {
@@ -123,7 +145,7 @@ export default function App() {
 
   // Fetch corporate public data on mount
   const loadPublicData = async () => {
-    const ready = firstPaintReady(route.page); // in parallel with the request below
+    const ready = firstPaintReady(route.page, undefined, [pageCode(route.page)]); // in parallel with the request below
     try {
       const response = await fetch('/api/public-data');
       if (response.ok) {

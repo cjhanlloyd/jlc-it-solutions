@@ -28,3 +28,10 @@ test('first paint: a failed request is retried on the next page load', async () 
   await firstPaintReady('home', 20);
   assert.deepEqual(calls.map((u) => u.split('?')[0]), ['/api/reviews']);
 });
+
+test('first paint: also waits for extra work such as the page code, under the same cap', async () => {
+  let done = false;
+  const slow = new Promise((r) => setTimeout(() => { done = true; r(); }, 40));
+  await firstPaintReady('contact', 1000, [slow]);
+  assert.equal(done, true);
+});
