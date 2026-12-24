@@ -1,7 +1,7 @@
 // Promo Page designs: per-design samples, and every layout against awkward content.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -65,6 +65,12 @@ test('a promo design page gets the sample logo, cover and products; other design
   assert.deepEqual(promoSampleView({ ...design, samplePhotos: ['/a.jpg'] }).photos, ['/a.jpg']);
   const other = promoSampleView({ productType: 'wedding_invitation', layoutKey: 'classic', sampleDetails: {} });
   assert.deepEqual([other.photos, other.style, other.rsvpSlot, other.details.logo], [[], {}, undefined, undefined]);
+});
+
+test("the editor's design thumbnails leave out the sample logo and cover", () => {
+  const view = promoSampleView({ productType: 'promo_page', layoutKey: 'noel', sampleDetails: D, samplePhotos: [] }, false);
+  assert.deepEqual([view.details.logo, view.photos, view.style], [undefined, [], {}]);
+  assert.match(readFileSync(src('invitations/studio/DesignTab.tsx'), 'utf8'), /<LivePreview design=\{d\} business=\{false\}/);
 });
 
 const CASES = {

@@ -25,11 +25,12 @@ const sampleOf = (d: { productType: string; sampleDetails: any }) => {
 };
 
 // What a public sample of a design renders; a Promo Page design also gets its sample business's logo, cover and products.
-export function promoSampleView(design: Pick<Design, 'productType' | 'layoutKey' | 'sampleDetails' | 'samplePhotos'>) {
+// business=false leaves out the logo and cover: the editor must not show a made-up business's branding to a customer.
+export function promoSampleView(design: Pick<Design, 'productType' | 'layoutKey' | 'sampleDetails' | 'samplePhotos'>, business = true) {
   const promo = design.productType === 'promo_page';
   const sample = promo ? PROMO_SAMPLES[design.layoutKey as keyof typeof PROMO_SAMPLES] : undefined;
-  const details = sample ? { ...sampleOf(design), logo: sample.logo } : sampleOf(design);
-  const photos = design.samplePhotos?.length ? design.samplePhotos : sample ? [sample.cover] : [];
+  const details = sample && business ? { ...sampleOf(design), logo: sample.logo } : sampleOf(design);
+  const photos = design.samplePhotos?.length ? design.samplePhotos : sample && business ? [sample.cover] : [];
   const rsvpSlot = promo ? <Shop slug="preview" items={sampleItemsFor(design.layoutKey)} details={details} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[design.layoutKey]} /> : undefined;
   return { details, photos, style: sampleStyle(photos.length), rsvpSlot };
 }
@@ -45,7 +46,7 @@ export const PremiumBadge = ({ className = '' }: { className?: string }) => (
 const RENDER_WIDTH = 400; // the layout renders at phone width, then scales to the frame
 
 // eager: mount now (the hero showcase passes it for the visible slide and its neighbours, which a horizontal scroller hides from the observer).
-export function LivePreview({ design, eager = false }: { design: Design; eager?: boolean }) {
+export function LivePreview({ design, eager = false, business = true }: { design: Design; eager?: boolean; business?: boolean }) {
   useInvitationFonts();
   const ref = React.useRef<HTMLDivElement>(null);
   const [scale, setScale] = React.useState(0);
@@ -71,7 +72,7 @@ export function LivePreview({ design, eager = false }: { design: Design; eager?:
         {(near || eager) && scale > 0 && scheme && (
           <div style={{ width: RENDER_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
             <React.Suspense fallback={null}>
-              <InvitationView layoutKey={design.layoutKey} scheme={scheme} {...promoSampleView(design)} />
+              <InvitationView layoutKey={design.layoutKey} scheme={scheme} {...promoSampleView(design, business)} />
             </React.Suspense>
           </div>
         )}
