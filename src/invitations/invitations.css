@@ -987,14 +987,110 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   .nl-snow i, .nl-ornaments i, .nl .cd-unit:not(:last-child) { animation: none; }
 }
 
-/* NewYear: midnight and gold, serif display, thin rules */
-.ny { --r: 2px; }
-.ny .pr-hero { padding-top: 64px; border-top: 6px solid var(--a); }
-.ny-stars { display: flex; justify-content: center; gap: 18px; margin-bottom: 14px; font-size: 1.6rem; color: var(--a); }
-.ny-stars i { font-style: normal; }
-.ny .pr-headline { font-style: italic; letter-spacing: .01em; }
-.ny .pr-eyebrow::before, .ny .pr-eyebrow::after { content: ''; display: inline-block; width: 28px; height: 1px; margin: 0 10px; vertical-align: middle; background: var(--a); }
-.ny .pr-card { border-color: var(--a); }
+/* NewYear: a countdown to midnight. A fixed midnight hero (whatever the scheme) with a faint clock at 11:59, fireworks and gold confetti; a flip-clock countdown; gold-framed cards */
+.ny {
+  --r: 12px;
+  --ny-night: #0b1026; /* fixed: the theme is midnight; hero text is fixed ivory or the accent lifted toward white, 4.6:1 or more on it for both stored schemes */
+  --ny-ivory: #fbf3df;
+  --ny-gold: color-mix(in srgb, var(--a) 70%, white);
+  --ny-deep: color-mix(in srgb, var(--a) 90%, white);
+  --ny-foil: linear-gradient(180deg, var(--ny-ivory) 5%, var(--ny-gold) 55%, var(--ny-deep));
+}
+.ny .pr-hero { isolation: isolate; padding: 76px 20px 64px; color: var(--ny-ivory); background: var(--ny-night); }
+@container (min-width: 900px) { .ny .pr-hero { padding: 112px 40px 96px; } }
+.ny .pr-hero::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, transparent, var(--ny-gold), transparent); pointer-events: none; }
+.ny-sky, .ny-fireworks, .ny-confetti { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+/* Bursts fade out over the middle column, so the headline sits in a clear patch of sky */
+.ny-fireworks { -webkit-mask: radial-gradient(ellipse 40% 32% at 50% 46%, rgb(0 0 0 / .1), #000); mask: radial-gradient(ellipse 40% 32% at 50% 46%, rgb(0 0 0 / .1), #000); }
+/* The night sky, two star tiles, a glow behind the headline and a warm gold haze along the bottom */
+.ny-sky {
+  background:
+    radial-gradient(circle at 22px 34px, rgb(255 255 255 / .75) 0 1px, transparent 1.6px) 0 0 / 140px 118px,
+    radial-gradient(circle at 96px 72px, rgb(255 255 255 / .5) 0 .8px, transparent 1.4px) 0 0 / 190px 160px,
+    radial-gradient(ellipse 70% 50% at 50% 42%, #1f2858, transparent 72%),
+    radial-gradient(ellipse 120% 45% at 50% 112%, color-mix(in srgb, var(--a) 22%, transparent), transparent 70%),
+    linear-gradient(#060918, var(--ny-night) 55%, #111940);
+}
+.ny .inv-cover .ny-sky { background: radial-gradient(ellipse 75% 55% at 50% 50%, var(--cover-overlay), transparent), linear-gradient(var(--cover-overlay), transparent 35% 65%, var(--cover-overlay)); } /* deepens the customer's own overlay behind the text */
+/* A faint clock face behind the headline (the hands are the sky's pseudo-elements, outside the dial's mask); the minute hand creeps to midnight once a minute */
+.ny-clock { position: absolute; left: 50%; top: 46%; width: min(540px, 94%); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; opacity: .22;
+  background: repeating-conic-gradient(var(--ny-gold) 0 .8deg, transparent .8deg 30deg), repeating-conic-gradient(var(--ny-gold) 0 .35deg, transparent .35deg 6deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 88.5% 96%, transparent 96.5%); mask: radial-gradient(closest-side, transparent 88%, #000 88.5% 96%, transparent 96.5%);
+  box-shadow: inset 0 0 0 1px var(--ny-gold); }
+.ny-sky::before, .ny-sky::after { content: ''; position: absolute; left: 50%; bottom: 54%; width: 4px; height: min(140px, 26cqw); margin-left: -2px; border-radius: 2px; background: var(--ny-gold); opacity: .12; transform-origin: 50% 100%; transform: rotate(-1deg); }
+.ny-sky::after { width: 2px; height: min(210px, 40cqw); margin-left: -1px; transform: rotate(-6deg); animation: ny-tick 60s steps(6, end) infinite; }
+@keyframes ny-tick { to { transform: rotate(0deg); } }
+/* Fireworks, each one rays from a conic gradient cut into a ring, sparks at the tips and a flash at the centre; each bloom grows, drifts down and fades */
+.ny-fireworks i { --c: var(--ny-gold); --sz: calc(var(--s) * var(--k, 1)); position: absolute; left: var(--x); top: var(--y); width: var(--sz); height: var(--sz); margin: calc(var(--sz) / -2) 0 0 calc(var(--sz) / -2); opacity: .5;
+  animation: ny-burst var(--d) var(--t) cubic-bezier(.12, .75, .3, 1) infinite; }
+.ny-fireworks .ny-i { --c: #fff6e0; }
+@container (max-width: 480px) { .ny-fireworks { --k: .7; } }
+.ny-fireworks .ny-r { --c: #f6cfbf; }
+.ny-fireworks i::before, .ny-fireworks i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.ny-fireworks i::before { background: repeating-conic-gradient(var(--c) 0 2deg, transparent 2deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 22%, rgb(0 0 0 / .2) 34%, #000 78%, transparent 84%); mask: radial-gradient(closest-side, transparent 22%, rgb(0 0 0 / .2) 34%, #000 78%, transparent 84%); }
+.ny-fireworks i::after { background: repeating-conic-gradient(from 7.5deg, var(--c) 0 3.5deg, transparent 3.5deg 15deg), radial-gradient(closest-side, color-mix(in srgb, var(--c) 45%, transparent), transparent 40%);
+  -webkit-mask: radial-gradient(closest-side, #000 0 30%, transparent 31% 88%, #000 89% 95%, transparent 96%); mask: radial-gradient(closest-side, #000 0 30%, transparent 31% 88%, #000 89% 95%, transparent 96%); }
+@keyframes ny-burst { 0% { opacity: 0; transform: scale(.08); } 6% { opacity: 1; } 50% { opacity: .9; transform: scale(1); } 72%, 100% { opacity: 0; transform: translateY(14px) scale(1.06); } }
+/* Gold confetti, a foil chip per column that falls and flutters */
+.ny-confetti i { position: absolute; top: 0; left: var(--x); width: var(--w); height: 100%; animation: ny-fall var(--d) var(--t) linear infinite; }
+.ny-confetti i::after { content: ''; position: absolute; top: -16px; left: 0; width: var(--w); height: calc(var(--w) * 1.7); border-radius: 1px;
+  background: linear-gradient(135deg, var(--ny-ivory), var(--ny-gold) 45%, var(--ny-deep)); animation: ny-flutter 1.3s var(--t) ease-in-out infinite alternate; }
+.ny-confetti .ny-i::after { border-radius: 50%; height: var(--w); background: var(--ny-ivory); }
+@keyframes ny-fall { from { transform: translate(0, 0); opacity: 0; } 8%, 85% { opacity: .9; } to { transform: translate(var(--dx), 100%); opacity: 0; } }
+@keyframes ny-flutter { from { transform: rotate(-30deg) scaleX(1); } to { transform: rotate(40deg) scaleX(.3); } }
+.ny .pr-logo { width: 96px; height: 96px; box-shadow: 0 0 0 2px var(--ny-gold), 0 0 34px -4px color-mix(in srgb, var(--a) 60%, transparent); }
+.ny .pr-eyebrow { font-weight: 600; letter-spacing: .4em; }
+.ny .pr-hero:not(.inv-cover) .pr-eyebrow, .ny .pr-hero:not(.inv-cover) .pr-until, .ny .pr-hero:not(.inv-cover) .cd-label { color: var(--ny-gold); }
+.ny .pr-eyebrow::before, .ny .pr-eyebrow::after { content: ''; display: inline-block; width: 36px; height: 1px; margin: 0 12px; vertical-align: middle; background: linear-gradient(90deg, transparent, currentColor); }
+.ny .pr-eyebrow::after { background: linear-gradient(90deg, currentColor, transparent); }
+.ny .pr-headline { max-width: 12em; margin: 16px auto 14px; font-size: clamp(2.5rem, 11.5cqw, 5.6rem); font-style: italic; font-weight: 500; line-height: 1.02; letter-spacing: -.01em; }
+.ny .pr-hero:not(.inv-cover) .pr-headline { color: var(--ny-gold); background: var(--ny-foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--a) 35%, transparent)); }
+@media (forced-colors: active) { .ny .pr-hero:not(.inv-cover) .pr-headline { background: none; -webkit-text-fill-color: currentColor; filter: none; } }
+.ny .pr-business { margin-top: 12px; font-size: .9rem; letter-spacing: .3em; text-transform: uppercase; }
+.ny .pr-message { margin-top: 16px; font-family: var(--serif); font-size: 1.3rem; font-style: italic; line-height: 1.4; }
+.ny .pr-until { margin-top: 24px; font-size: .78rem; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; }
+/* The countdown as a flip clock, split tiles with a hinge line and notches, flipping in once on load */
+.ny .pr-countdown { display: flex; justify-content: center; align-items: flex-start; flex-wrap: wrap; gap: 14px 16px; margin-top: 14px; }
+.ny-over .pr-countdown { display: none; }
+.ny .cd-unit { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; }
+.ny .cd-num { position: relative; display: block; min-width: 1.6em; padding: .1em .24em; font-family: 'Space Grotesk', var(--sans); font-size: clamp(2.8rem, 13cqw, 4.6rem); font-weight: 600; line-height: 1.12;
+  font-variant-numeric: tabular-nums; color: var(--ny-ivory); text-shadow: none; border-radius: 12px; perspective: 400px;
+  background: linear-gradient(#262f5c, #1b2249 49.4%, #070a1a 49.4% 50.6%, #151b3c 50.6%, #0f1430);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 0 1px color-mix(in srgb, var(--a) 40%, transparent), 0 16px 26px -12px #000;
+  animation: ny-flip .9s cubic-bezier(.3, 1.3, .5, 1) .2s both; }
+.ny .cd-unit:nth-child(2) .cd-num { animation-delay: .4s; }
+.ny .cd-num::before, .ny .cd-num::after { content: ''; position: absolute; top: calc(50% - 5px); left: -1px; width: 4px; height: 10px; border-radius: 0 2px 2px 0; background: var(--ny-night); }
+.ny .cd-num::after { left: auto; right: -1px; border-radius: 2px 0 0 2px; }
+@keyframes ny-flip { from { opacity: 0; transform: rotateX(-80deg); } }
+.ny .cd-label { font-size: .68rem; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; }
+.ny .cd-unit:last-child { align-self: center; padding-bottom: 26px; }
+.ny .cd-unit:last-child .cd-label { font-family: var(--serif); font-size: 1.35rem; font-style: italic; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ny .pr-hero:not(.inv-cover) .cd-unit:last-child .cd-label { color: var(--ny-ivory); }
+.ny .pr-cta { margin-top: 30px; padding: 14px 38px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--ny-night); text-shadow: none; border: 0; border-radius: 99px;
+  background: linear-gradient(180deg, var(--ny-ivory) -30%, var(--ny-gold) 45%, var(--ny-deep));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 0 0 1px color-mix(in srgb, var(--a) 60%, transparent), 0 12px 32px -10px color-mix(in srgb, var(--a) 70%, transparent); }
+.ny .pr-offer { margin: 18px 14px 0; border: 1px solid color-mix(in srgb, var(--a) 60%, transparent); background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
+@container (min-width: 588px) { .ny .pr-offer { margin: 18px auto 0; } }
+/* Products as gold-framed party tickets with a star on the top edge */
+.ny .pr-h { margin-top: 30px; text-align: center; font-size: 2.2rem; font-style: italic; font-weight: 500; color: var(--p); }
+.ny .pr-h::before, .ny .pr-h::after { content: ''; display: inline-block; width: clamp(16px, 8cqw, 40px); height: 1px; margin: 0 .5em; vertical-align: middle; background: var(--a); }
+.ny .pr-note { text-align: center; }
+.ny .pr-grid { gap: 26px 14px; padding-top: 12px; }
+.ny .pr-card { position: relative; padding: 12px 12px 16px; border: 0; background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 70%, transparent), inset 0 0 0 5px color-mix(in srgb, var(--fg) 5%, var(--bg)), inset 0 0 0 6px color-mix(in srgb, var(--a) 30%, transparent), 0 20px 30px -22px rgb(0 0 0 / .7); }
+.ny .pr-card::after { content: '✦'; content: '✦' / ''; position: absolute; top: -.7em; left: 50%; padding: 0 6px; font-size: .95rem; line-height: 1.4; color: var(--a); background: var(--bg); transform: translateX(-50%); pointer-events: none; }
+.ny .pr-card:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 320px); }
+.ny .pr-open img, .ny .pr-noimg { border-radius: 6px; }
+.ny .pr-noimg { background: repeating-conic-gradient(from 3deg at 50% 50%, color-mix(in srgb, var(--a) 22%, transparent) 0 1deg, transparent 1deg 20deg), radial-gradient(circle, #1f2858, var(--ny-night) 70%); }
+.ny .pr-name { font-family: var(--serif); font-size: 1.2rem; }
+.ny .pr-price strong { color: var(--p); }
+.ny .pr-footer { border-top: 1px solid color-mix(in srgb, var(--a) 60%, transparent); }
+.ny .pr-footer h2 { font-style: italic; color: var(--p); }
+@media (prefers-reduced-motion: reduce) {
+  .ny-confetti { display: none; }
+  .ny-fireworks i, .ny-confetti i, .ny-confetti i::after, .ny-sky::after, .ny .cd-num { animation: none; }
+}
 
 /* Launch: bold and left-aligned, square cards, a heavy bar */
 .ln { --r: 0; }

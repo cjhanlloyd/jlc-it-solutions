@@ -135,3 +135,23 @@ test('Noel: a hanging ornament garland and falling snow, decorative only; gift-t
   assert.match(block, /pointer-events: none/);
   assertMotionStops(block);
 });
+
+test('NewYear: fireworks, gold confetti and a midnight clock, decorative only; a flip-clock countdown; motion stops under reduced motion', () => {
+  const html = render('newyear');
+  for (const cls of ['ny-sky', 'ny-fireworks', 'ny-confetti']) assert.match(html, new RegExp(`<div class="${cls}" aria-hidden="true"`), cls);
+  for (const cls of ['ny-fireworks', 'ny-confetti']) {
+    const n = (html.split(cls)[1].split('</div>')[0].match(/<i/g) ?? []).length;
+    assert.ok(n > 0 && n <= 16, `${cls}: ${n}`);
+  }
+  assert.match(html, /class="cd-num"/);
+  assert.match(render('newyear', { details: { ended: true } }), /<main class="inv pr ny ny-over"/, 'marked once ordering closes');
+  const block = cssBlock('NewYear');
+  assert.match(block, /\.ny-over \.pr-countdown \{ display: none; \}/, 'no flip clock once ordering closes');
+  assert.match(block, /\.ny \.cd-num/);
+  assert.match(block, /pointer-events: none/);
+  assertMotionStops(block);
+  const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduce, /\.ny-confetti \{ display: none; \}/);
+  // fireworks stay as static blooms; the clock hand and the flip tiles stand still
+  assert.match(reduce, /\.ny-fireworks i, \.ny-confetti i, \.ny-confetti i::after, \.ny-sky::after, \.ny \.cd-num \{ animation: none; \}/);
+});
