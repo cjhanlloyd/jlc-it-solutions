@@ -146,12 +146,12 @@ export async function compPackage(db: D1Database, orderId: number, o: { actor: s
   const event = (note: string, visible: number) => db.prepare("INSERT INTO order_events (order_id, at, actor, kind, note, visible) SELECT ?, ?, ?, 'package', ?, ? WHERE changes() = 1")
     .bind(orderId, at, o.actor, note, visible);
   const [upd] = await db.batch([
-    db.prepare(`UPDATE orders SET package_key = ?, package_name = ?, updated_at = ?${o.waive ? ', amount_centavos = 0' : ''} WHERE id = ? AND status = ?`)
+    db.prepare(`UPDATE orders SET package_key = ?, package_name = ?, updated_at = ?${o.waive ? ', amount_centavos = 0, discount_centavos = 0' : ''} WHERE id = ? AND status = ?`)
       .bind(o.pkg.key, o.pkg.name, at, orderId, order.status),
-    db.prepare(`UPDATE invitations SET tier = ? WHERE id = ?${AFTER_PREV}`).bind(o.pkg.tier ?? 'standard', order.product_id),
+    db.prepare(`UPDATE invitations SET tier = ?, package_key = ? WHERE id = ?${AFTER_PREV}`).bind(o.pkg.tier ?? 'standard', o.pkg.key, order.product_id),
     // The reason stays internal; the customer sees a friendly line
-    event(o.waive ? `Complimentary package (payment waived): ${o.pkg.name}. Reason: ${o.reason}` : `Complimentary upgrade: ${order.package_name ?? 'Standard'} → ${o.pkg.name}. Reason: ${o.reason}`, 0),
-    event(o.waive ? `Your order is complimentary: no payment needed (${o.pkg.name}).` : `Your package was upgraded to ${o.pkg.name} at no extra charge.`, 1),
+    event(o.waive ? `Complimentary package (payment waived): ${o.pkg.name}. Reason: ${o.reason}` : `Complimentary package change: ${order.package_name ?? 'Standard'} → ${o.pkg.name}. Reason: ${o.reason}`, 0),
+    event(o.waive ? `Your order is complimentary: no payment needed (${o.pkg.name}).` : `Your package was changed to ${o.pkg.name} at no extra charge.`, 1),
     ...(o.waive ? [
       ...move(db, orderId, order.status, 'payment_confirmed', { actor: o.actor }, at, AFTER_PREV),
       // A receipt waiting for review is closed as not needed (any money sent is returned by hand)

@@ -67,6 +67,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (done.ok === false) throw new Error(done.error);
       published = done.published === true;
     } else {
+      // A waived (free) order has no PayMongo payment to keep: money sent through an old checkout must be refunded
+      if (firstDelivery && order.amount_centavos === 0) {
+        const message = `Payment arrived for complimentary order ${order.reference} (id ${order.id}), which was made free. Refund it in PayMongo.`;
+        console.error('PayMongo webhook:', message);
+        await env.DB.prepare("INSERT INTO audit_logs (timestamp, log_type, message) VALUES (?, 'security', ?)").bind(new Date().toISOString(), message).run();
+      }
       // Past review already (repeat delivery), unless a crash left a ready-made design unpublished
       if (await publishTemplate(env.DB, order.id)) context.waitUntil(notify(env.DB, request, order.id, 'delivered'));
       return json({ ok: true });

@@ -385,7 +385,7 @@ test('comp: Standard → Premium sets tier and package, keeps the amount, writes
   assert.deepEqual({ ...orderRow(id) }, { status: 'in_production', amount_centavos: 99900, package_key: 'premium', package_name: 'Premium', tier: 'premium', inv: 'pending' });
   const ev = q(`SELECT actor, kind, note, visible FROM order_events WHERE order_id = ${id} AND kind = 'package' ORDER BY id`).map((e) => ({ ...e }));
   assert.equal(ev.length, 2);
-  assert.deepEqual(ev[0], { actor: 'adm@jlc.test', kind: 'package', note: 'Complimentary upgrade: Standard → Premium. Reason: Loyal customer', visible: 0 });
+  assert.deepEqual(ev[0], { actor: 'adm@jlc.test', kind: 'package', note: 'Complimentary package change: Standard → Premium. Reason: Loyal customer', visible: 0 });
   assert.equal(ev[1].visible, 1);
   assert.ok(!ev[1].note.includes('Loyal'), 'the customer line has no reason');
   const [log] = q("SELECT message FROM audit_logs WHERE log_type = 'order'");
@@ -415,7 +415,9 @@ test('comp: reason required, Editor 403, other-kind package, unknown package, re
 
 test('comp waive: an unpaid ready-made order becomes free and goes live with its tier; a waiting receipt is closed', async () => {
   const id = compOrder('pending_payment');
+  q(`UPDATE orders SET promo_code = 'X', discount_centavos = 5000 WHERE id = ${id}`);
   const res = await act(id, 'adm', { action: 'comp', packageKey: 'premium', waive: true, reason: 'Promo winner' });
+  assert.equal(q(`SELECT discount_centavos FROM orders WHERE id = ${id}`)[0].discount_centavos, 0, 'a free order shows no discount');
   assert.equal(res.status, 200);
   assert.deepEqual({ ...orderRow(id) }, { status: 'delivered', amount_centavos: 0, package_key: 'premium', package_name: 'Premium', tier: 'premium', inv: 'live' });
   assert.ok(q(`SELECT note FROM order_events WHERE order_id = ${id} AND kind = 'package'`).some((e) => /payment waived/.test(e.note)));

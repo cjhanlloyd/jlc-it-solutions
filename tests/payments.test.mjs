@@ -87,6 +87,17 @@ for (const status of ['cancelled', 'refunded']) {
   });
 }
 
+test('webhook: payment for an order made free (waived) → one security audit row asking for a refund', async () => {
+  const db = seed('delivered');
+  db.exec.exec("UPDATE orders SET amount_centavos = 0");
+  const body = paid();
+  const err = console.error; console.error = () => {};
+  try { assert.equal((await hook(db, body)).status, 200); assert.equal((await hook(db, body)).status, 200); } finally { console.error = err; }
+  const audit = q(db, "SELECT * FROM audit_logs WHERE log_type = 'security'");
+  assert.equal(audit.length, 1);
+  assert.match(audit[0].message, /complimentary order JLC-ABCDEF.*Refund/);
+});
+
 test('webhook: other event types are stored and return 200', async () => {
   const db = seed();
   const body = JSON.stringify({ data: { id: 'evt_x', attributes: { type: 'payment.failed', livemode: false, data: {} } } });
