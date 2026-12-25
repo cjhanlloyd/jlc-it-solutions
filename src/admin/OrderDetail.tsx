@@ -18,8 +18,9 @@ const InvitationView = lazy(() => import('../invitations/InvitationView'));
 
 type Payment = { id: number; status: string; amountCentavos: number; customerReference: string | null; submittedAt: string; verifiedBy: string | null; verifiedAt: string | null; adminReference: string | null; note: string | null; receiptUrl?: string };
 type Detail = {
-  order: { id: number; reference: string; status: OrderStatus; title: string; designName: string; amountCentavos?: number; promoCode?: string | null; discountCentavos?: number; packageName?: string; packageKind?: string; tier?: string; designerNotes?: string | null; createdAt: string; paymentDeadline: string | null; deliveredAt: string | null; assignedTo: string | null };
+  order: { id: number; reference: string; status: OrderStatus; title: string; designName: string; amountCentavos?: number; promoCode?: string | null; discountCentavos?: number; packageKey?: string | null; packageName?: string; packageKind?: string; tier?: string; designerNotes?: string | null; createdAt: string; paymentDeadline: string | null; deliveredAt: string | null; assignedTo: string | null };
   assignees?: { email: string; name: string }[];
+  compPackages?: { key: string; name: string; tier: string; kind: string; priceCentavos: number }[];
   customerId?: number | null;
   customer: { name: string; email?: string; phone?: string };
   invitation: { slug: string; status: string; layoutKey: string; colorScheme: any; style?: InvitationStyle; details: any; photos: string[]; giftQr?: string | null; logo?: string | null; extras?: Extras; attirePhotos?: AttirePhoto[]; giftItems?: WishItem[]; guestPhotos?: string[] } | null;
@@ -116,7 +117,8 @@ function ProofUploader({ busy, send }: { busy: boolean; send: (body: Record<stri
   );
 }
 
-type Confirm = { kind: 'reject'; paymentId: number } | { kind: 'refund' } | { kind: 'cancel' };
+type Confirm = { kind: 'reject'; paymentId: number } | { kind: 'refund' } | { kind: 'cancel' } | { kind: 'comp' };
+const tierName = (t?: string) => (t === 'premium' ? 'Premium' : 'Standard');
 
 // The invitation preview, with its photos fetched through the signed-in admin route: before an invitation is live the public
 // /photos/ address answers "not found", and asking it early would leave a broken image in the browser after it goes live.
@@ -152,6 +154,7 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
   const [adminRef, setAdminRef] = useState('');
   const [assignTo, setAssignTo] = useState('');
   const [note, setNote] = useState('');
+  const [comp, setComp] = useState({ key: '', waive: false, reason: '' });
   const dialog = useRef<HTMLDialogElement>(null);
   // The confirmation opens as a modal over the page, wherever the button was, with the text box focused
   useEffect(() => { const d = dialog.current; if (confirm && d && !d.open) d.showModal(); if (!confirm && d?.open) d.close(); }, [confirm]);
@@ -188,11 +191,19 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
   const canProof = custom && can(role, 'orders.work') && (order.status === 'in_production' || order.status === 'revision_requested');
   const changeRequest = order.status === 'revision_requested' ? [...events].reverse().find((e) => e.visible && e.to === 'revision_requested' && e.note) : undefined;
   const moves = STATUS_MOVES.filter((s) => allowedNext.includes(s));
+  const unpaid = order.status === 'pending_payment' || order.status === 'payment_verification';
+  const compOptions = (data.compPackages ?? []).filter((p) => p.kind === (order.packageKind ?? 'template'));
+  const canComp = can(role, 'orders.refund') && order.status !== 'cancelled' && order.status !== 'refunded' && compOptions.length > 0;
+  const compPkg = compOptions.find((p) => p.key === comp.key);
+  const compWaive = comp.waive && unpaid;
+  const compTitle = compWaive ? 'Give this order free?' : `Upgrade to ${compPkg?.name ?? ''} at no charge?`;
 
   function submitConfirm() {
     if (!confirm) return;
     const text = confirmText.trim();
     if (confirm.kind === 'reject') run({ action: 'reject', paymentId: confirm.paymentId, reason: text }, () => 'Payment rejected; the customer was asked for a new receipt.');
+    else if (confirm.kind === 'comp') run({ action: 'comp', packageKey: comp.key, waive: compWaive, reason: comp.reason.trim() },
+      () => (compWaive ? `Payment waived: the order is free with ${compPkg?.name}.` : `Upgraded to ${compPkg?.name} at no charge.`)).then((ok) => { if (ok) setComp({ key: '', waive: false, reason: '' }); });
     else if (confirm.kind === 'refund') run({ action: 'refund', ...(text && { note: text }) }, () => 'Order refunded.');
     else run({ action: 'status', to: 'cancelled', ...(text && { note: text }) }, () => 'Order cancelled.');
   }
@@ -246,19 +257,20 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
         className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-red-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/40">
       {confirm && (
         <form method="dialog" className="p-5" onSubmit={(e) => { e.preventDefault(); if (!busy && !(confirm.kind === 'reject' && !confirmText.trim())) submitConfirm(); }}>
-          <h2 id="confirm-title" className="font-display text-lg font-semibold">{confirm.kind === 'reject' ? 'Reject this payment?' : confirm.kind === 'refund' ? 'Refund this order?' : 'Cancel this order?'}</h2>
+          <h2 id="confirm-title" className="font-display text-lg font-semibold">{confirm.kind === 'comp' ? compTitle : confirm.kind === 'reject' ? 'Reject this payment?' : confirm.kind === 'refund' ? 'Refund this order?' : 'Cancel this order?'}</h2>
           <p className="mt-1 text-sm text-slate-600">
-            {confirm.kind === 'reject' ? 'The order goes back to Pending Payment and the customer is emailed the reason.'
+            {confirm.kind === 'comp' ? `${compPkg?.name} (${tierName(compPkg?.tier)}) unlocks its features on the invitation${compWaive ? '; the amount becomes ₱0 and the order moves on as paid' : '; the amount stays the same'}. Reason: ${comp.reason.trim()}`
+              : confirm.kind === 'reject' ? 'The order goes back to Pending Payment and the customer is emailed the reason.'
               : confirm.kind === 'refund' ? 'The invitation goes offline. Refund the customer in GCash first. This cannot be undone.'
                 : 'The customer is emailed and the order cannot be reopened.'}
           </p>
-          <div className="mt-3">
+          {confirm.kind !== 'comp' && <div className="mt-3">
             <TextArea label={confirm.kind === 'reject' ? 'Reason (shown to the customer)' : 'Note (shown to the customer)'} rows={3} required={confirm.kind === 'reject'}
               maxLength={confirm.kind === 'reject' ? LIMITS.rejectReason : 1000} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoFocus />
-          </div>
+          </div>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="submit" variant="danger" loading={busy} disabled={confirm.kind === 'reject' && !confirmText.trim()}>
-              {confirm.kind === 'reject' ? 'Reject payment' : confirm.kind === 'refund' ? 'Confirm refund' : 'Cancel order'}
+              {confirm.kind === 'comp' ? (compWaive ? 'Give it free' : 'Confirm upgrade') : confirm.kind === 'reject' ? 'Reject payment' : confirm.kind === 'refund' ? 'Confirm refund' : 'Cancel order'}
             </Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => { setConfirm(null); setConfirmText(''); }}>Go back</Button>
           </div>
@@ -332,6 +344,28 @@ export default function OrderDetail({ session, id }: { session: Session; id: num
             {allowedNext.includes('refunded') && <Button variant="danger" disabled={busy} onClick={() => { setConfirm({ kind: 'refund' }); setConfirmText(''); }}>Refund</Button>}
             {moves.includes('cancelled') && <Button variant="danger" disabled={busy} onClick={() => { setConfirm({ kind: 'cancel' }); setConfirmText(''); }}>Cancel order</Button>}
           </div>
+        </Card>
+      )}
+
+      {canComp && (
+        <Card>
+          <h2 className="font-display text-lg font-semibold">Complimentary package</h2>
+          <p className="mt-1 text-sm text-slate-600">Give this order another package at no extra charge. The invitation gets that package's features at once.</p>
+          <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); if (compPkg && comp.reason.trim()) { setError(''); setConfirm({ kind: 'comp' }); } }}>
+            <Select label="Package" required value={comp.key} onChange={(e) => setComp({ ...comp, key: e.target.value })}>
+              <option value="">Choose…</option>
+              {compOptions.map((p) => <option key={p.key} value={p.key}>{p.name} · {tierName(p.tier)}{p.key === order.packageKey ? ' (current)' : ''}</option>)}
+            </Select>
+            {unpaid && (
+              <label className="flex items-center gap-2 text-sm text-slate-800">
+                <input type="checkbox" checked={comp.waive} onChange={(e) => setComp({ ...comp, waive: e.target.checked })} /> Waive payment (free order)
+              </label>
+            )}
+            <TextArea label="Reason (kept internal)" rows={2} maxLength={300} required value={comp.reason} onChange={(e) => setComp({ ...comp, reason: e.target.value })} hint={`${comp.reason.length}/300`} />
+            <Button type="submit" variant="secondary" disabled={busy || !compPkg || !comp.reason.trim() || (!compWaive && compPkg.key === order.packageKey)}>
+              {compWaive ? 'Give this order free' : 'Upgrade at no charge'}
+            </Button>
+          </form>
         </Card>
       )}
 

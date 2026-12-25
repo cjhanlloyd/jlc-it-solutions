@@ -53,7 +53,7 @@ export async function transition(db: D1Database, orderId: number, to: OrderStatu
   return { ok: true, from: row.status };
 }
 
-export async function addEvent(db: D1Database, orderId: number, e: { actor: string; kind: 'note' | 'assign' | 'payment'; note: string; visible?: boolean }): Promise<void> {
+export async function addEvent(db: D1Database, orderId: number, e: { actor: string; kind: 'note' | 'assign' | 'payment' | 'package'; note: string; visible?: boolean }): Promise<void> {
   await db.prepare('INSERT INTO order_events (order_id, at, actor, kind, note, visible) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(orderId, new Date().toISOString(), e.actor, e.kind, e.note, e.visible ? 1 : 0).run();
 }
@@ -132,6 +132,38 @@ export async function deliver(db: D1Database, orderId: number, o: { actor: strin
     ...move(db, orderId, order.status, 'delivered', { actor: o.actor }, new Date().toISOString(), AFTER_PREV),
   ]);
   return upd.meta.changes ? { ok: true } : { ok: false, error: 'The invitation is not waiting to go live, or the order changed meanwhile. Reload and try again.' };
+}
+
+// Complimentary package: the order gets `pkg` and the invitation its tier at no charge. With waive, an unpaid order becomes free
+// and moves on exactly like an approved payment. One batch guarded on the status read here, so a concurrent approve cannot double-process.
+export async function compPackage(db: D1Database, orderId: number, o: { actor: string; pkg: { key: string; name: string; tier?: string }; waive: boolean; reason: string }): Promise<Result> {
+  const order = await db.prepare('SELECT status, product_id, package_key, package_name FROM orders WHERE id = ?').bind(orderId).first<any>();
+  if (!order) return { ok: false, error: NOT_FOUND };
+  if (order.status === 'cancelled' || order.status === 'refunded') return { ok: false, error: `An order in ${label(order.status)} cannot get a complimentary package.` };
+  if (o.waive && order.status !== 'pending_payment' && order.status !== 'payment_verification') return { ok: false, error: 'Only an unpaid order can be given free.' };
+  if (!o.waive && o.pkg.key === order.package_key) return { ok: false, error: 'The order already has this package.' };
+  const at = new Date().toISOString();
+  const event = (note: string, visible: number) => db.prepare("INSERT INTO order_events (order_id, at, actor, kind, note, visible) SELECT ?, ?, ?, 'package', ?, ? WHERE changes() = 1")
+    .bind(orderId, at, o.actor, note, visible);
+  const [upd] = await db.batch([
+    db.prepare(`UPDATE orders SET package_key = ?, package_name = ?, updated_at = ?${o.waive ? ', amount_centavos = 0' : ''} WHERE id = ? AND status = ?`)
+      .bind(o.pkg.key, o.pkg.name, at, orderId, order.status),
+    db.prepare(`UPDATE invitations SET tier = ? WHERE id = ?${AFTER_PREV}`).bind(o.pkg.tier ?? 'standard', order.product_id),
+    // The reason stays internal; the customer sees a friendly line
+    event(o.waive ? `Complimentary package (payment waived): ${o.pkg.name}. Reason: ${o.reason}` : `Complimentary upgrade: ${order.package_name ?? 'Standard'} → ${o.pkg.name}. Reason: ${o.reason}`, 0),
+    event(o.waive ? `Your order is complimentary: no payment needed (${o.pkg.name}).` : `Your package was upgraded to ${o.pkg.name} at no extra charge.`, 1),
+    ...(o.waive ? [
+      ...move(db, orderId, order.status, 'payment_confirmed', { actor: o.actor }, at, AFTER_PREV),
+      // A receipt waiting for review is closed as not needed (any money sent is returned by hand)
+      db.prepare(`UPDATE payments SET status = 'rejected', note = 'Not needed: payment waived (complimentary order).', verified_by = ?, verified_at = ? WHERE order_id = ? AND status = 'submitted'${AFTER_PREV}`)
+        .bind(o.actor, at, orderId),
+    ] : []),
+  ]);
+  if (!upd.meta.changes) return { ok: false, error: CHANGED };
+  if (!o.waive) return { ok: true, published: false };
+  const next = await startWork(db, orderId);
+  if ('error' in next) console.error(`compPackage: order ${orderId} waived but not moved on: ${next.error}`);
+  return { ok: true, published: await publishTemplate(db, orderId) };
 }
 
 // Status only: the money is returned by hand in GCash, and photos go with the retention purge.
