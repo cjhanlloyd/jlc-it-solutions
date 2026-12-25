@@ -6,12 +6,14 @@ import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, sc
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './minimal.css';
 
 export default function Minimal({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
   const places = venues(d);
   return (
     <main className="inv mn" style={{ ...schemeVars(scheme, style), ...displayVars(scheme) }}>
+      <div className="mn-light" aria-hidden="true"><div><i /><i /></div></div>
       <header {...heroAttrs('mn-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
         <p className="mn-kicker">Together with their families</p>

@@ -5,13 +5,16 @@ import { Cover, Countdown, MapLink, Ornament, Photos, longDate, schemeVars, time
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './classic.css';
 
 export default function Classic({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
   const divider = <Ornament className="cl-orn" />;
   return (
     <main className="inv cl" style={schemeVars(scheme, style)}>
+      <div className="cl-glints" aria-hidden="true"><div>{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</div></div>
       <div className="cl-frame">
+        <span className="cl-foil" aria-hidden="true" />
         <header {...heroAttrs('', cover, scheme.primary)}>
           {cover && <Cover {...cover} />}
           <p className="cl-kicker">Together with their families</p>
