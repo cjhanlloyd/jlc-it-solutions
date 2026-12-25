@@ -3,13 +3,14 @@
 import { verifyAdminToken } from '../../../../server/crypto';
 import { guestFeatures } from '../../../../server/event-features';
 import { notify } from '../../../../server/order-emails';
-import { addEvent, confirmPayment, deliver, editorScope, move, refund, rejectPayment, sqlUtcToIso, transition, type Result } from '../../../../server/orders';
+import { addEvent, compPackage, confirmPayment, deliver, editorScope, move, refund, rejectPayment, sqlUtcToIso, transition, type Result } from '../../../../server/orders';
 import { can, type Action } from '../../../../server/permissions';
 import { decodeProof, proofList, putProof, streamProof } from '../../../../server/proofs';
 import { SECURITY_HEADERS } from '../../../../server/security-headers';
 import { LIMITS } from '../../../../shared/invitation-fields';
 import { isSafeLink } from '../../../../shared/links';
 import { occasionOf } from '../../../../shared/occasions';
+import { validatePackages } from '../../../../shared/packages';
 import { adminMoves, canTransition, STATUSES, STATUS_LABEL, type OrderStatus } from '../../../../shared/order-status';
 
 interface Env {
@@ -118,7 +119,7 @@ async function list(env: Env, me: Admin, params: URLSearchParams): Promise<Respo
 
 async function detail(env: Env, me: Admin, id: number): Promise<Response> {
   const o = await env.DB.prepare(
-    `SELECT o.*, i.slug, i.tier, i.logo_key AS inv_logo, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
+    `SELECT o.*, i.slug, i.tier, i.logo_key AS inv_logo, i.status AS invitation_status, i.extras AS inv_extras, i.gift_qr AS inv_gift_qr, i.color_scheme, i.style, i.details, i.photos, d.packages AS design_packages, d.layout_key, d.product_type AS design_type, d.name AS design_name, c.name AS customer_name, c.phone AS customer_phone ${FROM} WHERE o.id = ?`,
   ).bind(id).first<any>();
   if (!o) return NOT_FOUND();
   const assign = can(me.role, 'orders.assign');
@@ -133,13 +134,16 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
   ]);
   const review = can(me.role, 'payments.review');
   const custom = o.package_kind === 'custom';
+  const comp = can(me.role, 'orders.refund') ? designPackages(o.design_packages) : [];
   return json({
     order: {
-      id: o.id, reference: o.reference, status: o.status, statusLabel: label(o.status), title: titleOf(o.design_type, o.details), designName: o.design_name ?? '', packageName: o.package_name ?? 'Standard', packageKind: o.package_kind ?? 'template', tier: o.tier ?? 'standard',
+      id: o.id, reference: o.reference, status: o.status, statusLabel: label(o.status), title: titleOf(o.design_type, o.details), designName: o.design_name ?? '', packageName: o.package_name ?? 'Standard', packageKey: o.package_key ?? null, packageKind: o.package_kind ?? 'template', tier: o.tier ?? 'standard',
       ...(review ? { amountCentavos: o.amount_centavos, promoCode: o.promo_code ?? null, discountCentavos: o.promo_code ? o.discount_centavos : 0 } : {}), provider: o.provider, createdAt: sqlUtcToIso(o.created_at), updatedAt: sqlUtcToIso(o.updated_at), paymentDeadline: o.payment_deadline,
       deliveredAt: o.delivered_at, assignedTo: o.assigned_to, designerNotes: o.designer_notes ?? null,
     },
     proofs,
+    // What a complimentary package can switch to, for roles that can give one
+    compPackages: comp.map((p) => ({ key: p.key, name: p.name, tier: p.tier ?? 'standard', kind: p.kind, priceCentavos: p.priceCentavos })),
     assignees: (assignees?.results || []).map((a) => ({ email: a.email, name: a.fullName || a.email })),
     customerId: o.customer_id ?? null,
     customer: { name: o.customer_name ?? '', ...(can(me.role, 'orders.contact') ? { email: o.customer_email, phone: o.customer_phone ?? '' } : {}) },
@@ -158,6 +162,8 @@ async function detail(env: Env, me: Admin, id: number): Promise<Response> {
   });
 }
 
+const designPackages = (raw: string | null) => { const v = validatePackages(parse(raw, null)); return v.ok ? v.packages : []; };
+
 // The order's own invitation files for the admin preview, live or not: the public /photos/ route serves only live invitations
 async function orderPhoto(env: Env, orderId: number, key: string): Promise<Response> {
   const o = await env.DB.prepare('SELECT product_id FROM orders WHERE id = ?').bind(orderId).first<{ product_id: number }>();
@@ -174,7 +180,7 @@ async function receipt(env: Env, orderId: number, paymentId: number): Promise<Re
 }
 
 const REQUIRES: Record<string, Action> = {
-  approve: 'payments.review', reject: 'payments.review', deliver: 'orders.work', refund: 'orders.refund',
+  approve: 'payments.review', reject: 'payments.review', deliver: 'orders.work', refund: 'orders.refund', comp: 'orders.refund',
   assign: 'orders.assign', note: 'orders.work', resend: 'orders.contact', proof: 'orders.work',
 };
 const fail = (r: Result, status = 409) => json({ error: 'error' in r ? r.error : 'Something went wrong.' }, status);
@@ -194,8 +200,8 @@ async function action(context: EventContext<Env, any, any>, me: Admin, id: numbe
   const actor = me.email;
   const later = (k: Parameters<typeof notify>[3], extra?: Parameters<typeof notify>[4]) => context.waitUntil(notify(env.DB, request, id, k, extra));
   // The change is already committed, so a failed audit row is logged, not surfaced
-  const audit = async (what: string) => {
-    try { await env.DB.prepare("INSERT INTO audit_logs (timestamp, log_type, message) VALUES (?, 'order', ?)").bind(new Date().toISOString(), `${actor} ${what} on order ${order.reference}`).run(); } catch (e) { console.error("audit log failed:", e); }
+  const audit = async (what: string, tail = '') => {
+    try { await env.DB.prepare("INSERT INTO audit_logs (timestamp, log_type, message) VALUES (?, 'order', ?)").bind(new Date().toISOString(), `${actor} ${what} on order ${order.reference}${tail}`).run(); } catch (e) { console.error("audit log failed:", e); }
   };
   // The payment must belong to this order
   const paymentOf = async () => Number.isInteger(b.paymentId)
@@ -300,6 +306,20 @@ async function action(context: EventContext<Env, any, any>, me: Admin, id: numbe
       if (!moved) return json({ error: 'The order changed meanwhile. Reload and try again.' }, 409);
       later('proof');
       await audit('proof');
+      return json({ ok: true });
+    }
+    case 'comp': {
+      const reason = text(b.reason);
+      if (!reason || reason.length > 300) return json({ error: 'A reason of up to 300 characters is required.' }, 400);
+      const row = await env.DB.prepare('SELECT d.packages FROM orders o JOIN invitations i ON i.id = o.product_id JOIN products_designs d ON d.id = i.design_id WHERE o.id = ?').bind(id).first<any>();
+      const pkg = designPackages(row?.packages ?? null).find((p) => p.key === b.packageKey);
+      if (!pkg) return json({ error: 'Choose one of the design\'s packages.' }, 400);
+      if (pkg.kind !== (order.package_kind ?? 'template')) return json({ error: 'Choose a package of the same kind (ready-made or custom) as the order.' }, 400);
+      const waive = b.waive === true;
+      const r = await compPackage(env.DB, id, { actor, pkg, waive, reason });
+      if (!r.ok) return fail(r);
+      if (waive) later(r.published ? 'delivered' : 'confirmed');
+      await audit(`comp package ${pkg.key}${waive ? ' (waived)' : ''}`, `: ${reason}`);
       return json({ ok: true });
     }
     case 'resend': {
