@@ -35,7 +35,7 @@
   .gd [data-in] .gd-timeline li:nth-child(n+4), .gd [data-in] .gd-timeline li:nth-child(n+4)::before { animation-delay: 1.05s; }
 
   /* Wait behind the opening, so the hero starts when the guest first sees it; rest when off screen */
-  [inert] .gd *, [inert] .gd *::before, [data-paused] .gd-drift i { animation-play-state: paused; }
+  [data-opening] .gd *, [data-opening] .gd *::before, [data-paused] .gd-drift i { animation-play-state: paused; }
 
   @keyframes gd-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes gd-unfurl { from { opacity: 0; transform: scale(0) rotate(-60deg); } }

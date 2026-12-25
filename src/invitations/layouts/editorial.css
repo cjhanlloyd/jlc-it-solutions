@@ -53,7 +53,7 @@
   .inv-root[data-tier="premium"] .ed-dek { transform: translate(calc(var(--tilt-x, 0) * -8px), calc(var(--tilt-y, 0) * -5px)); transition: transform .2s ease-out; }
 
   /* Held on the first frame while the opening covers the page, so the hero plays when the guest arrives */
-  [inert] .ed *, [inert] .ed *::before, [inert] .ed *::after { animation-play-state: paused !important; }
+  [data-opening] .ed *, [data-opening] .ed *::before, [data-opening] .ed *::after { animation-play-state: paused !important; }
 
   @keyframes ed-up { from { transform: translateY(115%); } }
   @keyframes ed-fade { from { opacity: 0; } }

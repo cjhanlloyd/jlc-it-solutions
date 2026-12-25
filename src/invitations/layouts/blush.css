@@ -48,8 +48,8 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M0-8C6-6 7 3 0 7-7 3-6-6 0-8Z' transform='translate(22 30) rotate(35)'/%3E%3Cpath d='M0-6C5-4 5 2 0 5-5 2-5-4 0-6Z' transform='translate(86 74) rotate(-50)'/%3E%3Cpath d='M0-7C5-5 6 3 0 6-6 3-5-5 0-7Z' transform='translate(54 108) rotate(110)'/%3E%3C/svg%3E") 0 0 / 120px 120px;
   }
 
-  /* Held still behind the opening (the page is inert until it is gone) and while off screen */
-  [inert] .inv.bl *, [inert] .inv.bl *::before, [inert] .inv.bl *::after, [inert] .inv.bl::after,
+  /* Held still behind the opening (the page carries data-opening until it is gone) and while off screen */
+  [data-opening] .inv.bl *, [data-opening] .inv.bl *::before, [data-opening] .inv.bl *::after, [data-opening] .inv.bl::after,
   [data-paused] .inv.bl *, [data-paused] .inv.bl *::before, [data-paused] .inv.bl *::after { animation-play-state: paused !important; }
 
   @keyframes bl-petal { from { opacity: 0; transform: rotate(calc(var(--i) * 45deg - 60deg)) scale(.2); } }

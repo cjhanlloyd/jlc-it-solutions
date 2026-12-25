@@ -36,7 +36,7 @@
   .mn section[data-in] :is(.mn-venue, .mn-schedule li):nth-of-type(n+3) { animation-delay: .6s; }
 
   /* Hold everything at its first frame until the opening is gone */
-  [inert] .mn *, [inert] .mn *::after { animation-play-state: paused !important; }
+  [data-opening] .mn *, [data-opening] .mn *::after { animation-play-state: paused !important; }
 
   @keyframes mn-drift { to { transform: translate(18%, 14%) scale(1.15); } }
   @keyframes mn-fade { from { opacity: 0; transform: translateY(8px); } }

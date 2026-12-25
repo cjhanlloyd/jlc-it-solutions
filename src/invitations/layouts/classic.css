@@ -59,7 +59,7 @@
   .cl section[data-in] :is(.cl-venues > div, .cl-schedule li):nth-child(n+3) { animation-delay: .65s; }
 
   /* Hold everything at its first frame until the opening is gone */
-  [inert] .cl *, [inert] .cl *::before, [inert] .cl *::after { animation-play-state: paused !important; }
+  [data-opening] .cl *, [data-opening] .cl *::before, [data-opening] .cl *::after { animation-play-state: paused !important; }
 
   @keyframes cl-glint { 0%, 100% { opacity: .05; transform: scale(.5); } 50% { opacity: .55; transform: scale(1) rotate(20deg); } }
   @keyframes cl-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

@@ -49,7 +49,7 @@
   .inv-root[data-tier="premium"] .gl-mark::before { transform: translate3d(calc(var(--tilt-x, 0) * -10px), calc(var(--tilt-y, 0) * -10px), 0); transition: transform .2s ease-out; }
 
   /* Wait behind the opening; rest when the page is off screen */
-  [inert] .gl, [inert] .gl *, [inert] .gl *::before { animation-play-state: paused !important; }
+  [data-opening] .gl, [data-opening] .gl *, [data-opening] .gl *::before { animation-play-state: paused !important; }
   [data-paused] .inv-root .inv.gl::after { animation-play-state: paused; }
 }
 @keyframes gl-dust { to { transform: translateY(-120px); } }

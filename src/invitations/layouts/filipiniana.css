@@ -67,8 +67,8 @@
   .inv-root[data-tier="premium"] .fp-terno { translate: calc(var(--tilt-x, 0) * 10px) calc(var(--tilt-y, 0) * 6px); }
   .inv-root[data-tier="premium"] .fp-names { translate: calc(var(--tilt-x, 0) * -5px) calc(var(--tilt-y, 0) * -3px); }
 
-  /* Held still behind the opening (the page is inert until it is gone) and while off screen */
-  [inert] .inv.fp *, [inert] .inv.fp *::before, [inert] .inv.fp *::after, [inert] .inv.fp::after,
+  /* Held still behind the opening (the page carries data-opening until it is gone) and while off screen */
+  [data-opening] .inv.fp *, [data-opening] .inv.fp *::before, [data-opening] .inv.fp *::after, [data-opening] .inv.fp::after,
   [data-paused] .inv.fp *, [data-paused] .inv.fp *::before, [data-paused] .inv.fp *::after { animation-play-state: paused !important; }
 
   @keyframes fp-stitch { to { transform: scaleX(0); } }

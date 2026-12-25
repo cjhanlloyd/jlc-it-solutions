@@ -45,7 +45,7 @@
   .md-row[data-in] > * + * + * { animation-delay: .4s; }
 
   /* Held on the first frame while the opening covers the page, so the hero plays when the guest arrives */
-  [inert] .md *, [inert] .md *::before, [inert] .md *::after { animation-play-state: paused !important; }
+  [data-opening] .md *, [data-opening] .md *::before, [data-opening] .md *::after { animation-play-state: paused !important; }
 
   @keyframes md-from-left { from { opacity: 0; transform: translateX(-70%); } }
   @keyframes md-from-right { from { opacity: 0; transform: translateX(70%); } }
