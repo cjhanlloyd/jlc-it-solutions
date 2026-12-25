@@ -1,11 +1,13 @@
 // Monogram: a refined classic crest. The couple's initials inside a laurel wreath, a cream sheet on a deeper ground,
 // ink type with one accent, letterpress double rules, small caps and generous space.
+import type { CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './monogram.css';
 
 const initial = (s: string) => (Array.from(s.trim())[0] ?? '').toUpperCase();
 
@@ -18,10 +20,10 @@ const NODES = Array.from({ length: 11 }, (_, i) => 106 + i * 13);
 const [sx, sy] = at(100), [ex, ey] = at(246);
 const Branch = () => (
   <>
-    <path d={`M${f(sx)} ${f(sy)}A${R} ${R} 0 0 1 ${f(ex)} ${f(ey)}`} fill="none" stroke="currentColor" strokeWidth="1.2" />
-    {NODES.flatMap((deg) => {
+    <path className="mg-draw" pathLength="1" d={`M${f(sx)} ${f(sy)}A${R} ${R} 0 0 1 ${f(ex)} ${f(ey)}`} fill="none" stroke="currentColor" strokeWidth="1.2" />
+    {NODES.flatMap((deg, i) => {
       const [x, y] = at(deg);
-      return [-32, 32].map((o) => <path key={`${deg}${o}`} d={LEAF} transform={`translate(${f(x)} ${f(y)}) rotate(${deg + 180 + o})`} />);
+      return [-32, 32].map((o) => <path key={`${deg}${o}`} className="mg-leaf" style={{ '--i': i } as CSSProperties} d={LEAF} transform={`translate(${f(x)} ${f(y)}) rotate(${deg + 180 + o})`} />);
     })}
     <path d={LEAF} transform={`translate(${f(ex)} ${f(ey)}) rotate(${246 + 180})`} />
   </>
@@ -33,8 +35,8 @@ const Laurel = () => (
       <g transform="matrix(-1 0 0 1 200 0)"><Branch /></g>
     </g>
     <g fill="none" stroke="currentColor" strokeWidth=".8">
-      <circle cx="100" cy="100" r="60" />
-      <circle cx="100" cy="100" r="56" />
+      <circle className="mg-draw" pathLength="1" cx="100" cy="100" r="60" />
+      <circle className="mg-draw" pathLength="1" cx="100" cy="100" r="56" />
       <path d="M100 182c-9-7-18-4-16 2s10 3 16-2c6 5 14 8 16 2s-7-9-16-2M100 182l-9 13M100 182l9 13" />
     </g>
     <path d="M100 8l4 5-4 5-4-5z" fill="currentColor" />
@@ -47,10 +49,12 @@ export default function Monogram({ details: d, scheme, photos: all, style, rsvpS
   return (
     <main className="inv mg" style={{ ...schemeVars(scheme, style), ...displayVars(scheme) }}>
       <div className="mg-sheet">
+        <div className="mg-sparks" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</div>
         <header {...heroAttrs('mg-hero', cover, scheme.primary)}>
           {cover && <Cover {...cover} />}
           <div className="mg-crest" aria-hidden="true">
             <Laurel />
+            <span className="mg-ring" />
             <p className="mg-mono"><span>{initial(d.partner1)}</span><span className="mg-mono-amp">&amp;</span><span>{initial(d.partner2)}</span></p>
           </div>
           <p className="mg-kicker">Together with their families</p>
