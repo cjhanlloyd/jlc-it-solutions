@@ -14,6 +14,8 @@ export default defineConfig(() => {
     build: {
       rollupOptions: {
         input: { main: path.resolve(__dirname, 'index.html'), invitation: path.resolve(__dirname, 'invitation.html'), admin: path.resolve(__dirname, 'admin.html') },
+        // Longer hashes give every file a new name once, so browsers holding a stale "immutable" copy fetch fresh ones.
+        output: { entryFileNames: 'assets/[name]-[hash:12].js', chunkFileNames: 'assets/[name]-[hash:12].js', assetFileNames: 'assets/[name]-[hash:12][extname]' },
       },
     },
     server: {
