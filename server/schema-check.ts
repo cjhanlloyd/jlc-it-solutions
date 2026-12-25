@@ -34,6 +34,7 @@ export const MIGRATION_MARKERS: Marker[] = [
   { migration: '0024_server_drafts', table: 'invitations', column: 'designer_notes' },
   { migration: '0025_music_categories', table: 'music_tracks', column: 'category' },
   { migration: '0026_draft_reminders', table: 'invitations', column: 'draft_reminded_at' },
+  { migration: '0027_promo_customer_limit', table: 'promo_codes', column: 'max_uses_per_customer' },
 ];
 
 /** Names of migrations whose marker is missing, in order, without duplicates. */

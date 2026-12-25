@@ -26,7 +26,8 @@ const STATS = `SELECT p.*,
   FROM promo_codes p`;
 const summary = (p: any) => ({
   id: p.id, code: p.code, description: p.description, discountType: p.discount_type, discountValue: p.discount_value,
-  minPurchaseCentavos: p.min_purchase_centavos, startsAt: p.starts_at, expiresAt: p.expires_at, maxUses: p.max_uses, active: !!p.active, createdAt: p.created_at,
+  minPurchaseCentavos: p.min_purchase_centavos, startsAt: p.starts_at, expiresAt: p.expires_at, maxUses: p.max_uses, maxUsesPerCustomer: p.max_uses_per_customer ?? null, active: !!p.active, createdAt: p.created_at,
+  remaining: p.max_uses == null ? null : Math.max(0, p.max_uses - p.uses),
   uses: p.uses, redeemed: p.redeemed, discountGivenCentavos: p.discountGiven, revenueCentavos: p.revenue,
 });
 
@@ -60,10 +61,10 @@ async function action(env: Env, me: Admin, b: any): Promise<Response> {
     const v = validatePromoInput(b);
     if (v.ok === false) return json({ error: v.error }, 400);
     const p = v.value;
-    const vals = [p.code, p.description, p.discountType, p.discountValue, p.minPurchaseCentavos, p.startsAt, p.expiresAt, p.maxUses];
+    const vals = [p.code, p.description, p.discountType, p.discountValue, p.minPurchaseCentavos, p.startsAt, p.expiresAt, p.maxUses, p.maxUsesPerCustomer];
     try {
       if (b.action === 'create') {
-        const r = await env.DB.prepare('INSERT INTO promo_codes (code, description, discount_type, discount_value, min_purchase_centavos, starts_at, expires_at, max_uses, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        const r = await env.DB.prepare('INSERT INTO promo_codes (code, description, discount_type, discount_value, min_purchase_centavos, starts_at, expires_at, max_uses, max_uses_per_customer, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .bind(...vals, b.active === false ? 0 : 1).run();
         await audit(`created promo code ${p.code}`);
         return json({ ok: true, id: r.meta.last_row_id });
@@ -72,7 +73,7 @@ async function action(env: Env, me: Admin, b: any): Promise<Response> {
       const cur = await uses(b.id);
       if (!cur) return NOT_FOUND();
       if (cur.uses > 0 && cur.code !== p.code) return json({ error: 'This code has been used, so its code cannot change.' }, 409);
-      await env.DB.prepare('UPDATE promo_codes SET code = ?, description = ?, discount_type = ?, discount_value = ?, min_purchase_centavos = ?, starts_at = ?, expires_at = ?, max_uses = ? WHERE id = ?')
+      await env.DB.prepare('UPDATE promo_codes SET code = ?, description = ?, discount_type = ?, discount_value = ?, min_purchase_centavos = ?, starts_at = ?, expires_at = ?, max_uses = ?, max_uses_per_customer = ? WHERE id = ?')
         .bind(...vals, b.id).run();
       await audit(`updated promo code ${p.code}`);
       return json({ ok: true });

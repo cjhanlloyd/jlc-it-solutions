@@ -7,7 +7,7 @@ const { applyPromo, validatePromoInput, normalizeCode, promoLabel } = await bund
 
 const base = { code: 'X', discount_type: 'percent', discount_value: 10, min_purchase_centavos: 0, starts_at: null, expires_at: null, max_uses: null, active: 1 };
 const now = new Date('2026-11-18T00:00:00Z');
-const apply = (o, price = 99900, used = 0) => applyPromo({ ...base, ...o }, price, now, used);
+const apply = (o, price = 99900, used = 0, mine = 0) => applyPromo({ ...base, ...o }, price, now, used, mine);
 
 test('normalizeCode trims and uppercases', () => assert.equal(normalizeCode('  welcome-10 '), 'WELCOME-10'));
 
@@ -15,7 +15,7 @@ test('applyPromo refusals, each with its message', () => {
   assert.deepEqual(apply({ active: 0 }), { ok: false, reason: 'inactive', error: 'This promo code is not active.' });
   assert.equal(apply({ starts_at: '2026-12-01T00:00:00Z' }).error, 'This promo code is not active yet.');
   assert.equal(apply({ expires_at: '2026-11-17T00:00:00Z' }).error, 'This promo code has expired.');
-  assert.equal(apply({ max_uses: 2 }, 99900, 2).error, 'This promo code has reached its limit.');
+  assert.equal(apply({ max_uses: 2 }, 99900, 2).error, 'Sorry, this promo code has been fully redeemed and is no longer available.');
   assert.equal(apply({ min_purchase_centavos: 150000 }).error, 'This promo code needs a minimum purchase of ₱1,500.');
   assert.equal(apply({ max_uses: 2 }, 99900, 1).ok, true);
 });
@@ -136,7 +136,7 @@ test('refused at checkout without calling the check endpoint: nothing is created
     [{ starts_at: '2999-01-01T00:00:00.000Z' }, 'This promo code is not active yet.'],
     [{ expires_at: '2020-01-01T00:00:00.000Z' }, 'This promo code has expired.'],
     [{ min_purchase_centavos: 500000 }, 'This promo code needs a minimum purchase of ₱5,000.'],
-    [{ max_uses: 1 }, 'This promo code has reached its limit.'],
+    [{ max_uses: 1 }, 'Sorry, this promo code has been fully redeemed and is no longer available.'],
   ];
   for (const [o, msg] of cases) {
     db.exec.exec('DELETE FROM promo_codes; DELETE FROM orders; DELETE FROM invitations');
@@ -163,7 +163,7 @@ test('two parallel checkouts with max_uses 1 create exactly one order and leave 
   addPromo({ max_uses: 1 });
   const results = await Promise.all([checkout({ promoCode: 'SAVE10' }), checkout({ promoCode: 'SAVE10' })]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
-  assert.equal((await results.find((r) => r.status === 409).json()).error, 'This promo code has reached its limit.');
+  assert.equal((await results.find((r) => r.status === 409).json()).error, 'Sorry, this promo code has been fully redeemed and is no longer available.');
   assert.deepEqual([count('orders'), ordered(), count('order_events')], [1, 1, 1]);
 });
 
@@ -228,4 +228,20 @@ test('dashboard promotions: paid orders with a code in the range, money roles on
   const now = new Date(Date.now() + 60_000);
   assert.deepEqual((await dashboardData(db, 'Administrator', 'adm@jlc.test', now)).promotions, { redeemed: 1, discountCentavos: 9990 });
   assert.equal((await dashboardData(db, 'Editor', 'ed@jlc.test', now)).promotions, undefined);
+});
+
+test('a per-customer limit refuses that customer only, with its own message', () => {
+  assert.deepEqual(apply({ max_uses_per_customer: 1 }, 99900, 5, 1), { ok: false, reason: 'customer_limit', error: 'You have already used this promo code. It can be used once per customer.' });
+  assert.equal(apply({ max_uses_per_customer: 2 }, 99900, 5, 2).error, 'You have already used this promo code 2 times, the most allowed per customer.');
+  assert.equal(apply({ max_uses_per_customer: 2 }, 99900, 5, 1).ok, true);
+  assert.equal(apply({ max_uses_per_customer: null }, 99900, 5, 9).ok, true);
+  assert.equal(apply({ max_uses: 3, max_uses_per_customer: 1 }, 99900, 3, 0).reason, 'used_up'); // total limit wins
+});
+
+test('validatePromoInput takes a per-customer limit that fits inside the total limit', () => {
+  const ok = { code: 'SAVE', discountType: 'percent', discountValue: 10 };
+  assert.equal(validatePromoInput({ ...ok, maxUsesPerCustomer: 1 }).value.maxUsesPerCustomer, 1);
+  assert.equal(validatePromoInput(ok).value.maxUsesPerCustomer, null);
+  assert.equal(validatePromoInput({ ...ok, maxUsesPerCustomer: 0 }).error, 'The per-customer limit must be a whole number of 1 or more, or empty.');
+  assert.equal(validatePromoInput({ ...ok, maxUses: 2, maxUsesPerCustomer: 3 }).error, 'The per-customer limit cannot be higher than the total limit.');
 });

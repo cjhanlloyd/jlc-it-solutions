@@ -334,8 +334,10 @@ function Guest() {
             const href = `${promo ? '/promo-pages' : '/designs'}?utm_source=shared_page&utm_medium=referral&utm_campaign=made_with_${promo ? 'promo' : 'invitation'}`;
             return (
               <aside className="inv-made-with" style={fonts as CSSProperties} aria-label="Made with JLC Solutions">
-                <p>{promo ? 'Want a page like this for your business?' : 'Loved this invitation? Make your own.'}</p>
-                <p className="inv-made-with-sub">Made with JLC Solutions · from ₱299, ready in minutes</p>
+                <div>
+                  <p>{promo ? 'Want a page like this for your business?' : 'Loved this invitation? Make your own.'}</p>
+                  <p className="inv-made-with-sub">Made with JLC Solutions · from ₱299</p>
+                </div>
                 <a href={href}>{promo ? 'See Promo Page designs' : 'See invitation designs'}</a>
               </aside>
             );

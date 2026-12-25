@@ -8,12 +8,12 @@ import { isoToManila, manilaToIso, pesoText, promoStatus, validityText, type Pro
 
 type Promo = {
   id: number; code: string; description: string; discountType: 'percent' | 'fixed'; discountValue: number; minPurchaseCentavos: number;
-  startsAt: string | null; expiresAt: string | null; maxUses: number | null; active: boolean;
+  startsAt: string | null; expiresAt: string | null; maxUses: number | null; maxUsesPerCustomer: number | null; remaining: number | null; active: boolean;
   uses: number; redeemed: number; discountGivenCentavos: number; revenueCentavos: number;
 };
-type Form = { id: number | null; code: string; description: string; type: 'percent' | 'fixed'; value: string; min: string; startDate: string; startTime: string; endDate: string; endTime: string; maxUses: string; locked: boolean };
+type Form = { id: number | null; code: string; description: string; type: 'percent' | 'fixed'; value: string; min: string; startDate: string; startTime: string; endDate: string; endTime: string; limited: boolean; maxUses: string; perCustomer: string; locked: boolean };
 
-const blank: Form = { id: null, code: '', description: '', type: 'percent', value: '', min: '', startDate: '', startTime: '', endDate: '', endTime: '', maxUses: '', locked: false };
+const blank: Form = { id: null, code: '', description: '', type: 'percent', value: '', min: '', startDate: '', startTime: '', endDate: '', endTime: '', limited: false, maxUses: '', perCustomer: '', locked: false };
 const PILL: Record<PromoStatus, string> = {
   Active: 'bg-emerald-100 text-emerald-900', Inactive: 'bg-slate-200 text-slate-900', Expired: 'bg-red-100 text-red-900',
   Scheduled: 'bg-sky-100 text-sky-900', 'Used up': 'bg-amber-100 text-amber-900',
@@ -25,20 +25,23 @@ function toForm(p: Promo): Form {
     id: p.id, code: p.code, description: p.description, type: p.discountType,
     value: p.discountType === 'percent' ? String(p.discountValue) : centavosToPesos(p.discountValue),
     min: p.minPurchaseCentavos ? centavosToPesos(p.minPurchaseCentavos) : '', startDate: s.date, startTime: s.time, endDate: e.date, endTime: e.time,
-    maxUses: p.maxUses == null ? '' : String(p.maxUses), locked: p.uses > 0,
+    limited: p.maxUses != null, maxUses: p.maxUses == null ? '' : String(p.maxUses),
+    perCustomer: p.maxUsesPerCustomer == null ? '' : String(p.maxUsesPerCustomer), locked: p.uses > 0,
   };
 }
 
 // Returns the request body, or an error message
 function toBody(f: Form): { body: any } | { error: string } {
   if ((f.startDate === '' && f.startTime) || (f.endDate === '' && f.endTime)) return { error: 'Choose a date for each time you enter.' };
+  if (f.limited && !f.maxUses.trim()) return { error: 'Enter how many times the code can be used, or choose Unlimited.' };
   const value = f.type === 'percent' ? Number(f.value) : pesosToCentavos(f.value);
   const min = f.min.trim() ? pesosToCentavos(f.min) : 0;
   const body = {
     code: f.code, description: f.description, discountType: f.type, discountValue: Number.isNaN(value) ? 0 : value,
     minPurchaseCentavos: Number.isNaN(min) ? -1 : min,
     startsAt: manilaToIso(f.startDate, f.startTime), expiresAt: manilaToIso(f.endDate, f.endTime, true),
-    maxUses: f.maxUses.trim() ? Number(f.maxUses) : null,
+    maxUses: f.limited ? Number(f.maxUses) : null,
+    maxUsesPerCustomer: f.perCustomer.trim() ? Number(f.perCustomer) : null,
   };
   const v = validatePromoInput(body);
   return v.ok === false ? { error: v.error } : { body };
@@ -110,7 +113,15 @@ export default function PromosPage({ session }: { session: Session }) {
               <TextField label="Expires (date)" type="date" value={form.endDate} onChange={(e) => set({ endDate: e.target.value })} />
               <TextField label="Expires (time)" type="time" value={form.endTime} onChange={(e) => set({ endTime: e.target.value })} hint="Blank means the end of that day (11:59 PM)." />
             </div>
-            <TextField label="Maximum uses (optional)" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value })} inputMode="numeric" hint="Leave empty for unlimited." />
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-900">Total uses</legend>
+              <div className="flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" name="promo-usage" checked={!form.limited} onChange={() => set({ limited: false })} /> Unlimited</label>
+                <label className="flex items-center gap-2"><input type="radio" name="promo-usage" checked={form.limited} onChange={() => set({ limited: true })} /> Limited</label>
+              </div>
+              {form.limited && <TextField label="Maximum uses" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value })} inputMode="numeric" hint="The code stops working by itself once this many orders have used it. Cancelled orders give their use back." />}
+            </fieldset>
+            <TextField label="Uses per customer (optional)" value={form.perCustomer} onChange={(e) => set({ perCustomer: e.target.value })} inputMode="numeric" hint="Counted by email address. Leave empty for no per-customer limit; 1 means once per customer." />
             {formError && <p role="alert" className="text-sm font-medium text-red-700">{formError}</p>}
             <div className="flex gap-2">
               <Button type="submit" loading={busy} disabled={busy}>Save</Button>
@@ -138,7 +149,8 @@ export default function PromosPage({ session }: { session: Session }) {
                 {p.description && <p className="mt-1 text-sm text-slate-700">{p.description}</p>}
                 <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                   <div><dt className="inline text-slate-600">Valid: </dt><dd className="inline">{validityText(p.startsAt, p.expiresAt)}</dd></div>
-                  <div><dt className="inline text-slate-600">Uses: </dt><dd className="inline">{p.uses}{p.maxUses != null ? ` of ${p.maxUses}` : ' (no limit)'}</dd></div>
+                  <div><dt className="inline text-slate-600">Uses: </dt><dd className="inline">{p.uses}{p.maxUses != null ? ` of ${p.maxUses} · ${p.remaining} left` : ' (unlimited)'}</dd></div>
+                  {p.maxUsesPerCustomer != null && <div><dt className="inline text-slate-600">Per customer: </dt><dd className="inline">{p.maxUsesPerCustomer === 1 ? 'once' : `up to ${p.maxUsesPerCustomer} times`}</dd></div>}
                   {p.minPurchaseCentavos > 0 && <div><dt className="inline text-slate-600">Minimum purchase: </dt><dd className="inline">{pesoText(p.minPurchaseCentavos)}</dd></div>}
                   <div><dt className="inline text-slate-600">Paid orders: </dt><dd className="inline">{p.redeemed} · {pesoText(p.discountGivenCentavos)} discounted · {pesoText(p.revenueCentavos)} revenue</dd></div>
                 </dl>

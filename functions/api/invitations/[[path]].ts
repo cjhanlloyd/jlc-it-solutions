@@ -233,12 +233,13 @@ function mediaError(photos: unknown, giftQr: unknown, logo: unknown, opts: { tie
 }
 
 // The promo row and its use count (orders not cancelled), applied to a price. The price always comes from the stored package.
-async function checkPromo(db: D1Database, raw: unknown, price: number, now: Date): Promise<{ ok: false; error: string } | { ok: true; promo: any; discountCentavos: number; totalCentavos: number }> {
+async function checkPromo(db: D1Database, raw: unknown, price: number, now: Date, email = ''): Promise<{ ok: false; error: string } | { ok: true; promo: any; discountCentavos: number; totalCentavos: number }> {
   const code = normalizeCode(raw);
   const promo = code ? await db.prepare('SELECT * FROM promo_codes WHERE code = ?').bind(code).first<any>() : null;
   if (!promo) return { ok: false, error: PROMO_MESSAGE.unknown };
   const used = (await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE promo_code = ? AND status != 'cancelled'").bind(code).first<any>())?.n ?? 0;
-  const r = applyPromo(promo, price, now, used);
+  const mine = email ? (await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE promo_code = ? AND lower(customer_email) = ? AND status != 'cancelled'").bind(code, email).first<any>())?.n ?? 0 : 0;
+  const r = applyPromo(promo, price, now, used, mine);
   return r.ok === false ? { ok: false, error: r.error } : { ok: true, promo, discountCentavos: r.discountCentavos, totalCentavos: r.totalCentavos };
 }
 
@@ -255,7 +256,7 @@ async function promoCheck(request: Request, env: Env): Promise<Response> {
   if (!design) return json({ error: 'That design is not available.' }, 400);
   const key = typeof body.packageKey === 'string' && body.packageKey.length <= 30 ? body.packageKey : undefined;
   const pkg = pickPackage(packagesOf(design), key)!;
-  const r = await checkPromo(env.DB, body.code, pkg.priceCentavos, new Date());
+  const r = await checkPromo(env.DB, body.code, pkg.priceCentavos, new Date(), String(body.email ?? '').trim().toLowerCase());
   if (r.ok === false) return json({ error: r.error }, 400);
   return json({ code: r.promo.code, discountCentavos: r.discountCentavos, totalCentavos: r.totalCentavos, subtotalCentavos: pkg.priceCentavos, label: promoLabel(r.promo.discount_type, r.promo.discount_value) });
 }
@@ -412,7 +413,7 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   let promoCode: string | null = null;
   let discount = 0;
   if (body.promoCode != null && body.promoCode !== '') {
-    const r = await checkPromo(env.DB, body.promoCode, pkg.priceCentavos, now);
+    const r = await checkPromo(env.DB, body.promoCode, pkg.priceCentavos, now, email);
     if (r.ok === false) return json({ error: r.error }, 400);
     promoCode = r.promo.code;
     discount = r.discountCentavos;
@@ -427,8 +428,8 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   const [, moved, ord] = await env.DB.batch([
     env.DB.prepare('INSERT INTO customers (email, name, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name, phone = COALESCE(excluded.phone, phone)')
       .bind(email, name, phone || null),
-    env.DB.prepare("UPDATE invitations SET status = 'pending', slug = ?, color_scheme = ?, details = ?, event_date = ?, tier = ?, extras = ?, created_at = ?, updated_at = ? WHERE id = ? AND status = 'draft' AND updated_at IS ? AND (? IS NULL OR (SELECT max_uses FROM promo_codes WHERE code = ?) IS NULL OR (SELECT COUNT(*) FROM orders WHERE promo_code = ? AND status != 'cancelled') < (SELECT max_uses FROM promo_codes WHERE code = ?))")
-      .bind(slug, JSON.stringify(sch.scheme), JSON.stringify(details), details.eventDate, tier, JSON.stringify(ex.extras), now.toISOString().slice(0, 19).replace('T', ' '), now.toISOString(), inv.id, inv.updated_at, promoCode, promoCode, promoCode, promoCode),
+    env.DB.prepare("UPDATE invitations SET status = 'pending', slug = ?, color_scheme = ?, details = ?, event_date = ?, tier = ?, extras = ?, created_at = ?, updated_at = ? WHERE id = ? AND status = 'draft' AND updated_at IS ? AND (? IS NULL OR (SELECT max_uses FROM promo_codes WHERE code = ?) IS NULL OR (SELECT COUNT(*) FROM orders WHERE promo_code = ? AND status != 'cancelled') < (SELECT max_uses FROM promo_codes WHERE code = ?)) AND (? IS NULL OR (SELECT max_uses_per_customer FROM promo_codes WHERE code = ?) IS NULL OR (SELECT COUNT(*) FROM orders WHERE promo_code = ? AND lower(customer_email) = ? AND status != 'cancelled') < (SELECT max_uses_per_customer FROM promo_codes WHERE code = ?))")
+      .bind(slug, JSON.stringify(sch.scheme), JSON.stringify(details), details.eventDate, tier, JSON.stringify(ex.extras), now.toISOString().slice(0, 19).replace('T', ' '), now.toISOString(), inv.id, inv.updated_at, promoCode, promoCode, promoCode, promoCode, promoCode, promoCode, promoCode, email, promoCode),
     env.DB.prepare("INSERT INTO orders (product_id, customer_email, amount_centavos, status, terms_accepted_at, reference, customer_id, provider, payment_deadline, tracking_token_hash, updated_at, package_key, package_name, package_kind, designer_notes, promo_code, discount_centavos) SELECT ?, ?, ?, 'pending_payment', ?, ?, (SELECT id FROM customers WHERE email = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0")
       .bind(inv.id, email, total, now.toISOString(), reference, email, provider.key,
         new Date(now.getTime() + settings.deadlineHours * 3_600_000).toISOString(), await sha256(trackingToken), now.toISOString(), pkg.key, pkg.name,
@@ -438,7 +439,9 @@ async function checkout(context: EventContext<Env, any, any>, origin: string): P
   ]);
   if (!moved.meta.changes) { // nothing was ordered: say what got there first
     const cur = await env.DB.prepare('SELECT status, updated_at FROM invitations WHERE id = ?').bind(inv.id).first<any>();
-    const error = cur?.status !== 'draft' ? ORDERED : cur.updated_at !== inv.updated_at ? 'Your draft changed while ordering. Please check it and try again.' : PROMO_MESSAGE.used_up;
+    // a promo refusal says which limit was hit: re-check now that the other order is in
+    const promoErr = promoCode ? await checkPromo(env.DB, promoCode, pkg.priceCentavos, now, email) : null;
+    const error = cur?.status !== 'draft' ? ORDERED : cur.updated_at !== inv.updated_at ? 'Your draft changed while ordering. Please check it and try again.' : promoErr?.ok === false ? promoErr.error : PROMO_MESSAGE.used_up;
     return json({ error }, 409);
   }
   const orderId = ord.meta.last_row_id;

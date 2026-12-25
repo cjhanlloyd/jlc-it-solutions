@@ -9,10 +9,10 @@ import { refusalTab, type TabId } from './tabs';
 import { whatHappensNext } from './next-steps';
 
 type AppliedPromo = { code: string; discountCentavos: number; totalCentavos: number; subtotalCentavos: number; label: string };
-async function checkPromo(code: string, designSlug: string, packageKey: string): Promise<AppliedPromo> {
+async function checkPromo(code: string, designSlug: string, packageKey: string, email: string): Promise<AppliedPromo> {
   let res: Response;
   try {
-    res = await fetch('/api/invitations/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, designSlug, packageKey }) });
+    res = await fetch('/api/invitations/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, designSlug, packageKey, email }) });
   } catch { throw new Error('We could not reach the server. Please try again.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'We could not check that code. Please try again.');
@@ -46,7 +46,7 @@ export default function CheckoutStep({ draftToken, designSlug, designName, pkg, 
     setPromoBusy(true);
     setPromoMsg('');
     try {
-      setPromo(await checkPromo(promoInput, designSlug, pkg.key));
+      setPromo(await checkPromo(promoInput, designSlug, pkg.key, email));
       setPromoInput('');
     } catch (e) {
       setPromoMsg((e as Error).message);

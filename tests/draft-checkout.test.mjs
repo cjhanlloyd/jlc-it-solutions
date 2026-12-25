@@ -183,6 +183,27 @@ test('a used-up promo code leaves the draft, both at the check and at the insert
   assert.equal(count('orders'), 1);
 });
 
+test('a once-per-customer code is refused on the same email (any case), at the check and at checkout', async () => {
+  sql("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses, max_uses_per_customer, active) VALUES ('ONCE', 'percent', 10, 5, 1, 1)");
+  assert.equal((await checkout(await draft(), { promoCode: 'ONCE' })).status, 200);
+  const res = await checkout(await draft(), { promoCode: 'ONCE', email: 'bride@example.COM' });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /already used this promo code/);
+  const check = await post('/api/invitations/promo', { code: 'ONCE', designSlug: 'classic', email: 'BRIDE@example.com' });
+  assert.equal(check.status, 400);
+  assert.equal((await checkout(await draft(), { promoCode: 'ONCE', email: 'other@example.com' })).status, 200);
+  assert.equal(count('orders'), 2);
+});
+
+test('two checkouts at once by one customer on a once-per-customer code make one order', async () => {
+  sql("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses_per_customer, active) VALUES ('ONCE', 'percent', 10, 1, 1)");
+  const [a, b] = [await draft(), await draft()];
+  const results = await Promise.all([checkout(a, { promoCode: 'ONCE' }), checkout(b, { promoCode: 'ONCE' })]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  assert.match((await results.find((r) => r.status === 409).json()).error, /already used this promo code/);
+  assert.equal(count('orders'), 1);
+});
+
 test('a save landing between validation and the order → 409, nothing ordered', async () => {
   const token = await draft();
   const batch = db.batch;
