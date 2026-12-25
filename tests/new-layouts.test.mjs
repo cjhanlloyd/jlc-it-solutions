@@ -78,6 +78,14 @@ test('Pastel without an age still renders', () => {
   assert.doesNotMatch(html, /<sup>/);
 });
 
+test('Portrait and Art Deco: the tap details are labelled buttons, quiet until tapped', () => {
+  for (const [name, label, burst] of [['Portrait', 'Send hearts', 'pt-hearts'], ['ArtDeco', 'Light up the sunburst', 'dc-sparks']]) {
+    const html = render(name, WEDDING);
+    assert.match(html, new RegExp(`<button type="button" class="[a-z-]+" aria-label="${label}"`));
+    assert.ok(!html.includes(burst), burst);
+  }
+});
+
 test('each new layout has its own CSS block', () => {
   const css = readFileSync(new URL('../src/invitations/invitations.css', import.meta.url), 'utf8');
   for (const p of ['ed', 'mn', 'st', 'ps', 'dc', 'fp', 'mg']) assert.match(css, new RegExp(`\\.${p}-hero[ .,{:]`), p);
