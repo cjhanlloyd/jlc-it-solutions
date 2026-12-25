@@ -20,11 +20,15 @@ export function useTilt(root: RefObject<HTMLElement | null>, on: boolean) {
     if (!el || !on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let frame = 0, x = 0, y = 0;
     const set = (nx: number, ny: number) => {
-      x = Math.max(-1, Math.min(1, nx)); y = Math.max(-1, Math.min(1, ny));
+      // Only while the top of the page is in view, and only for a real change: hand shake and reading below stay free.
+      if (el.getBoundingClientRect().top < -innerHeight) return;
+      nx = Math.max(-1, Math.min(1, nx)); ny = Math.max(-1, Math.min(1, ny));
+      if (Math.abs(nx - x) < 0.02 && Math.abs(ny - y) < 0.02) return;
+      x = nx; y = ny;
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; el.style.setProperty('--tilt-x', x.toFixed(3)); el.style.setProperty('--tilt-y', y.toFixed(3)); });
     };
     const onMove = (e: PointerEvent) => { if (e.pointerType === 'mouse') set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); };
-    const onTurn = (e: DeviceOrientationEvent) => { if (e.gamma != null && e.beta != null) set(e.gamma / 30, (e.beta - 45) / 30); };
+    const onTurn = (e: DeviceOrientationEvent) => { if (e.gamma == null || e.beta == null) return; const a = screen.orientation?.angle ?? 0; const s = a === 90 ? 1 : -1; if (a % 180) set(e.beta / 30 * s, -e.gamma / 30 * s); else set(e.gamma / 30, (e.beta - 45) / 30); };
     addEventListener('pointermove', onMove, { passive: true });
     addEventListener('deviceorientation', onTurn, { passive: true });
     return () => { removeEventListener('pointermove', onMove); removeEventListener('deviceorientation', onTurn); cancelAnimationFrame(frame); };

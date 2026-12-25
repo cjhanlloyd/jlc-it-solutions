@@ -1,7 +1,7 @@
 // Pastel: a soft, playful birthday. A gentle scheme gradient with CSS blobs behind rounded cards and a big friendly age.
 // All text sits on the scheme background inside the cards, so it keeps the scheme's contrast.
 // Motion (pastel.css): balloons float up behind the name (tap one to pop it), the age bubbles in, bubbles drift behind the cards.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LayoutProps } from '.';
 import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, displayVars, MapLink, Ordinal, Photos, heroAttrs, longDate, schemeVars, time12 } from '../parts';
@@ -14,10 +14,12 @@ const BACK_MS = 2600; // a popped balloon floats back after this
 
 function Balloons() {
   const [popped, setPopped] = useState<number[]>([]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const pop = (i: number) => {
     if (popped.includes(i)) return;
     setPopped((p) => [...p, i]);
-    setTimeout(() => setPopped((p) => p.filter((x) => x !== i)), BACK_MS);
+    timers.current.push(setTimeout(() => setPopped((p) => p.filter((x) => x !== i)), BACK_MS));
   };
   return (
     <div className="ps-balloons">
