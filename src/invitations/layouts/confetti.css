@@ -1,0 +1,80 @@
+/* Confetti motion. .inv.cf outranks the base .cf rules in invitations.css, which load after this file.
+   While the opening is up the page is inert, so everything waits and then plays. */
+.inv.cf .cf-deco, .inv.cf .cf-burst { position: absolute; inset: 0; pointer-events: none; }
+.inv.cf .cf-burst { z-index: 1; overflow: hidden; }
+.cf-burst i { position: absolute; top: 0; width: 8px; height: 13px; border-radius: 2px; background: var(--p); opacity: 0; }
+.cf-burst i:nth-child(3n) { background: var(--a); width: 9px; height: 9px; border-radius: 50%; }
+.cf-burst i:nth-child(3n + 1) { background: color-mix(in srgb, var(--p) 45%, var(--a)); width: 5px; height: 16px; }
+.cf-burst i:nth-child(1) { left: 2%; --x: -21px; --r: 513deg; --t: 0.06s; }
+.cf-burst i:nth-child(2) { left: 6%; --x: 28px; --r: -367deg; --t: 0.74s; }
+.cf-burst i:nth-child(3) { left: 10%; --x: 24px; --r: -199deg; --t: 0.11s; }
+.cf-burst i:nth-child(4) { left: 15%; --x: -32px; --r: -226deg; --t: 0.7s; }
+.cf-burst i:nth-child(5) { left: 19%; --x: 32px; --r: -294deg; --t: 0.8s; }
+.cf-burst i:nth-child(6) { left: 23%; --x: -33px; --r: 205deg; --t: 0.28s; }
+.cf-burst i:nth-child(7) { left: 26%; --x: -23px; --r: 394deg; --t: 0.18s; }
+.cf-burst i:nth-child(8) { left: 31%; --x: 33px; --r: 466deg; --t: 0.87s; }
+.cf-burst i:nth-child(9) { left: 34%; --x: 34px; --r: -370deg; --t: 0.12s; }
+.cf-burst i:nth-child(10) { left: 39%; --x: -32px; --r: -496deg; --t: 0.26s; }
+.cf-burst i:nth-child(11) { left: 43%; --x: 28px; --r: 340deg; --t: 0.59s; }
+.cf-burst i:nth-child(12) { left: 47%; --x: 18px; --r: 333deg; --t: 0.31s; }
+.cf-burst i:nth-child(13) { left: 52%; --x: -9px; --r: -474deg; --t: 0.38s; }
+.cf-burst i:nth-child(14) { left: 55%; --x: 3px; --r: 327deg; --t: 0.77s; }
+.cf-burst i:nth-child(15) { left: 60%; --x: -25px; --r: 264deg; --t: 0.43s; }
+.cf-burst i:nth-child(16) { left: 62%; --x: 22px; --r: 200deg; --t: 0.85s; }
+.cf-burst i:nth-child(17) { left: 66%; --x: 31px; --r: 354deg; --t: 0.88s; }
+.cf-burst i:nth-child(18) { left: 71%; --x: 23px; --r: 215deg; --t: 0.11s; }
+.cf-burst i:nth-child(19) { left: 76%; --x: 20px; --r: -211deg; --t: 0.89s; }
+.cf-burst i:nth-child(20) { left: 78%; --x: 33px; --r: 325deg; --t: 0.49s; }
+.cf-burst i:nth-child(21) { left: 84%; --x: 4px; --r: -416deg; --t: 0.45s; }
+.cf-burst i:nth-child(22) { left: 86%; --x: -26px; --r: 210deg; --t: 0.27s; }
+.cf-burst i:nth-child(23) { left: 92%; --x: -24px; --r: -383deg; --t: 0.5s; }
+.cf-burst i:nth-child(24) { left: 96%; --x: 23px; --r: -265deg; --t: 0.57s; }
+
+/* Party hats and streamers in the top corners and lower edges */
+.cf-hat { position: absolute; top: 14px; left: 14px; width: 34px; height: 42px; rotate: -22deg; }
+.cf-hat::before { content: ''; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: repeating-linear-gradient(160deg, var(--p) 0 7px, var(--a) 7px 13px); }
+.cf-hat::after { content: ''; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--a); }
+.cf-hat:nth-child(2) { left: auto; right: 14px; rotate: 22deg; }
+.cf-streamer { position: absolute; bottom: 10px; left: 6px; width: 22px; height: 90px;
+  background: radial-gradient(circle at 100% 50%, transparent 7px, var(--p) 8px 11px, transparent 12px) 0 0 / 11px 30px repeat-y,
+    radial-gradient(circle at 0 50%, transparent 7px, var(--p) 8px 11px, transparent 12px) 11px 15px / 11px 30px repeat-y; }
+.cf-streamer:nth-child(4) { left: auto; right: 6px; bottom: 34px; }
+
+/* Countdown: ticket stubs with a notch cut from each side */
+.inv.cf .cf-countdown { align-items: center; gap: 10px; }
+.inv.cf .cd-unit:not(:last-child) { display: inline-flex; flex-direction: column; align-items: center; min-width: 96px; padding: 10px 18px; border-radius: 12px; line-height: 1.2;
+  background: color-mix(in srgb, var(--p) 24%, var(--bg));
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 8px, #000 8.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 8px, #000 8.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, transparent 8px, #000 8.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 8px, #000 8.5px) right / 51% 100% no-repeat; }
+.inv.cf .cd-unit:nth-child(2) { background: color-mix(in srgb, var(--a) 36%, var(--bg)); }
+.inv.cf .cf-countdown .cd-num { color: var(--fg); }
+.inv.cf .cd-unit:not(:last-child) .cd-label { padding-top: 4px; border-top: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent); font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+
+/* Ambient drift: motion.css moves this layer, these are its pieces (the tile stays 120px to loop cleanly) */
+.inv.cf.cf::after { opacity: .4; background-image:
+  radial-gradient(ellipse 2.5px 6px at 15px 20px, var(--p) 90%, transparent), radial-gradient(circle 3px at 75px 46px, var(--a) 90%, transparent),
+  radial-gradient(ellipse 6px 2.5px at 45px 96px, var(--a) 90%, transparent), radial-gradient(ellipse 2px 5px at 104px 88px, var(--p) 90%, transparent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cf-burst i { animation: cf-fall 2.4s var(--t) cubic-bezier(.3, .4, .6, 1) both; }
+  .cf-hat { animation: cf-wobble 1.6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+  .cf-hat:nth-child(2) { animation-delay: -.8s; }
+  .cf-streamer { animation: cf-wobble 2.4s ease-in-out infinite alternate; transform-origin: 50% 0; }
+  .cf-streamer:nth-child(4) { animation-delay: -1.2s; }
+  .inv.cf .cf-age { animation: cf-pop .7s .35s cubic-bezier(.3, 1.7, .5, 1) both; }
+
+  .inv.cf .cd-num { animation: cf-pop .5s cubic-bezier(.3, 1.7, .5, 1) both; }
+  .inv.cf [data-in] h2 { animation: cf-jiggle .7s .2s ease-out both; }
+  .inv.cf [data-in] :is(h3, li, .btn, .cd-unit) { animation: cf-slide .5s .3s ease-out backwards; }
+  .inv.cf [data-in] :is(li, .cd-unit):nth-child(2) { animation-delay: .4s; }
+  .inv.cf [data-in] li:nth-child(n + 3) { animation-delay: .5s; }
+
+  .inv.cf[inert] *, [inert] .inv.cf *, [data-paused] .inv.cf * { animation-play-state: paused; }
+  [inert] .inv.cf::after { animation-play-state: paused; }
+}
+@keyframes cf-fall { 0% { transform: translate(0, -20px) rotate(0); opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(var(--x), 420px) rotate(var(--r)); opacity: 0; } }
+@keyframes cf-wobble { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes cf-pop { from { opacity: 0; transform: scale(.3) rotate(-12deg); } }
+@keyframes cf-jiggle { from { opacity: 0; transform: scale(.7); } 40% { opacity: 1; transform: scale(1.08) rotate(3deg); } 70% { transform: rotate(-2deg); } to { opacity: 1; transform: none; } }
+@keyframes cf-slide { from { opacity: 0; transform: translateY(12px); } }
