@@ -293,7 +293,7 @@ async function createDraft({ request, env }: EventContext<Env, any, any>): Promi
   const list = photos as string[];
   const trackIds = await activeTrackIds(env.DB);
   // A Premium draft whose style the customer has not touched yet starts with the design's default track (if still active)
-  const style = seed.style === undefined && tier === 'premium' && !isPromo && trackIds.includes(design.default_music) ? { music: design.default_music } : seed.style;
+  const style = seed.style === undefined && tier === 'premium' && trackIds.includes(design.default_music) ? { music: design.default_music } : seed.style;
   const sv = validateStyle(style, { photoCount: list.length, tier, trackIds, hasCustomMusic: false });
   if ('error' in sv) return bad(sv.error);
   let scheme: object = (parse(design.color_schemes, []) as any[])[0] ?? {};

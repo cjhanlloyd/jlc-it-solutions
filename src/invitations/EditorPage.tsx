@@ -144,7 +144,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
   const design = designs?.find((d) => d.slug === designSlug) ?? null;
   const pkg = design ? resolveOrderPackage(design.packages, packageKey) : null;
   const tier: Tier = stage === 'draft' && pkg ? tierOf(pkg) : loaded?.tier ?? 'standard';
-  const tracks = useTracks(tier === 'premium' && loaded?.productType !== 'promo_page');
+  const tracks = useTracks(tier === 'premium');
 
   // Private media for anything not live: fetched once per key with the editor's auth.
   const [, mediaLoaded] = React.useReducer((n: number) => n + 1, 0);
@@ -532,7 +532,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
         {draftStage && <EmailLink api={api} initial={d.draftEmail ?? ''} />}
       </>;
       case 'design': return <DesignTab designs={draftStage ? designs!.filter((x) => x.productType === d.productType) : undefined} slug={designSlug} packageKey={pkg?.key} onSwitch={draftStage ? switchDesign : undefined}
-        schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={cur.id === 'look'} tier={isPromo ? undefined : tier} tracks={tracks} occasion={d.productType.split('_')[0]}
+        schemes={schemes} scheme={chosen.name ?? ''} onScheme={setScheme} style={style} onStyle={setStyle} active={cur.id === 'look'} tier={tier} tracks={tracks} occasion={d.productType.split('_')[0]}
         customMusic={customMusic && { title: customMusic.title, url: photoSrc(customMusic.key) }}
         opening={<PreviewOpening enabled={isPromo || tier === 'premium'} promo={isPromo} productType={d.productType} layoutKey={layoutKey as LayoutKey} scheme={sc} style={out} photos={photos.map(photoSrc)} details={previewDetails} />} />;
       case 'photos': return <PhotosTab limit={limit} photos={photos} onPhotos={setPhotos} style={style} onStyle={setStyle} primary={sc.primary} />;

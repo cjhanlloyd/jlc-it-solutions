@@ -5,6 +5,7 @@ import { decodeSegment, findGuestInvitation } from '../../server/guest-invitatio
 import { occasionOf } from '../../shared/occasions';
 import { imageSize } from '../../server/image-size';
 import { SECURITY_HEADERS } from '../../server/security-headers';
+import { promoOpen } from '../../shared/promo-pages';
 
 interface Env { DB: D1Database; PHOTOS: R2Bucket; ASSETS: Fetcher }
 
@@ -43,7 +44,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     description = promo ? 'This promo has ended.' : 'This celebration has already passed.';
   }
 
+  // Only a running promo page may be found in search; invitations carry guests' names, dates and venues
+  const searchable = inv?.status === 'live' && inv.product_type === 'promo_page' && promoOpen(JSON.parse(inv.details), new Date());
   const tags = [
+    ...(searchable ? [] : ['<meta name="robots" content="noindex">']),
     `<meta name="description" content="${escapeHtml(description)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="JLC Solutions">`,

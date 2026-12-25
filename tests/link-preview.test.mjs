@@ -87,3 +87,12 @@ test('HEAD on a cover photo answers 200 image/jpeg with no body; an unlisted key
   assert.equal(m.status, 200);
   assert.equal(m.body, null);
 });
+
+test('invitations and ended promos are kept out of search; a running promo is not', async () => {
+  const noindex = (html) => html.includes('<meta name="robots" content="noindex">');
+  assert.ok(noindex(await view('wed')));
+  assert.ok(!noindex(await view('shop')));
+  x(`UPDATE invitations SET details = '{"businessName":"Tita Cakes","eventDate":"2000-01-01"}' WHERE id = 2`);
+  assert.ok(noindex(await view('shop')));
+  assert.ok(noindex(await view('nope')));
+});

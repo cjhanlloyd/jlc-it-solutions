@@ -12,10 +12,11 @@ test('an invitation has every tab in order, Premium ones marked, on Standard too
   assert.equal(tabs.find((t) => t.id === 'events').label, 'Program & livestream');
 });
 
-test('a promo page has its own four tabs', () => {
+test('a promo page has its own tabs, with own music as the one Premium tab', () => {
   const tabs = editorTabs({ productType: 'promo_page', tier: 'premium', stage: 'live', lock: 'names' });
-  assert.deepEqual(tabs.map((t) => [t.id, t.label]), [['details', 'Details'], ['design', 'Design'], ['photos', 'Photos & logo'], ['products', 'Products']]);
-  assert.ok(tabs.every((t) => !t.premium && !t.locked));
+  assert.deepEqual(tabs.map((t) => [t.id, t.label]), [['details', 'Details'], ['design', 'Design'], ['photos', 'Photos & logo'], ['products', 'Products'], ['music', 'Own music']]);
+  assert.deepEqual(tabs.filter((t) => t.premium).map((t) => t.id), ['music']);
+  assert.ok(tabs.every((t) => !t.locked));
 });
 
 test('a custom order with the designer locks every tab', () => {

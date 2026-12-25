@@ -49,7 +49,7 @@ export const EXTRA_INFO: Record<TabId, string> = {
   gifts: 'Add a gift note, a payment QR code or a wish list.',
   events: 'List other events and add a livestream link.',
   gallery: 'Share a photo gallery on your invitation.',
-  music: 'Play your own song on your invitation.',
+  music: 'Play your own song on your page.',
   'guest-photos': 'Let guests send photos for you to approve.',
   booth: 'Let guests take framed selfies on their phones.',
   checkin: 'Scan guests’ entry passes at the door.',

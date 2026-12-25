@@ -329,7 +329,17 @@ function Guest() {
               {data.pass && <EntryPass pass={data.pass} />}
             </>} />
           {/* Every shared Standard page brings guests to the shop; Premium pages go without it */}
-          {!premium && <p className="inv-made-with" style={fonts as CSSProperties}><a href="/">Made with JLC Solutions</a></p>}
+          {!premium && (() => {
+            const promo = data.productType === 'promo_page';
+            const href = `${promo ? '/promo-pages' : '/designs'}?utm_source=shared_page&utm_medium=referral&utm_campaign=made_with_${promo ? 'promo' : 'invitation'}`;
+            return (
+              <aside className="inv-made-with" style={fonts as CSSProperties} aria-label="Made with JLC Solutions">
+                <p>{promo ? 'Want a page like this for your business?' : 'Loved this invitation? Make your own.'}</p>
+                <p className="inv-made-with-sub">Made with JLC Solutions · from ₱299, ready in minutes</p>
+                <a href={href}>{promo ? 'See Promo Page designs' : 'See invitation designs'}</a>
+              </aside>
+            );
+          })()}
           {item && (
             <ReserveDialog item={item} guest={data.guest} style={schemeVars(scheme, data.style)} onClose={() => setReserving(null)}
               onReserved={() => {

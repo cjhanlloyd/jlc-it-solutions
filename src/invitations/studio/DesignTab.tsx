@@ -73,7 +73,7 @@ export default function DesignTab({ designs, slug, packageKey, onSwitch, schemes
       {opening}
       {tier === 'premium' && <PremiumExtras tracks={tracks} style={style} onStyle={onStyle} active={active} custom={customMusic} ownMusic={ownMusic} occasion={occasion} />}
       {tier === 'standard' && premiumNames && (
-        <p className="text-[13px] text-slate-600">Opening animation and background music come with Premium designs: {premiumNames}.</p>
+        <p className="text-[13px] text-slate-600">{occasion === 'promo' ? 'Background music comes' : 'Opening animation and background music come'} with Premium designs: {premiumNames}.</p>
       )}
 
       <fieldset className="space-y-3">

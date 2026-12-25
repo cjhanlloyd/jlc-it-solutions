@@ -11,7 +11,7 @@ const INVITATION: [TabId, string, boolean][] = [
   ['events', 'Program & livestream', false], ['gallery', 'Gallery', false],
   ['music', 'Own music', true], ['guest-photos', 'Guest photos', true], ['booth', 'Photo booth', true], ['checkin', 'Check-in', true],
 ];
-const PROMO: [TabId, string, boolean][] = [['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & logo', false], ['products', 'Products', false]];
+const PROMO: [TabId, string, boolean][] = [['details', 'Details', false], ['design', 'Design', false], ['photos', 'Photos & logo', false], ['products', 'Products', false], ['music', 'Own music', true]];
 
 // premium: the feature needs Premium (shown on Standard with a badge). locked: the designer has the content (custom orders).
 // tier and stage are not needed yet: every stage shows the same tabs.
