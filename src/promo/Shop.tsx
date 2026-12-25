@@ -217,7 +217,7 @@ export function OrderForm({ slug, items, lines, set, form, setForm, details: d, 
     try {
       const res = await fetch(`/api/promo/i/${slug}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: codeInput }) });
       const body = await res.json().catch(() => null);
-      if (res.ok) up({ applied: { code: codeInput, percentOff: body.percentOff }, codeMsg: `Code applied: ${body.percentOff}% off.` });
+      if (res.ok) up({ applied: { code: codeInput, percentOff: body.percentOff }, codeMsg: `Code applied: ${body.percentOff}% off.${body.usesLeft ? ` Only ${body.usesLeft} left!` : ''}` });
       else up({ applied: null, codeMsg: body?.error || 'Something went wrong. Please try again.' });
     } catch { up({ codeMsg: OFFLINE }); }
   }

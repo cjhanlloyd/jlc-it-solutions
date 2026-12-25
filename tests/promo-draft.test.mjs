@@ -34,3 +34,12 @@ test('preview borrows blank required fields from the sample', () => {
   assert.equal(p.businessName, 'Sample');
   assert.equal(p.eventDate, '2027-01-01');
 });
+
+test('limited uses round trip; unlimited sends no maxUses; blank limited fails', () => {
+  const base = { code: 'XMAS', percentOff: '10' };
+  assert.equal(checkPromoDraft(filled({ ...base, limited: true, maxUses: '5' })).details.promoCode.maxUses, 5);
+  assert.equal('maxUses' in checkPromoDraft(filled({ ...base, maxUses: '5' })).details.promoCode, false);
+  assert.equal(checkPromoDraft(filled({ ...base, limited: true })).ok, false);
+  const d = toPromoDraft({ promoCode: { code: 'XMAS', percentOff: 10, maxUses: 7 } });
+  assert.deepEqual([d.limited, d.maxUses], [true, '7']);
+});

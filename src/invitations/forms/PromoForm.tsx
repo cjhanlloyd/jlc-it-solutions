@@ -88,6 +88,22 @@ export function PromoForm({ draft, onChange, lockNames = false, logo = null, onL
             <input className={inputCls} type="number" inputMode="numeric" min={1} max={90} value={draft.percentOff} onChange={(e) => set({ percentOff: e.target.value })} />
           </Field>
         </div>
+        <fieldset>
+          <legend className="text-xs font-bold text-slate-700 uppercase tracking-wider font-display mb-1">Uses</legend>
+          <div className="flex flex-wrap gap-x-6">
+            {[false, true].map((limited) => (
+              <label key={String(limited)} className="flex items-center gap-3 min-h-11 text-sm text-slate-800">
+                <input type="radio" name="f-uses" className="h-5 w-5" checked={draft.limited === limited} onChange={() => set({ limited })} /> {limited ? 'Limited' : 'Unlimited'}
+              </label>
+            ))}
+          </div>
+          <p className="text-[13px] text-slate-600">Counted from orders that used the code; cancelled orders give their use back.</p>
+        </fieldset>
+        {draft.limited && (
+          <Field label="Maximum uses" hint="1 to 1000.">
+            <input className={inputCls} type="number" inputMode="numeric" min={1} max={1000} value={draft.maxUses} onChange={(e) => set({ maxUses: e.target.value })} />
+          </Field>
+        )}
       </Section>
 
       <Section title="How customers pay">

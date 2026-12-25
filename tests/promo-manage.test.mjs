@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { insightsOf } from '../shared/promo-pages.ts';
+import { insightsOf, usesSummary } from '../shared/promo-pages.ts';
 
 const { onRequest: promo } = await bundle('functions/api/promo/[[path]].ts');
 const { onRequest: invitations } = await bundle('functions/api/invitations/[[path]].ts');
@@ -145,4 +145,12 @@ test('Products tab: photo slots 2-4 appear for Premium only, in the order given'
   assert.ok(pre.indexOf('/photos/a') < pre.indexOf('/photos/b') && pre.includes('Photo 4') && pre.includes('Remove photo 2'));
   const full = renderToStaticMarkup(createElement(ExtraPhotos, { ...props, photos: ['/photos/a', '/photos/b', '/photos/c'], premium: true }));
   assert.ok(!full.includes('type="file"'));
+});
+
+test('usesSummary counts the code\'s orders, leaving out cancelled ones', () => {
+  const o = (status, promoCode = 'XMAS10') => ({ status, promoCode });
+  const orders = [o('new'), o('paid'), o('cancelled'), o('new', null), o('new', 'OLD')];
+  assert.equal(usesSummary({ code: 'XMAS10', maxUses: 5 }, orders), 'Promo code XMAS10: 2 of 5 used · 3 left');
+  assert.equal(usesSummary({ code: 'XMAS10' }, orders), 'Promo code XMAS10: 2 used (unlimited)');
+  assert.equal(usesSummary({ code: 'XMAS10', maxUses: 1 }, orders), 'Promo code XMAS10: 2 of 1 used · 0 left');
 });

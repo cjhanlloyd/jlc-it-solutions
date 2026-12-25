@@ -2,18 +2,23 @@
 import React from 'react';
 import { Alert, peso } from '../invitations/kit';
 import { OFFLINE, ghostBtn, postJson, type Api, type Msg } from '../invitations/features/shared';
-import { ORDER_STATUSES, dialOf } from '../../shared/promo-pages.ts';
+import { ORDER_STATUSES, dialOf, usesSummary } from '../../shared/promo-pages.ts';
 
-type Order = { id: number; reference: string; name: string; phone: string; items: { name: string; qty: number }[]; discount: number; total: number; fulfilment: string; address: string; date: string | null; time: string | null; party: number | null; notes: string; status: string; created: string };
+type Order = { id: number; reference: string; name: string; phone: string; items: { name: string; qty: number }[]; discount: number; promoCode: string | null; total: number; fulfilment: string; address: string; date: string | null; time: string | null; party: number | null; notes: string; status: string; created: string };
 const LABEL: Record<string, string> = { new: 'New', confirmed: 'Confirmed', paid: 'Paid', completed: 'Completed', cancelled: 'Cancelled' };
 
 export default function OrdersTab({ api, slug }: { api: Api; slug: string }) {
   const [orders, setOrders] = React.useState<Order[] | null>(null);
+  const [promo, setPromo] = React.useState<{ code: string; maxUses?: number } | null>(null);
   const [filter, setFilter] = React.useState('all');
   const [msg, setMsg] = React.useState<Msg | null>(null);
 
   React.useEffect(() => {
-    api('/orders').then(async (r) => r.ok ? setOrders((await r.json()).orders) : setMsg({ kind: 'error', text: 'Could not load your orders.' })).catch(() => setMsg({ kind: 'error', text: OFFLINE }));
+    api('/orders').then(async (r) => {
+      if (!r.ok) return setMsg({ kind: 'error', text: 'Could not load your orders.' });
+      const body = await r.json();
+      setOrders(body.orders); setPromo(body.promoCode);
+    }).catch(() => setMsg({ kind: 'error', text: OFFLINE }));
   }, [api]);
 
   async function setStatus(o: Order, status: string) {
@@ -46,6 +51,7 @@ export default function OrdersTab({ api, slug }: { api: Api; slug: string }) {
           <button type="button" className={ghostBtn} disabled={!orders.length} onClick={csv}>Download CSV</button>
         </div>
       </div>
+      {promo && <p className="text-sm font-semibold text-slate-800">{usesSummary(promo, orders)}</p>}
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
       {shown.length === 0 ? <p className="text-sm text-slate-600">{orders.length ? 'No orders with that status.' : 'No orders yet. They will appear here as customers send them.'}</p> : (
         <ul className="space-y-3">

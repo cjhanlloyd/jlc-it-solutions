@@ -14,7 +14,7 @@ export type PromoDetails = {
   fulfilment: (typeof PROMO_FULFILMENT[number])[]; askDate: boolean;
   message?: string; eventTime?: string; phone?: string; messengerUrl?: string; address?: string; mapUrl?: string;
   socials?: Partial<Record<typeof SOCIALS[number], string>>;
-  promoCode?: { code: string; percentOff: number };
+  promoCode?: { code: string; percentOff: number; maxUses?: number };
   pay?: GiftMethod[];
 };
 
@@ -60,6 +60,11 @@ function validateDetails(input: unknown): Result<'details', PromoDetails> {
       const pct = p.percentOff;
       if (typeof pct !== 'number' || !Number.isInteger(pct) || pct < 1 || pct > 90) return fail('Discount must be a whole number from 1 to 90 percent');
       d.promoCode = { code, percentOff: pct };
+      const max = p.maxUses;
+      if (max != null) {
+        if (typeof max !== 'number' || !Number.isInteger(max) || max < 1 || max > 1000) return fail('Uses must be a whole number from 1 to 1000, or unlimited');
+        d.promoCode.maxUses = max;
+      }
     }
     if (i.pay != null) {
       const r = validatePaymentMethods(i.pay);

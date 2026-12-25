@@ -81,6 +81,14 @@ export type StoredItem = PromoItem & { id: number };
 export type OrderLine = { itemId: number; name: string; qty: number; unitCentavos: number; mode: PromoItem['mode'] };
 export const CODE_ERROR = "That promo code isn't valid.";
 
+export const USED_UP_ERROR = 'Sorry, this promo code has been fully redeemed and is no longer available.';
+
+// The owner's line about their code. A use is an order that carried it and was not cancelled.
+export function usesSummary(promo: { code: string; maxUses?: number }, orders: { promoCode?: string | null; status: string }[]): string {
+  const used = orders.filter((o) => o.promoCode === promo.code && o.status !== 'cancelled').length;
+  return `Promo code ${promo.code}: ` + (promo.maxUses ? `${used} of ${promo.maxUses} used · ${Math.max(0, promo.maxUses - used)} left` : `${used} used (unlimited)`);
+}
+
 export const codeMatches = (promo: { code: string } | undefined, code: unknown): boolean =>
   !!promo && typeof code === 'string' && code.trim().toUpperCase() === promo.code;
 

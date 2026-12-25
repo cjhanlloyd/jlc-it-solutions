@@ -7,7 +7,7 @@ import { decodeSegment, findGuestInvitation, todayUtc } from '../../../server/gu
 import { notifyPromoOrder } from '../../../server/order-emails';
 import { sha256 } from '../../../server/crypto';
 import { turnstileError } from '../../../server/turnstile';
-import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, phToday, priceOrder, PROMO_LIMITS, promoOpen, validateItem } from '../../../shared/promo-pages';
+import { CODE_ERROR, codeMatches, insightsOf, itemOf, itemView, ORDER_STATUSES, phToday, priceOrder, PROMO_LIMITS, promoOpen, USED_UP_ERROR, validateItem } from '../../../shared/promo-pages';
 import { tierOf } from '../../../shared/tiers';
 
 interface Env { DB: D1Database; PHOTOS: R2Bucket; TURNSTILE_SECRET_KEY?: string }
@@ -40,7 +40,7 @@ async function dispatch({ request, env, waitUntil }: EventContext<Env, any, any>
       if (o[2]) return await setStatus(env, inv, Number(o[2]), await request.json().catch(() => ({})));
       if (o[1] === 'insights') return await insights(env, inv);
       const rows = await ordersOf(env, inv);
-      return o[1] === 'orders' ? json({ orders: rows.map(orderView) }) : ordersCsv(rows, inv.slug);
+      return o[1] === 'orders' ? json({ orders: rows.map(orderView), promoCode: parse(inv.details, {}).promoCode ?? null }) : ordersCsv(rows, inv.slug);
     }
     const g = route.match(/^POST \/api\/promo\/i\/([^/]+)\/(code|tap|order)$/);
     if (g) {
@@ -165,10 +165,19 @@ async function reorder(env: Env, inv: any, body: any): Promise<Response> {
   return json({ ok: true });
 }
 
+// A use is an order that carried the code and was not cancelled
+const USES_SQL = "(SELECT COUNT(*) FROM campaign_orders WHERE invitation_id = ? AND promo_code = ? AND status != 'cancelled')";
+const usesLeft = async (env: Env, inv: any, promo: { code: string; maxUses: number }) =>
+  promo.maxUses - (await env.DB.prepare(`SELECT ${USES_SQL} AS n`).bind(inv.id, promo.code).first<any>()).n;
+
 const CODE_TRIES_PER_HOUR = 20;
 async function code(request: Request, env: Env, inv: any, body: any): Promise<Response> {
   const promo = parse(inv.details, {}).promoCode;
-  if (codeMatches(promo, body.code)) return json({ percentOff: promo.percentOff });
+  if (codeMatches(promo, body.code)) {
+    if (!promo.maxUses) return json({ percentOff: promo.percentOff });
+    const left = await usesLeft(env, inv, promo);
+    return left > 0 ? json({ percentOff: promo.percentOff, usesLeft: left }) : json({ error: USED_UP_ERROR }, 400);
+  }
   // Wrong tries are counted per visitor (the order form checks the code again behind Turnstile)
   const visitor = await sha256(request.headers.get('CF-Connecting-IP') || 'unknown');
   const ins = await env.DB.prepare(
@@ -229,15 +238,20 @@ async function order(request: Request, env: Env, inv: any, body: any, waitUntil:
   if (typeof body.time === 'string' && /^\d\d:\d\d$/.test(body.time)) time = body.time;
 
   const reference = `P-${rand6()}`;
-  // One statement, so both caps hold under concurrent orders (like the RSVP cap)
+  const used = typeof body.code === 'string' && body.code.trim() ? details.promoCode.code : null;
+  const maxUses: number | null = (used && details.promoCode.maxUses) || null;
+  // One statement, so all the caps hold under concurrent orders (like the RSVP cap)
   const ins = await env.DB.prepare(
     `INSERT INTO campaign_orders (invitation_id, reference, customer_name, phone, items, subtotal_centavos, discount_centavos, total_centavos, promo_code, fulfilment, address, preferred_date, preferred_time, party_size, notes)
      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      WHERE (SELECT COUNT(*) FROM campaign_orders WHERE invitation_id = ?) < ?
-       AND (SELECT COUNT(*) FROM campaign_orders WHERE invitation_id = ? AND phone = ? AND created_at >= datetime('now', '-1 hour')) < ?`,
-  ).bind(inv.id, reference, name, phone, JSON.stringify(priced.lines), priced.subtotal, priced.discount, priced.total, typeof body.code === 'string' && body.code.trim() ? details.promoCode.code : null,
+       AND (SELECT COUNT(*) FROM campaign_orders WHERE invitation_id = ? AND phone = ? AND created_at >= datetime('now', '-1 hour')) < ?
+       AND (? IS NULL OR ${USES_SQL} < ?)`,
+  ).bind(inv.id, reference, name, phone, JSON.stringify(priced.lines), priced.subtotal, priced.discount, priced.total, used,
     fulfilment, fulfilment === 'delivery' ? address : '', date, time, party, text(body.notes, PROMO_LIMITS.notes),
-    inv.id, PROMO_LIMITS.ordersPerPage, inv.id, phone, PROMO_LIMITS.ordersPerPhoneHour).run();
+    inv.id, PROMO_LIMITS.ordersPerPage, inv.id, phone, PROMO_LIMITS.ordersPerPhoneHour,
+    maxUses, inv.id, used, maxUses).run();
+  if (!ins.meta.changes && maxUses && (await usesLeft(env, inv, details.promoCode)) <= 0) return bad(USED_UP_ERROR);
   if (!ins.meta.changes) return bad('Too many orders from this number or for this page right now. Please try again later or contact the business.');
   waitUntil(notifyPromoOrder(env.DB, request, inv.id, { reference, name, phone, lines: priced.lines, total: priced.total, fulfilment, address: fulfilment === 'delivery' ? address : '', date, time, party }));
   return json({ reference, total: priced.total, pay: details.pay ?? [], payQr: inv.gift_qr ? `/photos/${inv.gift_qr}` : null });

@@ -8,7 +8,7 @@ export type PromoDraft = {
   delivery: boolean; pickup: boolean; askDate: boolean;
   phone: string; messengerUrl: string; address: string; mapUrl: string;
   facebook: string; instagram: string; tiktok: string; website: string;
-  code: string; percentOff: string; pay: Pay[];
+  code: string; percentOff: string; limited: boolean; maxUses: string; pay: Pay[];
 };
 
 export const toPromoDraft = (d?: Partial<PromoDetails>): PromoDraft => ({
@@ -17,6 +17,7 @@ export const toPromoDraft = (d?: Partial<PromoDetails>): PromoDraft => ({
   phone: d?.phone ?? '', messengerUrl: d?.messengerUrl ?? '', address: d?.address ?? '', mapUrl: d?.mapUrl ?? '',
   facebook: d?.socials?.facebook ?? '', instagram: d?.socials?.instagram ?? '', tiktok: d?.socials?.tiktok ?? '', website: d?.socials?.website ?? '',
   code: d?.promoCode?.code ?? '', percentOff: d?.promoCode ? String(d.promoCode.percentOff) : '',
+  limited: !!d?.promoCode?.maxUses, maxUses: d?.promoCode?.maxUses ? String(d.promoCode.maxUses) : '',
   pay: (d?.pay ?? []).map((p) => ({ label: p.label, accountName: p.accountName ?? '', accountNumber: p.accountNumber })),
 });
 
@@ -25,7 +26,7 @@ const toDetails = (d: PromoDraft) => ({
   fulfilment: PROMO_FULFILMENT.filter((f) => d[f]), askDate: d.askDate,
   phone: d.phone, messengerUrl: d.messengerUrl, address: d.address, mapUrl: d.mapUrl,
   socials: { facebook: d.facebook, instagram: d.instagram, tiktok: d.tiktok, website: d.website },
-  ...(d.code.trim() || d.percentOff.trim() ? { promoCode: { code: d.code, percentOff: d.percentOff.trim() ? Number(d.percentOff) : 0 } } : {}),
+  ...(d.code.trim() || d.percentOff.trim() ? { promoCode: { code: d.code, percentOff: d.percentOff.trim() ? Number(d.percentOff) : 0, ...(d.limited ? { maxUses: Number(d.maxUses) } : {}) } } : {}),
   pay: d.pay.filter((p) => p.label.trim() || p.accountNumber.trim()).map((p) => ({ label: p.label, accountNumber: p.accountNumber, ...(p.accountName.trim() ? { accountName: p.accountName } : {}) })),
 });
 

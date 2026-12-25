@@ -391,3 +391,50 @@ test('gallery: a failed item update leaves the photo rows and objects as they we
   assert.deepEqual(q('SELECT sort, key FROM campaign_item_photos ORDER BY sort'), before);
   assert.deepEqual([...r2.map.keys()].sort(), keys);
 });
+
+const limited = (maxUses, id = 1) => db.exec.prepare('UPDATE invitations SET details = ? WHERE id = ?').run(JSON.stringify(details({ promoCode: { code: 'XMAS10', percentOff: 10, maxUses } })), id);
+const USED_UP = 'Sorry, this promo code has been fully redeemed and is no longer available.';
+const withCode = (a, extra = {}) => orderBody([{ itemId: a.id, qty: 1 }], { code: 'xmas10', ...extra });
+
+test('a limited code reports uses left, then refuses the check and the order; cancelling frees a use', async () => {
+  const a = await add(); limited(2);
+  assert.deepEqual(await (await guest('/code', { code: 'xmas10' })).json(), { percentOff: 10, usesLeft: 2 });
+  assert.equal((await guest('/order', withCode(a, { phone: '09170000001' }))).status, 200);
+  assert.equal((await (await guest('/code', { code: 'xmas10' })).json()).usesLeft, 1);
+  assert.equal((await guest('/order', withCode(a, { phone: '09170000002' }))).status, 200);
+  for (const r of [await guest('/code', { code: 'xmas10' }), await guest('/order', withCode(a, { phone: '09170000003' }))]) {
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, USED_UP);
+  }
+  assert.equal(q('SELECT * FROM campaign_code_fails').length, 0);
+  assert.equal(q('SELECT * FROM campaign_orders').length, 2);
+  assert.equal((await guest('/order', orderBody([{ itemId: a.id, qty: 1 }], { phone: '09170000004' }))).status, 200); // without the code
+  db.exec.exec("UPDATE campaign_orders SET status = 'cancelled' WHERE id = 1");
+  assert.equal((await (await guest('/code', { code: 'xmas10' })).json()).usesLeft, 1);
+  assert.equal((await guest('/order', withCode(a, { phone: '09170000003' }))).status, 200);
+});
+
+test('two orders at once for the last use: exactly one gets it', async () => {
+  const a = await add(); limited(1);
+  const rs = await Promise.all(['09170000001', '09170000002'].map((phone) => guest('/order', withCode(a, { phone }))));
+  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 400]);
+  assert.equal((await rs.find((r) => r.status === 400).json()).error, USED_UP);
+  assert.equal(q('SELECT * FROM campaign_orders').length, 1);
+});
+
+test('uses are per page, and a page without maxUses is unlimited', async () => {
+  const a = await add();
+  page(3, 'other', details(), 'standard', 'o-token');
+  db.exec.exec("INSERT INTO campaign_orders (invitation_id, reference, customer_name, phone, fulfilment, promo_code) VALUES (3, 'P-o', 'x', '1', 'pickup', 'XMAS10')");
+  for (const phone of ['09170000001', '09170000002']) assert.equal((await guest('/order', withCode(a, { phone }))).status, 200);
+  assert.deepEqual(await (await guest('/code', { code: 'xmas10' })).json(), { percentOff: 10 });
+  limited(3);
+  assert.equal((await (await guest('/code', { code: 'xmas10' })).json()).usesLeft, 1);
+});
+
+test('the owner gets the code and limit with the orders; the public page does not', async () => {
+  limited(5);
+  assert.deepEqual((await (await call(promo, 'GET', '/api/promo/manage/orders', undefined, TOKEN)).json()).promoCode, { code: 'XMAS10', percentOff: 10, maxUses: 5 });
+  const g = await (await call(invitations, 'GET', '/api/invitations/i/kape')).text();
+  assert.equal(g.includes('maxUses') || g.includes('usesLeft'), false);
+});

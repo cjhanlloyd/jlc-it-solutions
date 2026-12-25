@@ -229,3 +229,10 @@ test('clean-up purges a promo 31 days after its end date, with items, orders, st
   assert.equal(r2.map.size, 0);
   assert.equal(q('SELECT status FROM invitations WHERE id = 2')[0].status, 'live');
 });
+
+test('maxUses is optional and a whole number from 1 to 1000', () => {
+  const v = (maxUses) => promo.validateDetails(full({ promoCode: { code: 'ABC', percentOff: 5, maxUses } }));
+  for (const n of [1, 1000]) assert.equal(v(n).details.promoCode.maxUses, n);
+  assert.equal('maxUses' in v(undefined).details.promoCode, false);
+  for (const n of [0, 1001, 1.5, '5']) assert.equal(v(n).error, 'Uses must be a whole number from 1 to 1000, or unlimited', String(n));
+});
