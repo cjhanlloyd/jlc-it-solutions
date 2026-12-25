@@ -1,5 +1,6 @@
 // Portrait: a full-bleed, photo-led card for any occasion. The front text comes from the occasion's card();
 // with a cover photo the hero is a tall photo with the text at the bottom, without one it is a framed typographic hero.
+import { useState, type CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import type { Venue } from '../../../shared/invitation-fields';
 import { occasionForDetails } from '../../../shared/occasions';
@@ -7,6 +8,10 @@ import { Cover, Countdown, displayVars, MapLink, Photos, heroAttrs, longDate, sc
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './portrait.css';
+
+// [left %, top %, size px, duration s]
+const BOKEH = [[8, 18, 46, 9], [22, 62, 22, 7], [34, 8, 16, 8], [52, 44, 34, 11], [68, 14, 26, 7.5], [84, 34, 52, 10], [90, 70, 18, 8.5], [12, 82, 30, 12], [70, 80, 40, 9.5]];
 
 export default function Portrait({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps) {
   const { cover, gallery: photos } = coverFor(style, all);
@@ -14,14 +19,29 @@ export default function Portrait({ details: d, scheme, photos: all, style, rsvpS
   const c = occasion.card(d);
   // Weddings label their ceremony and reception; the other occasions have one venue.
   const places: [string, Venue][] = 'ceremony' in d ? venues(d) : d.venue?.name ? [['', d.venue]] : [];
+  const [taps, setTaps] = useState(0);
+  const countdown = c.dateLine ? <Countdown details={d} className="pt-countdown" /> : null;
   return (
     <main className="inv pt" style={{ ...schemeVars(scheme, style), ...displayVars(scheme) }}>
       <header {...heroAttrs('pt-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
+        {cover && <span className="pt-vignette" aria-hidden="true" />}
+        <div className="pt-bokeh" aria-hidden="true">
+          {BOKEH.map(([x, y, size, t], n) => <i key={n} style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDuration: `${t}s`, animationDelay: `${-n * 1.3}s` }} />)}
+        </div>
         <div className="pt-front">
           {c.kicker && <p className="pt-kicker">{c.kicker}</p>}
-          <h1 className="pt-headline">{c.headline}</h1>
+          <div className="pt-tap">
+            <h1 className="pt-headline">{c.headline}</h1>
+            <button type="button" className="pt-love" aria-label="Send hearts" onClick={() => setTaps((n) => n + 1)} />
+            {taps > 0 && (
+              <span key={taps} className="pt-hearts" aria-hidden="true">
+                {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ '--x': `${(i - 3.5) * 26}px`, '--y': `${-60 - (i % 3) * 30}px` } as CSSProperties}>♥</i>)}
+              </span>
+            )}
+          </div>
           {c.subline && <p className="pt-subline">{c.subline}</p>}
+          {cover && countdown}
         </div>
       </header>
 
@@ -30,7 +50,7 @@ export default function Portrait({ details: d, scheme, photos: all, style, rsvpS
           <section aria-labelledby="pt-when">
             <h2 id="pt-when">When</h2>
             <p className="pt-date">{c.dateLine}</p>
-            <Countdown details={d} className="pt-countdown" />
+            {!cover && countdown}
           </section>
         )}
 

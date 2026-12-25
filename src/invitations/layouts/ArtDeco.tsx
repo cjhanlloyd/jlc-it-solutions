@@ -1,6 +1,6 @@
 // Art Deco: Gatsby-era glamour. The darker scheme colour is the ground (like Starlight), gold lines from the accent:
 // a framed hero with corner fans and a sunburst, tall geometric caps, chevron rules between sections, stepped photo corners.
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import { displaySafe, isDark } from '../../../shared/invitation-style';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
@@ -8,6 +8,7 @@ import { Cover, Countdown, fieldVars, MapLink, Photos, heroAttrs, longDate, sche
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './artdeco.css';
 
 const pt = (r: number, deg: number) => { const a = (deg * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(1)} ${(100 - r * Math.sin(a)).toFixed(1)}`; };
 const RAYS = Array.from({ length: 11 }, (_, i) => (i + 1) * 15);
@@ -57,16 +58,28 @@ export default function ArtDeco({ details: d, scheme, photos: all, style, rsvpSl
     ...fieldVars(ink, paper),
   } as CSSProperties;
   const rule = <Rule />;
+  const [taps, setTaps] = useState(0);
   return (
     <main className="inv dc" style={{ ...schemeVars(scheme, style), ...night }}>
       <header {...heroAttrs('dc-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
         <Corner at="tl" /><Corner at="tr" /><Corner at="bl" /><Corner at="br" />
-        <Fan />
+        <i className="dc-shine" aria-hidden="true" />
+        <button type="button" className="dc-burst" aria-label="Light up the sunburst" onClick={() => setTaps((n) => n + 1)}>
+          <span key={taps} className={taps ? 'dc-pulse' : 'dc-rise'}><Fan /></span>
+          {taps > 0 && (
+            <span key={`s${taps}`} className="dc-sparks" aria-hidden="true">
+              {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--x': `${Math.round(-Math.cos((i * Math.PI) / 9) * 120)}px`, '--y': `${Math.round(-Math.sin((i * Math.PI) / 9) * 90)}px` } as CSSProperties} />)}
+            </span>
+          )}
+        </button>
         <p className="dc-kicker">Together with their families</p>
-        <h1 className="dc-names">
-          <span>{d.partner1}</span> <span className="dc-amp"><span>&amp;</span></span> <span>{d.partner2}</span>
-        </h1>
+        <div className="dc-marquee">
+          <i className="dc-rays" aria-hidden="true" />
+          <h1 className="dc-names">
+            <span>{d.partner1}</span> <span className="dc-amp"><span>&amp;</span></span> <span>{d.partner2}</span>
+          </h1>
+        </div>
         <p className="dc-invite">request the pleasure of your company at the celebration of their marriage</p>
         <p className="dc-date"><span>{longDate(d.eventDate)}</span>{d.eventTime && <span>{time12(d.eventTime)}</span>}</p>
         <Countdown details={d} className="dc-countdown" />
