@@ -22,7 +22,7 @@ export default function Editorial({ details: d, scheme, photos: all, style, rsvp
         {cover && <Cover {...cover} />}
         <p className="ed-kicker ed-top">
           <span>The wedding issue</span>
-          <button type="button" className="ed-tag" aria-pressed={flipped} aria-label="Flip the date tag" onClick={() => setFlipped((f) => !f)}>
+          <button type="button" className="ed-tag" aria-pressed={flipped} aria-label={`${issue}. Flip the date tag`} onClick={() => setFlipped((f) => !f)}>
             <span className="ed-tag-card"><span>{issue}</span><span>{day}</span></span>
           </button>
         </p>
