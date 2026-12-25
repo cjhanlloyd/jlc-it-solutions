@@ -1,9 +1,9 @@
 // The Reveal: a dark tech-launch hero over a glowing stage with turning light rays; the cover photo is veiled until the visitor taps Discover more
 // or scrolls it into view, then unblurs with a light sweep (all in the Reveal block of invitations.css).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import { longDate, schemeVars } from '../parts';
-import { coverFor, fontPair } from '../style-render';
+import { coverFor, fontPair, type CoverShown } from '../style-render';
 import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
 import { offerText } from '../../promo/ScratchCard';
@@ -11,7 +11,7 @@ import { offerText } from '../../promo/ScratchCard';
 // Reveal on scroll once 60% of the stage is in view; never before the visitor has scrolled.
 export const revealOnScroll = (ratio: number, scrolled: boolean) => scrolled && ratio >= 0.6;
 
-function Stage({ d, url }: { d: PromoView; url?: string }) {
+function Stage({ d, cover }: { d: PromoView; cover: CoverShown | null }) {
   const [shown, setShown] = useState(!!d.ended); // client-only after the first paint, so the server markup stays veiled
   const stage = useRef<HTMLElement>(null);
   const note = useRef<HTMLDivElement>(null);
@@ -30,7 +30,7 @@ function Stage({ d, url }: { d: PromoView; url?: string }) {
     <section id="reveal" ref={stage} className="rv-stage" data-shown={shown} aria-label="Reveal">
       <div className="rv-rays" aria-hidden="true" />
       <div className="rv-frame">
-        {url ? <img src={url} alt="" /> : <div className="rv-panel">{d.logo ? <img src={d.logo} alt={`${d.businessName} logo`} /> : Array.from(d.businessName)[0]?.toUpperCase()}</div>}
+        {cover ? <img src={cover.url} alt="" style={{ objectPosition: `${cover.x}% ${cover.y}%`, transformOrigin: `${cover.x}% ${cover.y}%`, '--z': cover.zoom } as CSSProperties} /> : <div className="rv-panel">{d.logo ? <img src={d.logo} alt={`${d.businessName} logo`} /> : Array.from(d.businessName)[0]?.toUpperCase()}</div>}
       </div>
       <div ref={note} className="rv-note" tabIndex={-1} aria-hidden={!shown}><strong>{big}</strong><span>{small}</span></div>
       {!shown && <button type="button" className="btn btn-solid" onClick={() => { byButton.current = true; setShown(true); }}>Discover more</button>}
@@ -50,7 +50,7 @@ export default function Reveal({ details: d, scheme, photos, style, rsvpSlot }: 
         <p className="pr-until">Until {longDate(d.eventDate)}</p>
         <CtaButton d={d} target={d.cta === 'discover' ? '#reveal' : undefined} />
       </header>
-      <Stage d={d} url={cover?.url} />
+      <Stage d={d} cover={cover} />
       <OfferBanner hasPromoCode={!!d.hasPromoCode} promoPercent={d.promoPercent} saleCount={d.saleCount ?? 0} endsAt={d} orderingOpen={!d.ended} countdown={false} />
       <section id="shop" className="pr-shop" aria-label="Products">{rsvpSlot}</section>
       <PromoFooter d={d} />

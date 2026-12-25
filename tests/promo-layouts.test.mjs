@@ -282,3 +282,14 @@ test('Reveal: light rays behind the stage, decorative only; the photo stays veil
   assert.match(reduce, /\.rv-rays::before, \.rv-stage\[data-shown='false'\]::before, \.rv:not\(\.rv-over\) \.pr-eyebrow::before, \.rv-stage\[data-shown='true'\] \.rv-frame::after \{ animation: none; \}/);
   assert.match(reduce, /\.rv-frame::after \{ display: none; \}/, 'no light sweep');
 });
+
+test("Reveal: the customer's photo crop (focal point and zoom) is kept, veiled or shown; the gradient headline keeps its descenders", () => {
+  const html = renderToStaticMarkup(createElement(L.reveal, { details: D, scheme, photos: ['/p/c.jpg'], style: { cover: { photo: 0, x: 20, y: 70, zoom: 1.5 } }, rsvpSlot: null }));
+  assert.match(html, /<img src="\/p\/c.jpg" alt="" style="object-position:20% 70%;transform-origin:20% 70%;--z:1.5"/);
+  const block = cssBlock('The Reveal');
+  assert.match(block, /\.rv-frame > img \{[^}]*transform: scale\(var\(--z, 1\)\)/);
+  assert.match(block, /\.rv-stage\[data-shown='false'\] \.rv-frame > img \{[^}]*transform: scale\(calc\(var\(--z, 1\) \* 1\.12\)\)/);
+  assert.match(block, /\.rv-frame \{[^}]*overflow: hidden/);
+  assert.match(block, /\.rv \.pr-headline \{[^}]*padding-bottom: \.15em/);
+  assert.match(block, /@media \(forced-colors: active\) \{ \.rv \.pr-headline \{ background: none; -webkit-text-fill-color: currentColor; \} \}/);
+});
