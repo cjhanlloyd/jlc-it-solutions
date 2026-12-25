@@ -328,8 +328,8 @@ function Guest() {
               {data.rsvpOpen ? <RsvpForm options={eventOptions(data.extras?.events, occasionOf(data.productType)?.label ?? 'Event')} askKids={!!data.askKids} productType={data.productType} guest={data.guest} onSent={data.guest ? refreshGuest : undefined} /> : <p className="rsvp-closed">RSVPs are now closed. Thank you!</p>}
               {data.pass && <EntryPass pass={data.pass} />}
             </>} />
-          {/* Every shared Standard page brings guests to the shop; Premium pages go without it */}
-          {!premium && (() => {
+          {/* Every shared page, Standard and Premium, brings guests to the shop */}
+          {(() => {
             const promo = data.productType === 'promo_page';
             const href = `${promo ? '/promo-pages' : '/designs'}?utm_source=shared_page&utm_medium=referral&utm_campaign=made_with_${promo ? 'promo' : 'invitation'}`;
             return (
