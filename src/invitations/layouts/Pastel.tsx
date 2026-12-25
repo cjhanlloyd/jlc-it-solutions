@@ -1,18 +1,44 @@
 // Pastel: a soft, playful birthday. A gentle scheme gradient with CSS blobs behind rounded cards and a big friendly age.
 // All text sits on the scheme background inside the cards, so it keeps the scheme's contrast.
+// Motion (pastel.css): balloons float up behind the name (tap one to pop it), the age bubbles in, bubbles drift behind the cards.
+import { useState } from 'react';
 import type { LayoutProps } from '.';
 import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, displayVars, MapLink, Ordinal, Photos, heroAttrs, longDate, schemeVars, time12 } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './pastel.css';
+
+const BACK_MS = 2600; // a popped balloon floats back after this
+
+function Balloons() {
+  const [popped, setPopped] = useState<number[]>([]);
+  const pop = (i: number) => {
+    if (popped.includes(i)) return;
+    setPopped((p) => [...p, i]);
+    setTimeout(() => setPopped((p) => p.filter((x) => x !== i)), BACK_MS);
+  };
+  return (
+    <div className="ps-balloons">
+      {[0, 1, 2, 3].map((i) => (
+        <button key={i} type="button" className={`ps-balloon${popped.includes(i) ? ' is-popped' : ''}`} aria-label={`Pop balloon ${i + 1}`} onClick={() => pop(i)}>
+          <span className="ps-balloon-body" aria-hidden="true" />
+          {popped.includes(i) && <span className="ps-burst" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} />)}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function Pastel({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<BirthdayDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
   return (
     <main className="inv ps" style={{ ...schemeVars(scheme, style), ...displayVars(scheme) }}>
+      <div className="ps-float" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
       <header {...heroAttrs('ps-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
+        <Balloons />
         <p className="ps-kicker">{d.headline || "You're invited"}</p>
         {d.age && <p className="ps-age"><span><Ordinal n={d.age} /></span></p>}
         <h1 className="ps-name">{d.celebrant}</h1>

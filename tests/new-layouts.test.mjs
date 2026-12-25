@@ -157,3 +157,8 @@ test('Filipiniana: the capiz sheen is off on a dark ground', () => {
   assert.match(render('Filipiniana', WEDDING), /--sheen:rgba\(255,255,255,.6\)/);
   assert.match(renderToStaticMarkup(createElement(L.Filipiniana, { details: WEDDING, scheme: dark, photos: [], style: {} })), /--sheen:transparent/);
 });
+
+test('Pastel: every balloon is a labelled button that can be popped', () => {
+  const html = render('Pastel', BIRTHDAY);
+  for (const n of [1, 2, 3, 4]) assert.ok(html.includes(`<button type="button" class="ps-balloon" aria-label="Pop balloon ${n}">`), `balloon ${n}`);
+});

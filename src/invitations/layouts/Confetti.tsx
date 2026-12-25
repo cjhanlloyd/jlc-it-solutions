@@ -1,10 +1,12 @@
 // Confetti: a bright kids' party look, gradient header with confetti dots, big age, theme pill, rounded heavy type and cards.
+// Motion (confetti.css): a one-off confetti fall over the name, wobbling party hats and streamers, ticket countdown.
 import type { LayoutProps } from '.';
 import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, MapLink, Ordinal, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './confetti.css';
 
 export default function Confetti({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<BirthdayDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
@@ -13,6 +15,10 @@ export default function Confetti({ details: d, scheme, photos: all, style, rsvpS
       <header {...heroAttrs('cf-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
         <span className="cf-dots" aria-hidden="true" />
+        <span className="cf-deco" aria-hidden="true">
+          <i className="cf-hat" /><i className="cf-hat" /><i className="cf-streamer" /><i className="cf-streamer" />
+        </span>
+        <span className="cf-burst" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} />)}</span>
         <p className="cf-kicker">You're invited to</p>
         <h1 className="cf-title">
           <span className="cf-name">{d.celebrant}'s</span>{' '}
