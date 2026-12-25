@@ -1,0 +1,12 @@
+/* Tap sparks (TapBurst.tsx). Invisible at rest, so with reduced motion nothing shows. */
+.tapburst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.tapburst i { position: absolute; width: 8px; height: 8px; margin: -4px; opacity: 0; background: currentColor;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+@media (prefers-reduced-motion: no-preference) {
+  .tapburst i { animation: tapburst .8s ease-out both; }
+}
+@keyframes tapburst {
+  0% { opacity: 1; transform: rotate(var(--turn)) translateY(0) scale(.4); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--turn)) translateY(calc(var(--far) * -1)) scale(1.3); }
+}

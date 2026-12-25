@@ -1,0 +1,62 @@
+/* Starlight motion. This file loads before invitations.css and motion.css, so overrides carry one more class. */
+.st .st-sky { background-color: transparent; } /* .st paints the same sky; the ambient layer sits between them */
+
+.st-crown { position: relative; max-width: 360px; margin: 16px auto 4px; padding: 14px 0; }
+.st .st-crown .st-age { margin: 0; }
+.st .st-crown .st-age::before, .st .st-crown .st-age::after { display: none; }
+.st-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.st-lines line { stroke: var(--ad-sky); stroke-width: 1; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .45; }
+.st-dot, .st-star { position: absolute; display: grid; place-items: center; }
+.st-dot { width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ad-sky); pointer-events: none; }
+.st-star { width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ad-sky); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-star > b { font-size: 1.35rem; font-weight: 400; line-height: 1; text-shadow: 0 0 10px currentColor; }
+.st-star:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; }
+.st .st-hero > span.st-shoot { position: absolute; top: 12%; right: 4%; width: 110px; height: 2px; border-radius: 2px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, currentColor, transparent); }
+
+/* Countdown: glowing star tiles */
+.st .st-countdown { gap: 10px; align-items: stretch; }
+.st .st-countdown .cd-unit:not(:last-child) { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 92px; padding: 16px 12px 10px; border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--ad-sky) 55%, transparent); background: color-mix(in srgb, var(--ad-sky) 10%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--ad-sky) 30%, transparent); }
+.st .st-countdown .cd-unit:not(:last-child)::before { content: '\2726'; content: '\2726' / ''; position: absolute; top: -.7em; color: var(--ad-sky); text-shadow: 0 0 8px currentColor; }
+.st .st-countdown .cd-num { line-height: 1.2; text-shadow: 0 0 14px color-mix(in srgb, var(--ad-sky) 70%, transparent); }
+.st .st-countdown .cd-unit:last-child { flex-basis: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Ambient: far stars twinkle behind the page, near stars in the hero */
+  .inv-root .inv.st::after { inset: 0; opacity: .5;
+    background-image: radial-gradient(circle 1.5px at 18px 24px, var(--paper), transparent), radial-gradient(circle 1px at 70px 60px, var(--paper), transparent), radial-gradient(circle 1.5px at 100px 105px, var(--ad-sky), transparent); }
+  .st .st-stars { animation: st-twinkle 3.2s ease-in-out infinite alternate; }
+
+  /* Hero: the constellation draws itself star by star, the 18 lights up, one star shoots past */
+  .st-lines line { animation: st-line .35s ease-out calc(.25s + var(--i) * .2s) both; }
+  .st-dot, .st-star > b { animation: st-pop .5s cubic-bezier(.2, 1.6, .4, 1) calc(.15s + var(--i) * .2s) both; }
+  .st .st-crown .st-age { animation: st-rise 1.4s cubic-bezier(.2, .7, .2, 1) .5s both; }
+  .st .st-hero > span.st-shoot { animation: st-shoot 1.3s ease-in 2.3s both; }
+  .st-hero .st-name { animation: st-rise 1s ease-out .9s both; }
+
+  /* Sections: the heading star spins in, the rows follow */
+  .st [data-reveal][data-in] > h2::before { animation: st-spin .9s ease-out .2s both; }
+  .st [data-in] .st-schedule li, .st [data-in] .st-list li { animation: st-rise .6s ease-out both; }
+  .st [data-in] li:nth-child(2) { animation-delay: .1s; }
+  .st [data-in] li:nth-child(3) { animation-delay: .2s; }
+  .st [data-in] li:nth-child(n+4) { animation-delay: .3s; }
+
+  /* Premium: the sky and the constellation shift gently */
+  .inv-root[data-tier="premium"] .st-stars { transform: translate3d(calc(var(--tilt-x, 0) * -10px), calc(var(--tilt-y, 0) * -10px), 0); transition: transform .2s ease-out; }
+  .inv-root[data-tier="premium"] .st-crown { transform: perspective(700px) rotateY(calc(var(--tilt-x, 0) * 6deg)) rotateX(calc(var(--tilt-y, 0) * -6deg)); transition: transform .2s ease-out; }
+
+  /* Wait behind the opening; rest when the page is off screen */
+  [inert] .st, [inert] .st *, [inert] .st *::before { animation-play-state: paused !important; }
+  [data-paused] .st .st-stars, [data-paused] .inv-root .inv.st::after { animation-play-state: paused; }
+}
+@keyframes st-twinkle { from { opacity: .25; } to { opacity: .9; } }
+@keyframes st-line { from { opacity: 0; } }
+@keyframes st-pop { from { opacity: 0; transform: scale(0); } }
+@keyframes st-rise { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+@keyframes st-spin { from { opacity: 0; transform: rotate(-180deg) scale(0); } }
+@keyframes st-shoot {
+  0% { opacity: 0; transform: rotate(-28deg) translateX(60px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(-28deg) translateX(-260px); }
+}
