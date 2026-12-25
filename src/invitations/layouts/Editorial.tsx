@@ -1,23 +1,36 @@
 // Editorial: a magazine-style wedding. A big photo cover (or a bold typographic masthead), oversized serif names,
-// a date and venue band, then numbered sections between thin rules.
+// a date and venue band, then numbered sections between thin rules. The date tag on the masthead flips on tap.
+import { useState } from 'react';
 import type { LayoutProps } from '.';
 import { wedding, type InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, displayVars, MapLink, Photos, formatDate, heroAttrs, longDate, schemeVars, time12, venues } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './editorial.css';
 
 export default function Editorial({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
   const places = venues(d);
+  const [flipped, setFlipped] = useState(false);
+  const issue = formatDate(d.eventDate, { month: 'long', year: 'numeric' });
+  const day = `${formatDate(d.eventDate, { weekday: 'long' })} the ${formatDate(d.eventDate, { day: 'numeric' })}`;
   return (
     <main className="inv ed" style={{ ...schemeVars(scheme, style), ...displayVars(scheme) }}>
+      <div className="ed-light" aria-hidden="true"><i /><i /></div>
       <header {...heroAttrs('ed-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
-        <p className="ed-kicker ed-top"><span>The wedding issue</span><span>{formatDate(d.eventDate, { month: 'long', year: 'numeric' })}</span></p>
+        <p className="ed-kicker ed-top">
+          <span>The wedding issue</span>
+          <button type="button" className="ed-tag" aria-pressed={flipped} aria-label={`${flipped ? day : issue}. Flip the date tag`} onClick={() => setFlipped((f) => !f)}>
+            <span className="ed-tag-card"><span>{issue}</span><span>{day}</span></span>
+          </button>
+        </p>
         <div>
           <p className="ed-kicker">Together with their families</p>
-          <h1 className="ed-names"><span>{d.partner1}</span> <span className="ed-amp">&amp;</span> <span>{d.partner2}</span></h1>
+          <h1 className="ed-names">
+            <span className="ed-line"><span>{d.partner1}</span></span> <span className="ed-line ed-amp"><span>&amp;</span></span> <span className="ed-line"><span>{d.partner2}</span></span>
+          </h1>
           <p className="ed-dek">request the pleasure of your company as they marry</p>
         </div>
       </header>

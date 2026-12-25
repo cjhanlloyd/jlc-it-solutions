@@ -1,0 +1,67 @@
+/* Editorial motion: a cover-style masked headline, rules that draw across, a slow light over paper grain,
+   big numerals, a Premium tilt and the flipping date tag. Animations fill backwards only, so the resting page is the plain CSS. */
+.inv.ed { position: relative; isolation: isolate; overflow: clip; }
+.ed-light { position: sticky; top: 0; z-index: -1; height: 100vh; height: 100dvh; margin-bottom: -100vh; margin-bottom: -100dvh; overflow: hidden; pointer-events: none; }
+.ed-light i { position: absolute; inset: 0; }
+.ed-light i:first-child { opacity: .09; background-image: radial-gradient(var(--fg) .6px, transparent 1px), radial-gradient(var(--fg) .5px, transparent 1px); background-size: 7px 7px, 11px 13px; }
+.ed-light i + i { left: -60%; right: -60%; background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--a) 24%, transparent) 50%, transparent 60%); transform: translateX(-18%); }
+
+.ed-line { display: block; overflow: hidden; padding: .06em .08em .14em; margin: -.06em -.08em -.14em; }
+.ed-line > span { display: block; }
+
+.ed-top { position: relative; align-items: center; border-bottom: 0; }
+.ed-top::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform-origin: left; }
+.ed-tag { min-height: 44px; margin: -12px 0; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; cursor: pointer; perspective: 500px; }
+.ed-tag-card { display: grid; justify-items: end; padding: 3px 8px; border: 1px solid currentColor; transform-style: preserve-3d; }
+.ed-tag-card > span { grid-area: 1 / 1; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.ed-tag-card > span + span { transform: rotateX(180deg); }
+.ed-tag[aria-pressed="true"] .ed-tag-card { transform: rotateX(180deg); }
+
+.ed-countdown { gap: 0; align-items: stretch; margin-top: 18px; }
+.ed-countdown .cd-unit:not(:last-child) { display: flex; flex-direction: column; padding: 0 22px; border-left: 1px solid var(--line); }
+.ed-countdown .cd-unit:first-child { padding-left: 0; border-left: 0; }
+.ed .ed-countdown .cd-num { font-size: clamp(3.4rem, 18cqw, 5rem); font-weight: 500; line-height: 1; letter-spacing: -.03em; }
+.ed-countdown .cd-unit:last-child { flex-basis: 100%; margin-top: 6px; }
+
+.ed-sec { position: relative; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ed-line > span { animation: ed-up 1s .25s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .ed-amp > span { animation-delay: .42s; }
+  .ed-line:last-child > span { animation-delay: .59s; }
+  .ed-top > * { animation: ed-fade .6s .1s ease-out backwards; }
+  .ed-top::after { animation: ed-draw 1.1s .2s cubic-bezier(.7, 0, .2, 1) backwards; }
+  .ed-hero > div > .ed-kicker { animation: ed-rise .7s .15s ease-out backwards; }
+  .ed-dek { animation: ed-rise .8s 1.1s ease-out backwards; }
+  /* The layer, not the image, so the customer's zoom and focal point stay */
+  .ed-hero .inv-cover-layer { animation: ed-kenburns 6s ease-out backwards; }
+
+  .ed-light i + i { animation: ed-sweep 14s ease-in-out infinite alternate; }
+  .ed-light i:first-child { animation: ed-grain 4s ease-in-out infinite alternate; }
+  [data-paused] .ed-light i { animation-play-state: paused; }
+
+  .ed .ed-tag-card { transition: transform .5s cubic-bezier(.3, 1.3, .5, 1); }
+
+  .ed-sec[data-in]::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--pd); transform-origin: left; transform: scaleX(.18); animation: ed-draw 1s .1s cubic-bezier(.7, 0, .2, 1) backwards; }
+  .ed-sec[data-in] > * { animation: ed-rise .7s .15s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .ed-sec[data-in] > * + * { animation-delay: .3s; }
+  .ed-sec[data-in] > * + * + * { animation-delay: .42s; }
+  .ed-sec[data-in] :is(.ed-photos, .inv-gallery) img { animation: ed-photo 1.8s .3s ease-out backwards; }
+  .ed-band > section[data-in] > * { animation: ed-rise .7s ease-out backwards; }
+
+  .inv-root[data-tier="premium"] .ed-names { transform: perspective(700px) rotateY(calc(var(--tilt-x, 0) * 6deg)) rotateX(calc(var(--tilt-y, 0) * -5deg)); transition: transform .2s ease-out; }
+  .inv-root[data-tier="premium"] .ed-dek { transform: translate(calc(var(--tilt-x, 0) * -8px), calc(var(--tilt-y, 0) * -5px)); transition: transform .2s ease-out; }
+
+  /* Held on the first frame while the opening covers the page, so the hero plays when the guest arrives */
+  [inert] .ed *, [inert] .ed *::before, [inert] .ed *::after { animation-play-state: paused !important; }
+
+  @keyframes ed-up { from { transform: translateY(115%); } }
+  @keyframes ed-fade { from { opacity: 0; } }
+  @keyframes ed-rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes ed-draw { from { transform: scaleX(0); } }
+  @keyframes ed-kenburns { from { transform: scale(1.09); } }
+  @keyframes ed-photo { from { opacity: 0; transform: scale(1.06); } }
+  @keyframes ed-sweep { to { transform: translateX(18%); } }
+  @keyframes ed-grain { to { opacity: .04; } }
+}
+@media print { .ed-light { display: none; } }

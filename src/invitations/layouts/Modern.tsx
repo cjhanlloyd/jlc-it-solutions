@@ -5,13 +5,16 @@ import { Cover, Countdown, MapLink, Photos, formatDate, longDate, photoAlt, sche
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './modern.css';
 
 export default function Modern({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<InvitationDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
   return (
     <main className="inv md" style={schemeVars(scheme, style)}>
+      <div className="md-blobs" aria-hidden="true"><i /><i /><i /></div>
       <header {...heroAttrs('md-hero', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
+        <span className="md-geo" aria-hidden="true"><i /><i /></span>
         <p className="md-label">The wedding of</p>
         <h1 className="md-names">
           <span>{d.partner1}</span> <span className="md-amp">&amp;</span> <span>{d.partner2}</span>
