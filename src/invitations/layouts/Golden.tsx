@@ -1,10 +1,29 @@
 // Golden: an elegant milestone look, dark scheme background, gold accent rules, serif type, centred, big age.
+import { useState } from 'react';
 import type { LayoutProps } from '.';
-import { birthday, type BirthdayDetails } from '../../../shared/occasions/birthday';
+import { birthday, ordinal, type BirthdayDetails } from '../../../shared/occasions/birthday';
 import { Cover, Countdown, MapLink, Ordinal, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import TapBurst from './TapBurst';
+import './golden.css';
+
+// The big age (a star when there is none) that fills with gold, and throws champagne sparks when tapped.
+function Mark({ age }: { age?: number }) {
+  const [taps, setTaps] = useState(0);
+  const mark = age ? <Ordinal n={age} /> : '★';
+  return (
+    <span className="gl-mark">
+      <button type="button" className="gl-tap" aria-label={`Champagne sparkles${age ? ` for the ${ordinal(age)}` : ''}`} onClick={() => setTaps((n) => n + 1)}>
+        <span className="gl-age" aria-hidden="true">{mark}</span>
+        <span className="gl-fill" aria-hidden="true"><span className="gl-age">{mark}</span></span>
+        <span className="gl-glint" aria-hidden="true"><span className="gl-age">{mark}</span></span>
+        <TapBurst n={taps} />
+      </button>
+    </span>
+  );
+}
 
 export default function Golden({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<BirthdayDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
@@ -14,9 +33,10 @@ export default function Golden({ details: d, scheme, photos: all, style, rsvpSlo
         <header {...heroAttrs('gl-hero', cover, scheme.primary)}>
           {cover && <Cover {...cover} />}
           <p className="gl-kicker">You're invited to</p>
-          <h1 className="gl-title">
+          {/* The label keeps the sparkle button's wording out of the heading */}
+          <h1 className="gl-title" aria-label={`${d.celebrant}'s ${d.age ? `${ordinal(d.age)} ` : ''}Birthday`}>
             <span className="gl-name">{d.celebrant}'s</span>{' '}
-            {d.age && <><span className="gl-age"><Ordinal n={d.age} /></span>{' '}</>}
+            <Mark age={d.age} />{' '}
             <span className="gl-kicker">Birthday</span>
           </h1>
           {d.headline && <p className="gl-italic">{d.headline}</p>}

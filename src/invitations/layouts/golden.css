@@ -1,0 +1,63 @@
+/* Golden motion. This file loads before invitations.css and motion.css, so overrides carry one more class. */
+.gl-mark { position: relative; width: max-content; max-width: 100%; margin-inline: auto; }
+.gl-mark::before { content: ''; position: absolute; inset: -8% -14%; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 22%, transparent), transparent); }
+.gl-tap { position: relative; display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gl-tap:focus-visible { outline: 2px solid var(--a); outline-offset: 4px; }
+.gl .gl-age { display: block; padding: .06em .08em; }
+/* Two copies of the number lie over a pale one: a gold fill that rises, and a narrow window of light that crosses it.
+   Each window moves one way and its copy the other, so the digits stay put while only transforms change. */
+.gl .gl-mark .gl-age { color: color-mix(in srgb, var(--a) 28%, transparent); }
+.gl-fill, .gl-glint { position: absolute; top: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; }
+.gl-fill { right: 0; }
+.gl-fill > .gl-age, .gl .gl-mark .gl-fill > .gl-age { display: block; color: var(--a); }
+.gl-glint { width: 30%; opacity: 0; transform: translateX(-100%); }
+.gl .gl-mark .gl-glint > .gl-age { width: 333.333%; transform: translateX(30%); color: color-mix(in srgb, var(--a) 25%, #fff); }
+.gl-mark .tapburst { color: var(--a); }
+
+/* Countdown: gold-rimmed tiles */
+.gl .gl-countdown { gap: 10px; align-items: stretch; }
+.gl .gl-countdown .cd-unit:not(:last-child) { display: flex; flex-direction: column; align-items: center; min-width: 92px; padding: 10px 12px; border: 1px solid var(--a);
+  outline: 1px solid color-mix(in srgb, var(--a) 55%, transparent); outline-offset: -5px; box-shadow: 0 4px 14px color-mix(in srgb, var(--a) 22%, transparent); }
+.gl .gl-countdown .cd-num { line-height: 1.25; }
+.gl .gl-countdown .cd-unit:last-child { flex-basis: 100%; }
+.gl h2::before { content: '\25C6'; content: '\25C6' / ''; display: block; margin-bottom: 8px; color: var(--a); letter-spacing: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Ambient: gold dust drifting up */
+  .inv-root .inv.gl::after { inset: 0 0 -120px; opacity: .45; background-size: 120px 120px; animation: gl-dust 24s linear infinite;
+    background-image: radial-gradient(circle 1.6px at 22px 30px, var(--a), transparent), radial-gradient(circle 1px at 78px 66px, var(--a), transparent), radial-gradient(circle 2px at 52px 108px, var(--a), transparent); }
+
+  /* Hero: the number settles, fills with gold, then light passes over it */
+  .gl-mark .gl-tap { animation: gl-settle 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+  .gl-fill { animation: gl-fill-up 1.5s cubic-bezier(.4, 0, .2, 1) .3s both; }
+  .gl .gl-mark .gl-fill > .gl-age { animation: gl-fill-down 1.5s cubic-bezier(.4, 0, .2, 1) .3s both; }
+  .gl-glint { animation: gl-glint 1.2s ease-in-out 1.9s 1 both; }
+  .gl .gl-mark .gl-glint > .gl-age { animation: gl-glint-back 1.2s ease-in-out 1.9s 1 both; }
+  .gl-title .gl-name { animation: gl-rise 1s ease-out .2s both; }
+  .gl-title > .gl-kicker { animation: gl-rise 1s ease-out .8s both; }
+
+  /* Sections: the diamond turns in, the programme follows */
+  .gl [data-reveal][data-in] > h2::before { animation: gl-turn .8s ease-out .2s both; }
+  .gl [data-in] .gl-schedule li { animation: gl-rise .6s ease-out both; }
+  .gl [data-in] li:nth-child(2) { animation-delay: .1s; }
+  .gl [data-in] li:nth-child(3) { animation-delay: .2s; }
+  .gl [data-in] li:nth-child(n+4) { animation-delay: .3s; }
+
+  /* Premium: the number and its halo lean with the pointer or phone */
+  .inv-root[data-tier="premium"] .gl-mark { transform: perspective(700px) rotateY(calc(var(--tilt-x, 0) * 6deg)) rotateX(calc(var(--tilt-y, 0) * -6deg)); transition: transform .2s ease-out; }
+  .inv-root[data-tier="premium"] .gl-mark::before { transform: translate3d(calc(var(--tilt-x, 0) * -10px), calc(var(--tilt-y, 0) * -10px), 0); transition: transform .2s ease-out; }
+
+  /* Wait behind the opening; rest when the page is off screen */
+  [inert] .gl, [inert] .gl *, [inert] .gl *::before { animation-play-state: paused !important; }
+  [data-paused] .inv-root .inv.gl::after { animation-play-state: paused; }
+}
+@keyframes gl-dust { to { transform: translateY(-120px); } }
+@keyframes gl-settle { from { opacity: 0; transform: scale(1.25); } }
+@keyframes gl-fill-up { from { transform: translateY(100%); } }
+@keyframes gl-fill-down { from { transform: translateY(-100%); } }
+@keyframes gl-glint { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(334%); } }
+@keyframes gl-glint-back { 0% { transform: translateX(30%); } 100% { transform: translateX(-100.2%); } }
+@keyframes gl-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes gl-turn { from { opacity: 0; transform: rotate(-135deg) scale(0); } }
+@media print { .gl-glint { display: none; } }
