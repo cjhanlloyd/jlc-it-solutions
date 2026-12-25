@@ -1,10 +1,26 @@
 // Blush: an elegant debut look, soft scheme background, italic serif name under a big "18", named tradition lists.
+import type { CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import { TRADITIONS, debut, type DebutDetails } from '../../../shared/occasions/debut';
 import { Cover, Countdown, MapLink, Photos, longDate, schemeVars, time12, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './blush.css';
+
+const at = (i: number) => ({ '--i': i }) as CSSProperties;
+// The opening's eight-petal rose again, small: it blooms either side of the "18".
+const Rose = () => <span className="bl-rose" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} style={at(i)} />)}</span>;
+// Two ribbon tails and a bow tied under the name.
+const Ribbon = () => (
+  <svg className="bl-ribbon" viewBox="0 0 240 32" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+      <path d="M112 14C84 30 52 2 8 16M128 14c28 16 60-12 104 2" />
+      <path d="M120 14C104 0 96 8 100 15s14 4 20-1c6 5 16 8 20 1s-4-15-20-1zM119 17l-9 13M121 17l9 13" />
+    </g>
+    <circle cx="120" cy="14" r="3" fill="currentColor" />
+  </svg>
+);
 
 export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot, giftQr, events }: LayoutProps<DebutDetails>) {
   const { cover, gallery: photos } = coverFor(style, all);
@@ -15,8 +31,9 @@ export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot
         <header {...heroAttrs('bl-hero', cover, scheme.primary)}>
           {cover && <Cover {...cover} />}
           <p className="bl-kicker">{d.headline || 'Please join us to celebrate the debut of'}</p>
-          <div className="bl-age" aria-hidden="true">18</div>
+          <div className="bl-crown" aria-hidden="true"><Rose /><div className="bl-age">18</div><Rose /></div>
           <h1 className="bl-name">{d.debutante}</h1>
+          <Ribbon />
           {d.theme && <p className="bl-kicker">{d.theme}</p>}
           <p className="bl-date">{longDate(d.eventDate)}{d.eventTime && ` · ${time12(d.eventTime)}`}</p>
           <Countdown details={d} className="bl-countdown" />
@@ -47,7 +64,7 @@ export default function Blush({ details: d, scheme, photos: all, style, rsvpSlot
             {traditions.map((t) => (
               <div key={t.key} className="bl-list">
                 <h3 className="bl-kicker">{t.label}</h3>
-                <ol>{d[t.key]!.map((n, i) => <li key={i}>{n}</li>)}</ol>
+                <ol>{d[t.key]!.map((n, i) => <li key={i} style={at(i)}>{n}</li>)}</ol>
               </div>
             ))}
           </section>
