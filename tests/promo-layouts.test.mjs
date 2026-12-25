@@ -333,3 +333,12 @@ test('Book a Slot: an ended promo does not still say "Book by"', () => {
 test('the design page mounts the sample once while the full-screen sample is open', () => {
   assert.match(readFileSync(src('site/DesignPage.tsx'), 'utf8'), /inert>\{!full && preview\}<\/div>/);
 });
+
+// A modal <dialog> in the top layer turns position: relative into absolute, pinning it to the
+// page top so opening it scrolls a phone back up; fixed keeps it on the visitor's screen.
+test('the product sheet stays fixed to the screen when it opens', () => {
+  const css = readFileSync(src('invitations/invitations.css'), 'utf8');
+  const rule = css.match(/^\.pr-sheet \{([^}]*)\}/m)?.[1] ?? '';
+  assert.match(rule, /position:\s*fixed/);
+  assert.doesNotMatch(css, /^\.inv-dialog[^{]*\{[^}]*position:\s*(relative|static|absolute)/m);
+});

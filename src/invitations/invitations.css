@@ -867,7 +867,7 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
 .pr-step button:disabled { opacity: .4; cursor: default; }
 .pr-step output { min-width: 2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pr-bar { position: sticky; bottom: 10px; z-index: 2; width: 100%; margin-top: 8px; box-shadow: 0 8px 22px -8px rgb(0 0 0 / .5); }
-.pr-sheet { position: relative; max-width: min(520px, calc(100% - 24px)); overflow-x: hidden; }
+.pr-sheet { position: fixed; max-width: min(520px, calc(100% - 24px)); overflow-x: hidden; }
 .pr-sheet > * + * { margin-top: 10px; }
 .pr-sheet .pr-desc { white-space: pre-line; overflow-wrap: anywhere; }
 .pr-sheet-x { position: sticky; top: 0; z-index: 2; margin-left: auto; display: block; width: auto; min-height: 44px; }
