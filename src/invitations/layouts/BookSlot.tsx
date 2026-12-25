@@ -24,7 +24,7 @@ export default function BookSlot({ details: d, scheme, photos, style, rsvpSlot }
             <div className="bk-when">
               <div className="bk-cal" aria-hidden="true"><b>{on({ month: 'short' })}</b><strong>{on({ day: 'numeric' })}</strong><span>{on({ weekday: 'short' })}</span></div>
               <div>
-                <p className="pr-until"><span className="bk-label">Book by</span> {longDate(d.eventDate)}</p>
+                <p className="pr-until">{!d.ended && <span className="bk-label">Book by</span>} {longDate(d.eventDate)}</p>
                 {!d.ended && <Countdown details={{ eventDate: d.eventDate, eventTime: d.eventTime || '23:59' }} className="pr-countdown" />}
                 {d.address && <p className="bk-where">{d.address}</p>}
               </div>

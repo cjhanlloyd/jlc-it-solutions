@@ -148,7 +148,7 @@ export default function DesignPage({ slug }: { slug: string }) {
           <div className="lg:sticky lg:top-28">
             {/* A fixed-height teaser with no scrolling inside it; the full sample opens full screen. */}
             <div className="relative h-[55svh] max-h-[560px] overflow-hidden rounded-card border border-gold-light bg-white shadow-card lg:h-[calc(100vh-14rem)] lg:max-h-none">
-              <div className="pointer-events-none select-none" aria-hidden="true" inert>{preview}</div>
+              <div className="pointer-events-none select-none" aria-hidden="true" inert>{!full && preview}</div>
               <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-white via-white/90 to-transparent px-4 pb-4 pt-16">
                 <button type="button" onClick={() => setFull(true)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-gold bg-white px-5 text-sm font-semibold text-ink shadow-card hover:bg-sand ${focusRing}`}>
                   <Expand className="h-4 w-4" aria-hidden="true" /> See the full sample

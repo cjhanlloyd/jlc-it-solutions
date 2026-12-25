@@ -2,7 +2,7 @@
 // over a faint gingham tablecloth; products are a swipeable deck of flip cards drawn as little chalkboards with dotted price leaders (Menu Drop block of invitations.css).
 import type { LayoutProps } from '.';
 import { Countdown, Cover, heroAttrs, longDate, schemeVars } from '../parts';
-import { coverFor } from '../style-render';
+import { coverFor, fontPair } from '../style-render';
 import { CtaButton, PromoFooter, type PromoView } from '../../promo/PromoParts';
 import OfferBanner from '../../promo/OfferBanner';
 
@@ -31,9 +31,10 @@ const Chalk = () => (
 
 export default function MenuDrop({ details: d, scheme, photos, style, rsvpSlot }: LayoutProps<PromoView>) {
   const { cover } = coverFor(style, photos);
+  const own = !!fontPair(style);
   return (
-    <main className="inv pr md2" style={schemeVars(scheme, style)}>
-      <link rel="stylesheet" href={MD2_FONT} />
+    <main className={`inv pr md2${own ? ' md2-own-font' : ''}`} style={schemeVars(scheme, style)}>
+      {!own && <link rel="stylesheet" href={MD2_FONT} />}
       <header {...heroAttrs('pr-hero md2-board', cover, scheme.primary)}>
         {cover && <Cover {...cover} />}
         {d.logo && <img className="pr-logo" src={d.logo} alt={`${d.businessName} logo`} />}

@@ -296,3 +296,40 @@ test("Reveal: the customer's photo crop (focal point and zoom) is kept, veiled o
   assert.match(block, /\.rv \.pr-headline \{[^}]*padding-bottom: \.15em/);
   assert.match(block, /@media \(forced-colors: active\) \{ \.rv \.pr-headline \{ background: none; -webkit-text-fill-color: currentColor; \} \}/);
 });
+
+test('Noel: the focus ring stays visible on the velvet hero, with and without a cover; hovering the button keeps it gold', () => {
+  const block = cssBlock('Noel');
+  assert.match(block, /\.nl \.pr-hero :focus-visible \{ outline-color: var\(--bg\); \}/);
+  assert.match(block, /\.nl \.pr-hero\.inv-cover :focus-visible \{ outline-color: var\(--cover-fg\); \}/);
+  assert.match(block, /\.nl \.pr-cta:hover \{[^}]*color: var\(--fg\);[^}]*background: var\(--nl-ribbon\);[^}]*opacity: 1;[^}]*filter: brightness/);
+});
+
+test('Noel: the decorative stars are silent to screen readers', () => {
+  const block = cssBlock('Noel');
+  assert.equal((block.match(/content: '✦';/g) ?? []).length, 2);
+  assert.equal((block.match(/content: '✦' \/ '';/g) ?? []).length, 2);
+});
+
+test('NewYear: the gold foil headline keeps its descenders', () => {
+  assert.match(cssBlock('NewYear'), /\.ny \.pr-headline \{[^}]*padding-bottom: \.15em/);
+});
+
+test("Launch and Menu Drop: a customer's chosen font pair wins over the house face", () => {
+  const own = { ...sampleStyle(0), font: 'modern' };
+  const html = (key) => renderToStaticMarkup(createElement(L[key], { details: D, scheme, photos: [], style: own, rsvpSlot: null }));
+  assert.match(html('launch'), /<main class="inv pr ln ln-own-font"/);
+  assert.match(render('launch'), /<main class="inv pr ln"/);
+  assert.match(html('menudrop'), /<main class="inv pr md2 md2-own-font"/);
+  assert.doesNotMatch(html('menudrop'), /family=Caveat/, 'no Caveat download when it is not used');
+  assert.match(cssBlock('Launch'), /\.ln-own-font \{ --ln-grot: var\(--sans\); \}/);
+  assert.match(cssBlock('Menu Drop'), /\.md2-own-font \{ --md2-hand: var\(--serif\); \}/);
+});
+
+test('Book a Slot: an ended promo does not still say "Book by"', () => {
+  assert.match(render('bookslot'), /Book by/);
+  assert.doesNotMatch(render('bookslot', { details: { ended: true } }), /Book by/);
+});
+
+test('the design page mounts the sample once while the full-screen sample is open', () => {
+  assert.match(readFileSync(src('site/DesignPage.tsx'), 'utf8'), /inert>\{!full && preview\}<\/div>/);
+});

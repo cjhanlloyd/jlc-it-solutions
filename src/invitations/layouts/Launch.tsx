@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import { schemeVars } from '../parts';
-import { coverFor } from '../style-render';
+import { coverFor, fontPair } from '../style-render';
 import { PromoFooter, PromoHeader, type PromoView } from '../../promo/PromoParts';
 
 // [x offset cqw, y offset px, rotation deg, colour, dot?, low?] from the cut; colours: p primary, a accent, y accent lifted.
@@ -41,7 +41,7 @@ const Deco = () => (
 export default function Launch({ details: d, scheme, photos, style, rsvpSlot }: LayoutProps<PromoView>) {
   const { cover } = coverFor(style, photos);
   return (
-    <main className="inv pr ln" style={schemeVars(scheme, style)}>
+    <main className={`inv pr ln${fontPair(style) ? ' ln-own-font' : ''}`} style={schemeVars(scheme, style)}>
       <PromoHeader d={d} cover={cover} primary={scheme.primary} eyebrow="Grand opening" deco={<Deco />} />
       <section id="shop" className="pr-shop" aria-label="Products">{rsvpSlot}</section>
       <PromoFooter d={d} />
