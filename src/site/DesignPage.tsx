@@ -127,7 +127,7 @@ export default function DesignPage({ slug }: { slug: string }) {
   const pkg = pickPackage(design.packages, pkgKey) ?? design.packages[0] ?? null;
   const custom = pkg?.kind === 'custom';
   const orderable = formOf(design.productType) !== null;
-  const preview = scheme && <InvitationView layoutKey={design.layoutKey} scheme={scheme} {...promoSampleView(design)} />;
+  const preview = scheme && <InvitationView layoutKey={design.layoutKey} tier={isPremium(design) ? 'premium' : 'standard'} scheme={scheme} {...promoSampleView(design)} />;
 
   const price = pkg?.priceCentavos ?? design.priceCentavos;
   const personaliseHref = orderable && pkg ? `/designs/${encodeURIComponent(design.slug)}/customise?package=${encodeURIComponent(pkg.key)}` : null;

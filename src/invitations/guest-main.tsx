@@ -320,7 +320,7 @@ function Guest() {
             onOpen={() => audio.current?.play().catch(() => {})} onDone={onDone} />}
           {/* Behind the aria-modal cover the page is inert, so keyboard and screen readers cannot reach it */}
           <div ref={page} inert={!!card && !opened} aria-hidden={card && !opened ? true : undefined}>
-          <InvitationView layoutKey={data.layoutKey} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen, hasPromoCode: data.hasPromoCode, promoPercent: data.promoPercent, saleCount: (data.items ?? []).filter((i) => i.salePriceCentavos !== null && i.availability !== 'soldout').length, bestDeal: bestDeal(data.items ?? []) } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
+          <InvitationView layoutKey={data.layoutKey} tier={premium ? 'premium' : 'standard'} scheme={data.colorScheme} details={promo ? { ...data.details, logo: data.logo, ended: !data.orderingOpen, hasPromoCode: data.hasPromoCode, promoPercent: data.promoPercent, saleCount: (data.items ?? []).filter((i) => i.salePriceCentavos !== null && i.availability !== 'soldout').length, bestDeal: bestDeal(data.items ?? []) } : data.details} photos={data.photos} giftQr={data.giftQr ?? undefined} style={data.style} events={events}
             rsvpSlot={promo
               ? <Shop slug={slug} items={data.items ?? []} details={data.details} orderingOpen={!!data.orderingOpen} hasPromoCode={!!data.hasPromoCode} view={SHOP_VIEW[data.layoutKey]} />
               : <>

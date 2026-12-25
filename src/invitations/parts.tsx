@@ -96,8 +96,8 @@ export function Countdown({ details, className }: { details: { eventDate: string
   const days = Math.floor(ms / 86_400_000), hours = Math.floor(ms / 3_600_000) % 24;
   return (
     <p className={`cd ${className}`}>
-      <span className="cd-unit"><span className="cd-num">{days}</span> <span className="cd-label">{days === 1 ? 'day' : 'days'}</span></span>{' '}
-      <span className="cd-unit"><span className="cd-num">{hours}</span> <span className="cd-label">{hours === 1 ? 'hour' : 'hours'}</span></span>{' '}
+      <span className="cd-unit"><span className="cd-num" key={`d${days}`}>{days}</span> <span className="cd-label">{days === 1 ? 'day' : 'days'}</span></span>{' '}
+      <span className="cd-unit"><span className="cd-num" key={`h${hours}`}>{hours}</span> <span className="cd-label">{hours === 1 ? 'hour' : 'hours'}</span></span>{' '}
       <span className="cd-unit"><span className="cd-label">to go</span></span>
     </p>
   );

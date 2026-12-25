@@ -549,7 +549,7 @@ export default function EditorPage({ btn, slug, auth: givenAuth, initial }: Prop
     }
   };
   const invitation = (rsvp: boolean) => (
-    <InvitationView layoutKey={layoutKey} scheme={chosen} details={previewDetails} photos={photos.map(photoSrc)} style={out} giftQr={giftQr ? photoSrc(giftQr) : undefined}
+    <InvitationView layoutKey={layoutKey} tier={tier} scheme={chosen} details={previewDetails} photos={photos.map(photoSrc)} style={out} giftQr={giftQr ? photoSrc(giftQr) : undefined}
       events={{ ...events, ...(rsvp && tier === 'premium' && extras.guestPhotos?.enabled ? { guestShare: <p className="text-center text-sm">Guests share their photos here once your invitation is live.</p> } : {}) }}
       rsvpSlot={isPromo ? <Shop slug="preview" items={sampleItemsFor(layoutKey)} details={form.preview(draft, fallback)} orderingOpen hasPromoCode={false} preview view={SHOP_VIEW[layoutKey]} /> : rsvp ? <DisabledRsvp /> : undefined} />
   );

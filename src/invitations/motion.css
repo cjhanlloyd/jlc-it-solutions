@@ -4,6 +4,10 @@
   [data-reveal]:not([data-in]) { opacity: 0; transform: translateY(18px); }
   [data-reveal] { transition: opacity .6s ease-out, transform .6s ease-out; }
 
+  /* Countdown numbers roll in whenever they change (Countdown keys each number by its value) */
+  .inv .cd-num { display: inline-block; animation: cd-tick .5s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes cd-tick { from { opacity: 0; transform: translateY(-.4em) rotateX(70deg); } }
+
   /* Buttons respond to taps */
   .inv .btn { transition: background-color .2s, color .2s, transform .12s; }
   .inv .btn:not(:disabled):active, .pr-step button:not(:disabled):active { transform: scale(.96); }
