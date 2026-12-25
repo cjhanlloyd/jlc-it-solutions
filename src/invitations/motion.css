@@ -4,6 +4,14 @@
   [data-reveal]:not([data-in]) { opacity: 0; transform: translateY(18px); }
   [data-reveal] { transition: opacity .6s ease-out, transform .6s ease-out; }
 
+  /* Gallery photos rise in one after another once their section is revealed (the carousel slides on its own) */
+  [data-in] [data-photos] img { animation: inv-photo-in .7s cubic-bezier(.2, .7, .2, 1) both; }
+  [data-in] [data-photos] > :nth-child(2) img, [data-in] [data-photos] > img:nth-child(2) { animation-delay: .08s; }
+  [data-in] [data-photos] > :nth-child(3) img, [data-in] [data-photos] > img:nth-child(3) { animation-delay: .16s; }
+  [data-in] [data-photos] > :nth-child(4) img, [data-in] [data-photos] > img:nth-child(4) { animation-delay: .24s; }
+  [data-in] [data-photos] > :nth-child(n+5) img, [data-in] [data-photos] > img:nth-child(n+5) { animation-delay: .32s; }
+  @keyframes inv-photo-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
   /* Countdown numbers roll in whenever they change (Countdown keys each number by its value) */
   .inv .cd-num { display: inline-block; animation: cd-tick .5s cubic-bezier(.2, .7, .2, 1) both; }
   @keyframes cd-tick { from { opacity: 0; transform: translateY(-.4em) rotateX(70deg); } }

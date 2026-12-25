@@ -113,9 +113,9 @@ export function Photos({ photos, title, className, start = 0, layout }: { photos
     <img key={src} src={src} loading="lazy" decoding="async" alt={photoAlt(title, i + start, photos.length)} />
   ));
   if (layout === 'carousel') return <Carousel imgs={imgs} title={title} />;
-  if (layout === 'masonry') return <div className="inv-gallery inv-masonry">{imgs}</div>;
-  if (layout === 'polaroid') return <div className="inv-gallery inv-polaroid">{imgs.map((img) => <figure key={img.key} className="inv-print">{img}<figcaption className="inv-print-cap" aria-hidden="true" /></figure>)}</div>;
-  return <div className={className}>{imgs}</div>;
+  if (layout === 'masonry') return <div className="inv-gallery inv-masonry" data-photos="">{imgs}</div>;
+  if (layout === 'polaroid') return <div className="inv-gallery inv-polaroid" data-photos="">{imgs.map((img) => <figure key={img.key} className="inv-print">{img}<figcaption className="inv-print-cap" aria-hidden="true" /></figure>)}</div>;
+  return <div className={className} data-photos="">{imgs}</div>;
 }
 
 const DOTS_MAX = 12; // past this, a "3 / 40" counter instead of dots
