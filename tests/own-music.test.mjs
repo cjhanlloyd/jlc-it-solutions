@@ -116,3 +116,10 @@ test('the media route still serves Range through the shared helper', async () =>
   assert.equal((await get('bytes=9999-')).status, 416);
   assert.equal((await get()).headers.get('Accept-Ranges'), 'bytes');
 });
+
+test('only CC BY tracks get the credit line at the end of the page', async () => {
+  const { needsCredit } = await bundle('src/invitations/MusicToggle.tsx');
+  assert.equal(needsCredit('Kevin MacLeod (incompetech.com) · CC BY 4.0'), true);
+  assert.equal(needsCredit('Keys Of Moon'), false);
+  assert.equal(needsCredit(''), false);
+});
