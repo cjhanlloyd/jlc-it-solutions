@@ -24,12 +24,12 @@ test('no setting and grid render exactly the old gallery', () => {
   assert.equal(render({}), old);
   assert.equal(render({ galleryLayout: 'grid' }), old);
   assert.equal(render({ guestPhotos: [] }), old);
-  assert.match(old, /<div class="gd-photos"><img src="\/photos\/inv\/1\/0.jpg"/);
+  assert.match(old, /<div class="gd-photos" data-photos=""><img src="\/photos\/inv\/1\/0.jpg"/);
 });
 
 test('masonry and polaroid use the shared gallery classes', () => {
   const m = render({ galleryLayout: 'masonry' });
-  assert.match(m, /<div class="inv-gallery inv-masonry"><img/);
+  assert.match(m, /<div class="inv-gallery inv-masonry" data-photos=""><img/);
   assert.doesNotMatch(m, /gd-photos/);
   const p = render({ galleryLayout: 'polaroid' });
   assert.equal((p.match(/<figure class="inv-print">/g) || []).length, 3);
@@ -57,7 +57,7 @@ test('Modern keeps its first photo out of the gallery in every layout', () => {
 
 test('approved guest photos show in a "Shared by guests" strip in the same layout, with the upload form after it', () => {
   const g = render({ galleryLayout: 'masonry', guestPhotos: ['/photos/inv/1/guest-1-abcdef.jpg'], guestShare: createElement('form', { id: 'share' }) });
-  assert.match(g, /<h3 class="gd-small">Shared by guests<\/h3><div class="inv-gallery inv-masonry"><img src="\/photos\/inv\/1\/guest-1-abcdef.jpg"[^>]*alt="Shared by guests, photo 1 of 1"/);
+  assert.match(g, /<h3 class="gd-small">Shared by guests<\/h3><div class="inv-gallery inv-masonry" data-photos=""><img src="\/photos\/inv\/1\/guest-1-abcdef.jpg"[^>]*alt="Shared by guests, photo 1 of 1"/);
   assert.match(g, /<\/div><form id="share"><\/form>/);
   // the upload form alone, before any photo is approved
   assert.match(render({ guestShare: createElement('form', { id: 'share' }) }), /aria-label="Photos from guests"><div class="inv-ev-body"><form id="share">/);
