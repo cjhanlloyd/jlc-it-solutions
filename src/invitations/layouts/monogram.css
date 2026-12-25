@@ -1,0 +1,49 @@
+/* Monogram motion (Monogram.tsx): the crest draws itself, a fine ring turns slowly, a soft sparkle on the sheet. */
+.mg { position: relative; overflow: clip; }
+.mg-sheet { position: relative; isolation: isolate; }
+.mg-ring { position: absolute; inset: 17.5%; border-radius: 50%; border: 1px dashed currentColor; opacity: .45; pointer-events: none; }
+.mg-sparks { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: rings and stems draw, leaves appear up the wreath, then the initials */
+  .mg-draw { stroke-dasharray: 1 1; animation: mg-draw 1.8s .1s ease-in-out both; }
+  .mg-leaf { animation: mg-fade .5s calc(.4s + var(--i) * .11s) ease-out both; }
+  .mg-mono > span { animation: mg-fade .9s 1.2s ease-out backwards; }
+  .mg-mono > span:nth-child(2) { animation-delay: 1.5s; }
+  .mg-mono > span:nth-child(3) { animation-delay: 1.8s; }
+  .mg-ring { animation: mg-fade 1s 1.4s ease-out backwards, mg-turn 90s linear infinite; }
+
+  /* Ambient: small four-point sparkles that breathe, behind the text */
+  .mg-sparks { display: block; position: sticky; top: 0; height: 0; z-index: -1; pointer-events: none; }
+  .mg-sparks i { position: absolute; left: var(--x); top: var(--y); width: 11px; height: 11px; background: var(--ad); opacity: 0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: mg-spark var(--d) var(--t) ease-in-out infinite; }
+  .mg-sparks i:nth-child(1) { --x: 7%; --y: 9dvh; --d: 5s; --t: -1s; }
+  .mg-sparks i:nth-child(2) { --x: 90%; --y: 16dvh; --d: 6.5s; --t: -3s; }
+  .mg-sparks i:nth-child(3) { --x: 14%; --y: 34dvh; --d: 7s; --t: -5s; }
+  .mg-sparks i:nth-child(4) { --x: 82%; --y: 41dvh; --d: 5.5s; --t: -2s; }
+  .mg-sparks i:nth-child(5) { --x: 5%; --y: 58dvh; --d: 6s; --t: -4s; }
+  .mg-sparks i:nth-child(6) { --x: 93%; --y: 63dvh; --d: 7.5s; --t: -6s; }
+  .mg-sparks i:nth-child(7) { --x: 20%; --y: 78dvh; --d: 5s; --t: -3.5s; }
+  .mg-sparks i:nth-child(8) { --x: 75%; --y: 84dvh; --d: 6.5s; --t: -.5s; }
+  .mg-sparks i:nth-child(9) { --x: 48%; --y: 94dvh; --d: 7s; --t: -2.5s; }
+  .mg-sparks i:nth-child(10) { --x: 68%; --y: 5dvh; --d: 6s; --t: -5.5s; }
+
+  /* Sections: the diamond turns onto the rule, the heading line extends, entries follow in turn */
+  .mg [data-in].mg-sec::before { animation: mg-diamond .9s .2s ease-out backwards; }
+  .mg [data-in] h2::after { animation: mg-line .8s .35s ease-out backwards; }
+  .mg [data-in] .mg-venues > div, .mg [data-in] .mg-schedule li { animation: mg-rise .7s .3s ease-out backwards; }
+  .mg [data-in] .mg-venues > div:nth-child(2), .mg [data-in] .mg-schedule li:nth-child(2) { animation-delay: .5s; }
+  .mg [data-in] .mg-schedule li:nth-child(3) { animation-delay: .7s; }
+  .mg [data-in] .mg-schedule li:nth-child(n+4) { animation-delay: .9s; }
+
+  /* Wait behind the opening, so the crest draws when the guest first sees it; rest when off screen */
+  [inert] .mg *, [inert] .mg *::before, [inert] .mg *::after, [data-paused] .mg-sparks i, [data-paused] .mg-ring { animation-play-state: paused; }
+
+  @keyframes mg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes mg-fade { from { opacity: 0; } }
+  @keyframes mg-turn { to { transform: rotate(360deg); } }
+  @keyframes mg-spark { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: .65; transform: scale(1) rotate(45deg); } }
+  @keyframes mg-diamond { from { opacity: 0; transform: translateX(-50%) rotate(-135deg) scale(0); } }
+  @keyframes mg-line { from { transform: scaleX(0); } }
+  @keyframes mg-rise { from { opacity: 0; transform: translateY(12px); } }
+}
+@media print { .mg-sparks { display: none; } }

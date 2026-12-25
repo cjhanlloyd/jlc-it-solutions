@@ -1,0 +1,47 @@
+/* Garden motion (Garden.tsx): vines grow round the names, leaves drift, countdown and timeline bloom. */
+.gd { position: relative; isolation: isolate; overflow: clip; }
+.gd .gd-sprig-under { width: min(190px, 60%); margin: 0 auto 12px; transform: scale(-1, -1); }
+.gd-drift { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: stem draws, leaves unfurl along it, buds open. The lower vine follows. */
+  .gd .gd-hero .gd-sprig { --delay: .1s; }
+  .gd .gd-hero .gd-sprig-under { --delay: .7s; }
+  .gd-hero .gd-stem { stroke-dasharray: 1 1; animation: gd-draw 1.6s var(--delay) ease-in-out both; }
+  .gd-hero .gd-leaf, .gd-hero .gd-buds circle { transform-box: fill-box; transform-origin: center; animation: gd-unfurl .6s calc(var(--delay) + .35s + var(--i, 7) * .18s) cubic-bezier(.3, 1.5, .5, 1) both; }
+
+  /* Ambient: a few leaves and petals drift down the screen, behind everything */
+  .gd-drift { display: block; position: sticky; top: 0; height: 0; z-index: -1; pointer-events: none; }
+  .gd-drift i { position: absolute; top: -20px; left: var(--x); width: 13px; height: 8px; border-radius: 0 100% 0 100%; background: var(--p); opacity: 0; animation: gd-drift var(--d) var(--t) linear infinite; }
+  .gd-drift i:nth-child(even) { background: var(--a); width: 10px; }
+  .gd-drift i:nth-child(1) { --x: 4%; --d: 17s; --t: -2s; }
+  .gd-drift i:nth-child(2) { --x: 92%; --d: 21s; --t: -9s; }
+  .gd-drift i:nth-child(3) { --x: 16%; --d: 24s; --t: -15s; }
+  .gd-drift i:nth-child(4) { --x: 78%; --d: 19s; --t: -4s; }
+  .gd-drift i:nth-child(5) { --x: 34%; --d: 26s; --t: -21s; }
+  .gd-drift i:nth-child(6) { --x: 62%; --d: 18s; --t: -12s; }
+  .gd-drift i:nth-child(7) { --x: 50%; --d: 23s; --t: -6s; }
+  .gd-drift i:nth-child(8) { --x: 8%; --d: 20s; --t: -17s; }
+  .gd-drift i:nth-child(9) { --x: 88%; --d: 25s; --t: -1s; }
+
+  /* Sections: the leaf above each heading unfurls, content and timeline items bloom in turn */
+  .gd [data-in] h2::before { animation: gd-leaf .8s .2s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+  .gd [data-in] .gd-venue { animation: gd-rise .7s .3s ease-out backwards; }
+  .gd [data-in] .gd-venue + .gd-venue { animation-delay: .5s; }
+  .gd [data-in] .gd-timeline li { animation: gd-rise .6s .3s ease-out backwards; }
+  .gd [data-in] .gd-timeline li::before { animation: gd-bloom .6s .5s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+  .gd [data-in] .gd-timeline li:nth-child(2), .gd [data-in] .gd-timeline li:nth-child(2)::before { animation-delay: .55s; }
+  .gd [data-in] .gd-timeline li:nth-child(3), .gd [data-in] .gd-timeline li:nth-child(3)::before { animation-delay: .8s; }
+  .gd [data-in] .gd-timeline li:nth-child(n+4), .gd [data-in] .gd-timeline li:nth-child(n+4)::before { animation-delay: 1.05s; }
+
+  /* Wait behind the opening, so the hero starts when the guest first sees it; rest when off screen */
+  [inert] .gd *, [inert] .gd *::before, [data-paused] .gd-drift i { animation-play-state: paused; }
+
+  @keyframes gd-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes gd-unfurl { from { opacity: 0; transform: scale(0) rotate(-60deg); } }
+  @keyframes gd-drift { from { transform: translate(0, 0) rotate(0); opacity: 0; } 10%, 85% { opacity: .45; } 50% { transform: translate(28px, 52dvh) rotate(170deg); } to { transform: translate(-12px, 104dvh) rotate(330deg); opacity: 0; } }
+  @keyframes gd-leaf { from { opacity: 0; transform: rotate(-90deg) scale(0); } }
+  @keyframes gd-rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes gd-bloom { from { transform: scale(0) rotate(-90deg); } }
+}
+@media print { .gd-drift { display: none; } }

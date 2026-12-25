@@ -1,20 +1,24 @@
 // Garden: soft and botanical, leafy sprigs, rounded cards, a vine timeline and arched photos.
+import type { CSSProperties } from 'react';
 import type { LayoutProps } from '.';
 import type { InvitationDetails } from '../../../shared/occasions/wedding';
 import { Cover, Countdown, MapLink, Photos, longDate, schemeVars, time12, venues, heroAttrs } from '../parts';
 import { coverFor } from '../style-render';
 import { MoreSections } from '../more-sections';
 import { AttireSection, GiftsSection, GuestGallery } from '../event-parts';
+import './garden.css';
 
 const LEAVES: [number, number, number][] = [[46, 37, -50], [70, 33, 35], [100, 24, -40], [126, 23, 40], [156, 13, -35], [176, 12, 30]];
 
 const Sprig = ({ className }: { className: string }) => (
   <svg className={className} viewBox="0 0 220 60" aria-hidden="true" focusable="false">
-    <path d="M14 50C60 40 120 34 204 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    {LEAVES.map(([x, y, r]) => (
-      <ellipse key={x} cx={x} cy={y} rx="11" ry="4.6" fill="currentColor" opacity="0.75" transform={`rotate(${r} ${x} ${y})`} />
+    <path className="gd-stem" pathLength="1" d="M14 50C60 40 120 34 204 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    {LEAVES.map(([x, y, r], i) => (
+      <g key={x} className="gd-leaf" style={{ '--i': i } as CSSProperties}>
+        <ellipse cx={x} cy={y} rx="11" ry="4.6" fill="currentColor" opacity="0.75" transform={`rotate(${r} ${x} ${y})`} />
+      </g>
     ))}
-    <g fill="var(--a)"><circle cx="30" cy="40" r="3" /><circle cx="38" cy="48" r="2.4" /><circle cx="204" cy="8" r="3" /></g>
+    <g className="gd-buds" fill="var(--a)"><circle cx="30" cy="40" r="3" /><circle cx="38" cy="48" r="2.4" /><circle cx="204" cy="8" r="3" /></g>
   </svg>
 );
 
@@ -22,6 +26,7 @@ export default function Garden({ details: d, scheme, photos: all, style, rsvpSlo
   const { cover, gallery: photos } = coverFor(style, all);
   return (
     <main className="inv gd" style={schemeVars(scheme, style)}>
+      <div className="gd-drift" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>
       <div className="gd-wrap">
         <header {...heroAttrs('gd-hero', cover, scheme.primary)}>
           {cover && <Cover {...cover} />}
@@ -30,6 +35,7 @@ export default function Garden({ details: d, scheme, photos: all, style, rsvpSlo
           <h1 className="gd-names">
             <span>{d.partner1}</span> <span className="gd-amp">&amp;</span> <span>{d.partner2}</span>
           </h1>
+          <Sprig className="gd-sprig gd-sprig-under" />
           <p className="gd-date">{longDate(d.eventDate)}{d.eventTime && <><br />{time12(d.eventTime)}</>}</p>
           <Countdown details={d} className="gd-countdown" />
         </header>

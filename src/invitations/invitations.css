@@ -98,7 +98,10 @@ body { margin: 0; }
 }
 .gd-amp { font-size: .5em; color: var(--fg); margin: .1em 0; }
 .gd-date { font-weight: 500; letter-spacing: .03em; }
-.gd-countdown { display: inline-flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-top: 18px; padding: 8px 22px; border-radius: 999px; background: color-mix(in srgb, var(--p) 12%, transparent); }
+.gd-countdown { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 18px; }
+.gd-countdown .cd-unit { display: flex; flex-direction: column; justify-content: center; min-width: 82px; padding: 8px 12px; line-height: 1.25; border-radius: 6px 34px; background: color-mix(in srgb, var(--p) 12%, transparent); border: 1px solid color-mix(in srgb, var(--p) 30%, transparent); }
+.gd-countdown .cd-unit:nth-of-type(2) { border-radius: 34px 6px; }
+.gd-countdown .cd-unit:last-child { min-width: 0; padding: 0 4px; background: none; border: 0; font-style: italic; }
 .gd-countdown .cd-num { font-family: var(--serif); font-size: 1.8rem; font-weight: 600; }
 .gd-card {
   margin-top: 22px; padding: 30px 16px; border-radius: 28px;
@@ -488,9 +491,11 @@ body { margin: 0; }
   font-size: 1.2rem; font-variant-caps: all-small-caps; letter-spacing: .2em; border-block: 3px double var(--fg);
 }
 .mg-dateline > span + span::before { content: '\00B7'; content: '\00B7' / ''; margin-right: 18px; color: var(--pd); }
-.mg-countdown { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px 22px; margin-top: 20px; }
+.mg-countdown { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-top: 24px; }
+.mg-countdown .cd-unit { display: flex; flex-direction: column; justify-content: center; width: 86px; height: 86px; line-height: 1.1; border-radius: 50%; border: 1px solid var(--ad); outline: 1px solid color-mix(in srgb, var(--ad) 45%, transparent); outline-offset: 3px; }
+.mg-countdown .cd-unit:last-child { width: auto; height: auto; border: 0; outline: 0; font-style: italic; }
 .mg-countdown .cd-num { font-size: 1.9rem; font-weight: 500; color: var(--pd); }
-.mg-countdown .cd-label { font-size: 1rem; font-variant-caps: all-small-caps; letter-spacing: .18em; }
+.mg-countdown .cd-label { font-size: 1rem; font-variant-caps: all-small-caps; letter-spacing: .12em; }
 .mg-sec { position: relative; margin-top: 52px; padding-top: 48px; border-top: 3px double var(--line); }
 .mg-sec::before { content: ''; position: absolute; top: -7px; left: 50%; width: 9px; height: 9px; background: var(--bg); border: 1px solid var(--ad); transform: translateX(-50%) rotate(45deg); }
 .mg-message { font-size: 1.3rem; font-style: italic; white-space: pre-line; }
