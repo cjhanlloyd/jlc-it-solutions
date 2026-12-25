@@ -1304,9 +1304,12 @@ main.inv[tabindex="-1"]:focus, .inv h1[tabindex="-1"]:focus { outline: none; }
   --fs-hard: 5px 5px 0;
 }
 .fs :focus-visible { outline: 3px solid var(--p); outline-offset: 3px; }
+.fs .inv-cover :focus-visible { outline-color: var(--cover-fg); } /* a scheme-tone cover is overlaid with the primary */
 /* The ticker is a tilted-feeling tape in the primary colour, text in the background colour (5.5:1 or more in both stored schemes) */
 .fs-ticker { position: relative; z-index: 1; overflow: hidden; padding: 9px 0; color: var(--bg); background: var(--p); border-bottom: 4px solid var(--a); pointer-events: none; }
 .fs-ticker-run { display: flex; width: max-content; font-family: 'Space Grotesk', var(--sans); font-size: .95rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+/* Each of the 4 items is at least a quarter of the page, so one half of the track always fills the width and the loop never shows a gap */
+.fs-ticker-run span { flex: none; min-width: 25cqw; text-align: center; }
 .fs-ticker-run span::after { content: '✦'; content: '✦' / ''; margin: 0 22px; color: var(--a); }
 @keyframes fs-ticker { to { transform: translateX(-50%); } }
 .fs .pr-hero { isolation: isolate; padding: 40px 16px 40px; border-bottom: 6px solid var(--p); }

@@ -242,6 +242,9 @@ test('FlashSale: a moving ticker (gone once ended), a giant "Flash sale" that ke
   const view = promoSampleView({ productType: 'promo_page', layoutKey: 'flashsale', sampleDetails: D, samplePhotos: [] });
   assert.ok(view.details.bestDeal?.percentOff > 0, 'the design page sample has a deal to show');
   const block = cssBlock('Flash Sale');
+  assert.equal(html.split('fs-ticker-run')[1].split('</div>')[0].match(/<span/g).length / 2, 4, 'four items a half');
+  assert.match(block, /\.fs-ticker-run span \{[^}]*min-width: 25cqw/, 'one half of the track fills any width');
+  assert.match(block, /\.fs \.inv-cover :focus-visible \{ outline-color: var\(--cover-fg\); \}/);
   for (const sel of ['.fs .fs-low', '.fs .pr-countdown .cd-num', '.fs-over .pr-countdown', '.fs .pr-cta:hover', '.fs :focus-visible']) assert.ok(block.includes(sel), sel);
   assert.match(block, /pointer-events: none/);
   assertMotionStops(block);
